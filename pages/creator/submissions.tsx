@@ -122,6 +122,12 @@ function SubmissionDialog({ submission, payment, payments, linkedToApprovedAccou
   const canUpdateAnalytics = submission?.sprintId && !paymentInProgress && (waitingForFacialViews
     || (!submission.reviewRequestedAt && (['approved', 'paid', 'rejected'].includes(submission.status) || !submission.analyticsScreenshotUrl)))
   const analyticsRequest = submission?.analyticsVideoRequest
+  const { data: rereview, isLoading: checkingRereview } = useSWR<{ restriction: string | null }>(
+    open && !waitingForFacialViews && !analyticsRequest && canUpdateAnalytics && submission
+      && (submission.analyticsScreenshotUrl || ['approved', 'paid', 'rejected'].includes(submission.status))
+      ? `/api/creator/submissions/${submission.id}/rereview` : null,
+    apiGet,
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -134,9 +140,9 @@ function SubmissionDialog({ submission, payment, payments, linkedToApprovedAccou
               <div className="flex items-center gap-2 pr-10"><StatusStamp status={submission.status} /><span className="text-xs text-zinc-400">{formatDate(submission.createdAt)}</span></div>
               <div className="flex items-center justify-between gap-3 pt-2">
                 <DialogTitle className="creator-dialog-title min-w-0 flex-1 break-words text-xl">{caption || `${submission.platform} submission`}</DialogTitle>
-                {!analyticsRequest && canUpdateAnalytics ? <Button variant="outline" className="min-h-10 max-w-[60%] shrink-0 whitespace-normal rounded-full px-3 text-xs sm:text-sm" onClick={onUpdateAnalytics}><RotateCcw className="size-4 shrink-0" aria-hidden="true" />{waitingForFacialViews ? 'Add analytics' : submission.analyticsScreenshotUrl ? 'Request rereview' : submission.studioGenerationId ? 'Review' : 'Add analytics & update views'}</Button> : null}
+                {!analyticsRequest && canUpdateAnalytics && !rereview?.restriction ? <Button variant="outline" className="min-h-10 max-w-[60%] shrink-0 whitespace-normal rounded-full px-3 text-xs sm:text-sm" disabled={checkingRereview} onClick={onUpdateAnalytics}><RotateCcw className="size-4 shrink-0" aria-hidden="true" />{waitingForFacialViews ? 'Add analytics' : submission.analyticsScreenshotUrl ? 'Request rereview' : submission.studioGenerationId ? 'Review' : 'Add analytics & update views'}</Button> : null}
               </div>
-              <DialogDescription>{analyticsRequest ? 'The review team needs a new analytics video for this post.' : waitingForFacialViews ? 'Your post is saved. Add a fresh analytics recording when it reaches 20K views to send it for review.' : submission.studioGenerationId && !submission.analyticsScreenshotUrl ? 'Your post is registered. Once it reaches the first campaign milestone, choose Review and add your analytics recording.' : CREATOR_REREVIEW_GUIDANCE}</DialogDescription>
+              <DialogDescription>{analyticsRequest ? 'The review team needs a new analytics video for this post.' : waitingForFacialViews ? 'Your post is saved. Add a fresh analytics recording when it reaches 20K views to send it for review.' : submission.studioGenerationId && !submission.analyticsScreenshotUrl ? 'Your post is registered. Once it reaches the first campaign milestone, choose Review and add your analytics recording.' : rereview?.restriction || CREATOR_REREVIEW_GUIDANCE}</DialogDescription>
             </DialogHeader>
             {analyticsRequest ? <section aria-label="Analytics video request" className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
               <h3 className="text-sm font-semibold text-amber-950">New analytics video requested</h3>

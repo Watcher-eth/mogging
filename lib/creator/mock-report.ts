@@ -1,7 +1,8 @@
 import { moggingIconGrid, moggingIconStroke } from '@/lib/design/mogging-icons'
 import { getMoggingWebGlyph, type MoggingWebIconName } from '@/lib/design/mogging-web-glyphs'
+import { scoreHistogram } from '@/lib/analysis-v2/web-report'
 import { reportCategoryIcon } from '@/lib/design/report-category-icon'
-import { drawReportPortrait, drawReportPortraitFade } from './report-portrait'
+import { drawReportPortrait, drawReportPortraitFade, mobileReportPortraitFade } from './report-portrait'
 import { drawReportMetricTimeline, reportMetricHeight, reportTimelineStyle } from './metric-timeline'
 import { reportGlassInk, drawReportHeaderGlass } from './report-glass'
 import { drawFaceTreatment } from './face-treatment'
@@ -18,6 +19,7 @@ import { buildCategoryActionPlan } from './mobile-overlay-engine/category-action
 export const mockReportSize = { width: 390, height: 844 }
 export const mockReportFormat = { width: 1560, height: 3376 }
 export const mockReportHeroHeight = Math.round(mockReportSize.height * .55)
+export const mobileReportHeroHeight = mockReportHeroHeight
 const ink = reportUi.ink, paper = reportUi.panel, muted = reportUi.muted
 export const mockEyePalette = [
   { name: 'blue', hex: '#6ea5ce' }, { name: 'gray', hex: '#87989f' },
@@ -34,7 +36,7 @@ export function animateMetricText(value: string, progress: number) {
 }
 
 
-type MockReportOptions = { interactiveChrome?: boolean; metricProgress?: number; growthProgress?: number; featureProgress?: (id: string, top: number) => number; actionState?: (text: string, index: number) => { reveal: number; checked: number }; paint?: CanvasPainter; regions?: ReportRegion[]; cull?: boolean; viewportHeight?: number; deviceChrome?: boolean; presentation?: 'app' | 'video' }
+type MockReportOptions = { interactiveChrome?: boolean; metricProgress?: number; growthProgress?: number; featureProgress?: (id: string, top: number) => number; actionState?: (text: string, index: number) => { reveal: number; checked: number }; paint?: CanvasPainter; regions?: ReportRegion[]; cull?: boolean; viewportHeight?: number; showShareFooter?: boolean; presentation?: 'app' | 'video'; mobileHero?: boolean; heroFade?: { bottom: number; stops: readonly (readonly [number, number])[] }; paintHeroDecoration?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void }
 
 export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlide, image: HTMLImageElement | null, overlay: ReportOverlay | null, width: number, height: number, time: number, paintOverlayOrOptions: typeof drawFaceTreatment | MockReportOptions = drawFaceTreatment, videoOptions: MockReportOptions = {}) {
   const options = typeof paintOverlayOrOptions === 'function' ? videoOptions : paintOverlayOrOptions
@@ -43,9 +45,10 @@ export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlid
   if (!report) return
   const { category } = report, w = mockReportSize.width, h = options.viewportHeight ?? mockReportSize.height
   const paint = options.paint ?? paintCanvasNode
-  const regions = options.regions ?? mockReportRegions(ctx, category)
+  const regions = options.regions ?? mockReportRegions(ctx, category, options.mobileHero)
+  const heroFade = options.heroFade ?? (options.mobileHero ? mobileReportPortraitFade : undefined)
   const contentTop = 0
-  const contentBottom = options.presentation === 'video' ? 0 : 84
+  const contentBottom = options.presentation === 'video' || options.showShareFooter === false ? 0 : 84
   paint(ctx, { id: 'report', label: 'Report', frame: { x: 0, y: 0, width, height }, size: { width: w, height: h }, clip: true, draw: ctx => {
     ctx.textBaseline = 'top'; ctx.textAlign = 'left'
     paint(ctx, { id: 'background', label: 'Report background', frame: { x: 0, y: 0, width: w, height: h }, draw: ctx => { ctx.fillStyle = paper; ctx.fillRect(0, 0, w, h) } })
@@ -54,14 +57,16 @@ export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlid
       for (const region of regions) {
         if (region.id === 'features' || options.cull && (region.y + region.height < report.scroll + contentTop - 24 || region.y > report.scroll + h - contentBottom + 24)) continue
         if (region.id === 'hero') {
+          const heroFrame = { x: 0, y: 0, width: w, height: region.height }
           paint(ctx, { id: 'hero', label: region.label, frame: region, draw: ctx => {
-            if (image) paint(ctx, { id: 'portrait', label: 'Report portrait', frame: { x: 0, y: 0, width: w, height: mockReportHeroHeight }, clip: true, draw: ctx => {
-              drawReportPortrait(ctx, image, w, mockReportHeroHeight, overlay?.portraitCrop)
-              if (overlay) paint(ctx, { id: 'overlay', label: 'Face measurements', frame: { x: 0, y: 0, width: w, height: mockReportHeroHeight }, draw: ctx => paintOverlay(ctx, overlay, w, time) })
+            if (image) paint(ctx, { id: 'portrait', label: 'Report portrait', frame: heroFrame, clip: true, draw: ctx => {
+              drawReportPortrait(ctx, image, w, region.height, overlay?.portraitCrop, heroFade?.bottom)
+              if (overlay) paint(ctx, { id: 'overlay', label: 'Face measurements', frame: heroFrame, draw: ctx => paintOverlay(ctx, overlay, w, time) })
             } })
           } })
-          paint(ctx, { id: 'hero-fade', label: 'Portrait fade', frame: { x: 0, y: 0, width: w, height: mockReportHeroHeight }, draw: ctx => {
-            drawReportPortraitFade(ctx, w, mockReportHeroHeight)
+          paint(ctx, { id: 'hero-fade', label: 'Portrait fade', frame: heroFrame, draw: ctx => {
+            drawReportPortraitFade(ctx, w, region.height, heroFade)
+            options.paintHeroDecoration?.(ctx, w, region.height)
           } })
         } else if ((region.id === 'eye-color' || region.id === 'hair-color')) {
           paint(ctx, { id: region.id, label: region.label, frame: region, draw: ctx => {
@@ -89,7 +94,7 @@ export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlid
     } })
     paint(ctx, { id: 'report-finish', label: 'App controls', frame: { x: 0, y: 0, width: w, height: h }, draw: ctx => {
       if (options.presentation === 'video') fade(ctx, h - 110, 110, '255,255,255')
-      else { drawReportHeaderGlass(ctx, w, report.scroll); drawChrome(ctx, category, options.interactiveChrome, h) }
+      else { drawReportHeaderGlass(ctx, w, report.scroll); drawChrome(ctx, category, options.interactiveChrome, h, options.showShareFooter) }
     } })
   } })
 }
@@ -137,6 +142,29 @@ function numericText(ctx: CanvasRenderingContext2D, value: number, decimals: num
   drawRollingNumber(ctx, value, decimals, right ? x - width : x, y + size * .82, size, progress)
   ctx.restore(); return width
 }
+function drawBeatScorePair(ctx: CanvasRenderingContext2D, slide: ContentSlide, width: number, progress: number, paint: CanvasPainter) {
+  const columnWidth = (width - 18) / 2
+  const scores = [
+    { id: 'current', label: 'Mogging Score', value: slide.currentScore, maximum: 10 },
+    { id: 'potential', label: 'Potential', value: slide.potentialScore, maximum: slide.potentialScale ?? 10 },
+  ]
+  for (const [index, item] of scores.entries()) {
+    const available = Boolean(item.value.trim()) && Number.isFinite(Number(item.value))
+    const id = available ? item.id : `${item.id}-unavailable`
+    paint(ctx, { id: `scores/${id}`, label: item.label, frame: { x: index ? width - columnWidth : 0, y: 0, width: columnWidth, height: 64 }, draw: ctx => {
+      const right = index === 1, edge = right ? columnWidth : 0
+      label(ctx, item.label, edge, 4, right, muted, columnWidth)
+      if (!available) { text(ctx, '—', edge, 23, 32, 400, muted, right); return }
+      const value = Number(item.value), size = 34, y = 22
+      const suffix = `/ ${item.maximum}`
+      ctx.font = `400 14px ${sans}`
+      const valueEdge = right ? edge - ctx.measureText(suffix).width - 5 : edge
+      const valueWidth = numericText(ctx, value, 1, valueEdge, y, size, 400, ink, progress, right)
+      text(ctx, suffix, right ? edge : valueWidth + 5, y + 16, 14, 400, muted, right)
+    } })
+  }
+}
+
 function drawScorePair(ctx: CanvasRenderingContext2D, slide: ContentSlide, width: number, progress: number, paint: CanvasPainter) {
   const columnWidth = (width - 24) / 2
   for (const [index, item] of [{ id: 'current', label: 'Mogging Score', value: Number(slide.currentScore), maximum:10, color: ink }, { id: 'potential', label: slide.potentialScale===8?'Potential PSL':'Potential', value: Number(slide.potentialScore), maximum:slide.potentialScale??10, color: '#9b9ba3' }].entries()) {
@@ -207,7 +235,17 @@ export function drawReportComponent(ctx: CanvasRenderingContext2D, slide: Conten
     ctx.textBaseline = 'top'; ctx.textAlign = 'left'
     if (region.id.startsWith('feature:')) {
       const feature = category.features.find((feature, index) => `feature:${feature.id ?? index}` === region.id)
-      if (feature) drawFeatureCard(ctx, feature, region.width, region.height, progress, region.id, paint, region.showVisual !== false)
+      if (feature && region.compact) {
+        const pad = reportUi.padding
+        const width = region.width - pad * 2
+        card(ctx, 0, 0, region.width, region.height, 18)
+        paragraph(ctx, feature.label, pad, 12, width, 12, 15, ink, 2)
+        ctx.font = `400 21px ${sans}`
+        const size = 21 * Math.min(1, width / ctx.measureText(feature.value).width)
+        metricValue(ctx, feature.value, pad, 48, size, progress)
+      } else if (feature) drawFeatureCard(ctx, feature, region.width, region.height, progress, region.id, paint, region.showVisual !== false)
+    } else if (region.id === 'category-distribution') {
+      drawCategoryDistribution(ctx, slide, category.score, region.width, region.height)
     } else if (region.id === 'potential') { card(ctx, 0, 0, region.width, region.height, 22); ctx.translate(16, 16); drawPotential(ctx, slide, progress, paint) }
     else if (region.id === 'explanation') { card(ctx, 0, 0, region.width, region.height, 22); text(ctx, 'Explanation', 18, 18, 12, 400); paragraph(ctx, category.explanation, 18, 50, region.width - 36, 15, 22, muted) }
     else if (region.id === 'action-plan') {
@@ -221,9 +259,35 @@ export function drawReportComponent(ctx: CanvasRenderingContext2D, slide: Conten
       paragraph(ctx, category.subtitle, 18, 69, width - 110, 13, 18, muted, 2)
       numericText(ctx, category.score, 1, width - 18, 66, 24, 400, ink, progress, true)
     } else {
-      drawScorePair(ctx, slide, region.width, progress, paint)
+      if (region.mobileHero) drawBeatScorePair(ctx, slide, region.width, progress, paint)
+      else drawScorePair(ctx, slide, region.width, progress, paint)
     }
   } })
+}
+
+function drawCategoryDistribution(ctx: CanvasRenderingContext2D, slide: ContentSlide, categoryScore: number, width: number, height: number) {
+  const histogram = scoreHistogram(slide.categoryScores.map(({ value }) => value.trim() ? Number(value) : null))
+  if (!histogram) return
+  const pad = reportUi.padding, bottom = height - 15, chartWidth = width - 2 * pad
+  const x = (score: number) => pad + score / 10 * chartWidth
+  const peak = Math.max(...histogram.bins)
+  const heightAt = (index: number) => 3 + 27 * histogram.bins[index] / peak
+  card(ctx, 0, 0, width, height, reportUi.radius)
+  text(ctx, 'Category score distribution', pad, 12, 11, 400)
+  ctx.save()
+  ctx.strokeStyle = '#c9d0d7'; ctx.lineWidth = .75
+  ctx.beginPath(); ctx.moveTo(pad, bottom); ctx.lineTo(width - pad, bottom); ctx.stroke()
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#7e8b99'; ctx.lineWidth = 2.4
+  ctx.beginPath()
+  histogram.bins.forEach((_, index) => {
+    const bar = x(index + .5)
+    ctx.moveTo(bar, bottom); ctx.lineTo(bar, bottom - heightAt(index))
+  })
+  ctx.stroke()
+  const score = Math.max(0, Math.min(10, categoryScore))
+  ctx.strokeStyle = '#df861d'; ctx.lineWidth = 2.5
+  ctx.beginPath(); ctx.moveTo(x(score), bottom); ctx.lineTo(x(score), bottom - heightAt(Math.min(9, Math.floor(score))) - 5); ctx.stroke()
+  ctx.restore()
 }
 
 function reportActionItems(category: ReportCategory): Array<{ label: string; detail?: string }> {
@@ -263,7 +327,7 @@ function glass(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.save(); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = .7; ctx.beginPath(); ctx.roundRect(x, y, width, height, radius); ctx.stroke(); ctx.restore()
 }
 
-function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, interactive = false, viewportHeight = mockReportSize.height) {
+function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, interactive = false, viewportHeight = mockReportSize.height, showShareFooter = true) {
   const title = category.title
   const w = mockReportSize.width, h = viewportHeight
 
@@ -289,6 +353,7 @@ function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, int
   symbol(ctx, 'close', 354, 71, 18, closeLight)
   }
   ctx.restore()
+  if (!showShareFooter) return
   fade(ctx, h - 140, 56)
   ctx.fillStyle = paper; ctx.fillRect(0, h - 84, w, 84)
   box(ctx, 18, h - 84, w - 36, 58, 29, ink)
@@ -386,17 +451,18 @@ export function mockFeatureLayout(category: Pick<ReportCategory, 'features'> & P
   return { tiles, height: top }
 }
 
-export type ReportRegion = { showVisual?: boolean; id: string; label: string; x: number; y: number; width: number; height: number }
+export type ReportRegion = { compact?: boolean; mobileHero?: boolean; showVisual?: boolean; id: string; label: string; x: number; y: number; width: number; height: number }
 
 // These are the same native-layout coordinates used by drawMockReport, before
 // scroll/parallax and delivery scaling. The editor never guesses card positions.
-export function mockReportRegions(ctx: CanvasRenderingContext2D, category: ReportCategory): ReportRegion[] {
+export function mockReportRegions(ctx: CanvasRenderingContext2D, category: ReportCategory, mobileHero = false, heroHeight = mockReportHeroHeight): ReportRegion[] {
+  const compactHero = mobileHero && heroHeight < mockReportHeroHeight
   const regions: ReportRegion[] = [
-    { id: 'hero', label: 'Face scan', x: 0, y: 0, width: 390, height: mockReportHeroHeight },
-    { id: 'scores', label: 'Overall & potential scores', x: 24, y: mockReportHeroHeight - 80, width: 300, height: 110 },
+    { id: 'hero', label: 'Face scan', x: 0, y: 0, width: 390, height: heroHeight },
+    { id: 'scores', label: 'Overall & potential scores', x: mobileHero ? 18 : 24, y: heroHeight - (compactHero ? 17 : mobileHero ? 42 : 80), width: mobileHero ? 354 : 300, height: mobileHero ? 70 : 110, mobileHero },
   ]
-  let top = mockReportHeroHeight - 76 + 112
-  if (category.id !== 'overall') {
+  let top = heroHeight + (compactHero ? 56 : mobileHero ? 26 : 36)
+  if (category.id !== 'overall' && !mobileHero) {
     regions.push({ id: 'category-score', label: `${category.title} category score`, x: 18, y: top, width: 354, height: 116 })
     top += 126
   }

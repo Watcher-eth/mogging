@@ -18,6 +18,7 @@
 .metricLabel { display: block; font-size: 13px; color: #6b6b75; }
 .desktopChart { display: none; }
 .mobileChart { position: relative; max-width: 324px; margin: 30px auto 10px; }
+.instrument[data-full-width] .mobileChart:not([data-dial=true]) { max-width: none; }
 .mobileChart canvas { display: block; width: 100%; }
 .mobileChart > strong { position: absolute; left: 0; right: 0; top: 45%; text-align: center; font-size: 30px; line-height: 1.2; letter-spacing: -.04em; font-weight: 400; }
 .metricValue { display: block; margin: 16px 0 24px; font-size: 32px; font-weight: 400; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }

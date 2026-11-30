@@ -27,13 +27,29 @@ function curriculum(
       id: uuid(course, sectionIndex * 100 + index + 1),
       title,
       kind: index === 2 ? 'text' : 'video',
-      body: `Small changes, made consistently, add up. In this lesson, we’ll explore ${title.toLowerCase()} and turn the essentials into a simple routine you can make your own.\n\nStart by noticing what already works for you. Choose one practical change to try this week, take a few notes, and revisit it before moving on. There is no single perfect approach. The goal is to build something that fits your life.`,
+      body: course === 1 && title === 'The wardrobe audit' ? wardrobeAudit : `Small changes, made consistently, add up. In this lesson, we’ll explore ${title.toLowerCase()} and turn the essentials into a simple routine you can make your own.\n\nStart by noticing what already works for you. Choose one practical change to try this week, take a few notes, and revisit it before moving on. There is no single perfect approach. The goal is to build something that fits your life.`,
       preview: sectionIndex === 0 && index === 0,
       videoAssetId: null,
       resourceAssetIds: [],
     })),
   }))
 }
+
+const wardrobeAudit = [
+  'Take two outfits you actually wear. Put each one on a hanger or photograph it from the same distance, then compare the lines from shoulder to hem.',
+  '## Start with the silhouette',
+  'Look at where the outer layer ends and where the trousers begin. A change at that single break can make the same pieces feel more relaxed or more structured.',
+  '![A structured outfit arranged for comparison](/courses/style.jpg "Look for clear lines and a deliberate break at the waist.")',
+  '![A softer arrangement of clothing and accessories](/courses/wardrobe.jpg "Notice where texture draws your eye first.")',
+  'The photos are references for how to look at an outfit. Your own comparison works best when the angle, distance, and lighting stay consistent.',
+  '## Record what you actually wear',
+  'Give each piece three chances to work with items you already own. Log the outfits you’d repeat before deciding what’s missing.',
+  '```lesson-visual\n{"type":"scale","title":"Repeatable outfits","value":2,"max":3,"style":"balanced"}\n```',
+  'The example records two repeatable outfits out of three trials. Use your own score to decide which piece gets the next test.',
+  '## Run the audit',
+  '```lesson-visual\n{"type":"sequence","title":"Your three-pass audit","steps":["Photograph an outfit you wear often.","Change one piece and compare the silhouette.","Save the version you would wear again."]}\n```',
+  '> A short list of outfits you’ll repeat is more useful than a long list of things to buy.',
+].join('\n\n')
 
 const seeds = [
   {

@@ -3,9 +3,8 @@ const CreatorSupportLauncher = dynamic(() => import('./support/support-launcher'
 import { TikTokAnchorSetup } from './tiktok-anchor-onboarding'
 import { StudioRequirementsReminder } from './studio-requirements-dialog'
 import { CreatorWelcomeDialog, useCreatorWelcome } from './creator-welcome'
-import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, useSidebar } from '@/components/ui/sidebar'
 import { creatorGuideTopics, creatorGuideTopic, creatorGuideHref } from '@/lib/creator/guide-navigation'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { signOut, useSession } from 'next-auth/react'
@@ -14,18 +13,21 @@ import { apiPost } from '@/lib/api/client'
 import {
   Loader2,
 } from '@/components/ui/mogging-glyphs'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { MoreHorizontal, LogOut, X } from '@/components/ui/mogging-glyphs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { CreatorAuthPrompt } from './creator-auth-prompt'
-import { CreatorNotifications } from './creator-notifications'
 import { CreatorIcon, type CreatorIconName } from './creator-icon'
 import { CreatorSetupChecklist } from './setup-checklist'
 import floatingStyles from './floating-actions.module.css'
 import { DiscordSupport } from './discord-support'
+import { WorkspaceToolbar } from './workspace-toolbar'
+import { CreatorSignupSteps } from './signup-steps'
+import { CreatorNotifications } from './creator-notifications'
+import { CreatorProfileMenu } from './creator-profile-menu'
 
-const studioPaths = new Set(['/creator/studio', '/creator/cta-generator', '/creator/video-studio', '/creator/__studio-preview'])
+const studioPaths = new Set(['/creator/studio', '/creator/cta-generator', '/creator/video-studio', '/creator/__studio-preview', '/creator/beat-studio'])
 
 type CreatorNavItem = { href: string; label: string; asset: CreatorIconName }
 
@@ -33,9 +35,10 @@ const creatorNav: ReadonlyArray<CreatorNavItem> = [
   { href: '/creator', label: 'Overview', asset: 'overview' },
   { href: '/creator/sprints', label: 'Campaigns', asset: 'campaign' },
   { href: '/creator/submissions', label: 'Submissions', asset: 'submissions' },
+  { href: '/creator/messages', label: 'Messages', asset: 'messages' },
   { href: '/creator/accounts', label: 'Accounts', asset: 'accounts' },
   { href: '/creator/money', label: 'Money', asset: 'payouts' },
-  { href: '/creator/conversions', label: 'Conversions', asset: 'conversions' },
+  { href: '/creator/progress', label: 'Progress', asset: 'conversions' },
   { href: '/creator/studio', label: 'Studio', asset: 'studio' },
 ]
 
@@ -43,13 +46,15 @@ export function CreatorShell({ children, allowUnauthenticated = false }: { child
   const router = useRouter()
   const [moreOpen, setMoreOpen] = useState(false)
   const { data: session, status } = useSession()
-  const welcome = useCreatorWelcome(session?.user?.id, status === 'authenticated' && router.pathname !== '/creator/setup')
-  useSWRImmutable(
+  const registration = useSWRImmutable(
     status === 'authenticated' && session.user?.id ? ['/api/creator', session.user.id] : null,
-    ([path]) => apiPost(path),
+    ([path]) => apiPost<{ registered: boolean; signupRequired?: boolean }>(path),
     { errorRetryCount: 3 },
   )
-  if (status === 'loading') {
+  const signupRequired = registration.data?.signupRequired === true
+  const welcome = useCreatorWelcome(session?.user?.id, status === 'authenticated' && !!registration.data &&
+    !signupRequired && router.pathname !== '/creator/setup')
+  if (status === 'loading' || registration.isLoading) {
     return (
       <div className="creator-portal grid min-h-[55vh] place-items-center">
         <div className="flex items-center gap-2.5 text-sm font-medium text-[#73777d]">
@@ -66,40 +71,72 @@ export function CreatorShell({ children, allowUnauthenticated = false }: { child
     return <CreatorAuthPrompt callbackUrl={router.asPath} />
   }
 
-  if (router.pathname === '/creator/setup') return <>{children}</>
+  if (signupRequired) return <CreatorSignupSteps onComplete={async () => {
+    await router.replace('/creator/setup?step=connect')
+    await registration.mutate({ registered: true, signupRequired: false }, { revalidate: false })
+  }} />
 
-  const anchorPage = router.pathname === '/creator' || router.pathname === '/creator/conversions'
+  if (router.pathname === '/creator/setup') return <>{children}</>
+  const anchorPage = router.pathname === '/creator' || router.pathname === '/creator/progress'
   const content = anchorPage
     ? <TikTokAnchorSetup key={session?.user?.id} autoOpen={welcome.ready && !welcome.open && !moreOpen}>{children}</TikTokAnchorSetup>
     : children
 
+  const messagesPage = router.pathname === '/creator/messages'
+  const campaignDetail = router.pathname === '/creator/sprints' && typeof router.query.id === 'string'
+  const pageTitle = creatorNav.find(item => item.href === router.pathname)?.label ||
+    (studioPaths.has(router.pathname) ? 'Studio' : inWorkspaceTitle(router.pathname))
+
   return (
-    <div className="creator-portal creator-workspace-shell flex w-full flex-1 flex-col">
-      <header className="creator-toolbar">
-        <div className="flex items-center gap-2"><SidebarTrigger className="size-11" /><div className="shrink-0 px-1">
-          <Link href="/creator" className="flex min-h-11 items-center gap-2.5 text-[13px] font-semibold tracking-[-0.015em] text-[#181a1d]"><Image src="/favicon.png" width={32} height={32} alt="" className="rounded-[9px]" priority /><span>Creator Studio</span></Link>
-
-        </div></div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {session?.user?.id && <CreatorNotifications key={session.user.id} userId={session.user.id} />}
-          <button type="button" onClick={() => setMoreOpen(true)} aria-label="Creator menu" className="grid size-11 place-items-center rounded-full hover:bg-zinc-100"><MoreHorizontal className="size-5" /></button>
-        </div>
-      </header>
+    <div data-creator-workspace="" data-messages-workspace={messagesPage || undefined} className="creator-portal workspace-frame flex w-full flex-1 flex-col">
+      <WorkspaceToolbar title={pageTitle} href="/creator" workspace="Creators" desktopBack={messagesPage ? { href: '/creator', label: 'Back to creator overview' } : undefined} navigation={campaignDetail ? <CampaignNavigation /> : undefined}>
+        {session?.user?.id && <CreatorNotifications key={session.user.id} userId={session.user.id} />}
+        <button type="button" onClick={() => setMoreOpen(true)} aria-label="Creator menu" className="grid size-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden"><MoreHorizontal className="size-5" /></button>
+      </WorkspaceToolbar>
 
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}><DialogContent className="creator-dialog p-5"><DialogHeader className="creator-dialog-header text-left"><DialogTitle className="creator-dialog-title">Creator Studio</DialogTitle><DialogDescription>Account and support.</DialogDescription></DialogHeader><button type="button" onClick={() => { setMoreOpen(false); welcome.onOpenChange(true) }} className="min-h-11 text-left text-sm font-medium text-[#00A8EF]">Creator quick guide</button><div className="flex items-center justify-between border-t pt-3 text-sm"><Link href="/support" onClick={() => setMoreOpen(false)} className="creator-button p-3">Support</Link><button className="flex min-h-11 items-center gap-2 px-3" onClick={() => void signOut({ callbackUrl: '/' })}><LogOut className="size-4" />Sign out</button></div></DialogContent></Dialog>
       <div className="creator-workspace flex min-w-0 flex-1">
-        <CreatorNavigation />
-        <SidebarInset className="creator-page creator-enter min-w-0 bg-white" key={router.pathname}>{content}</SidebarInset>
+        <CreatorNavigation profile={<CreatorProfileMenu name={session?.user?.name} email={session?.user?.email} image={session?.user?.image} openGuide={() => welcome.onOpenChange(true)} />} />
+        <SidebarInset data-creator-messages={messagesPage || undefined} data-campaign-detail={campaignDetail || undefined} className="creator-page creator-enter min-w-0 bg-white" key={router.pathname}>{content}</SidebarInset>
       </div>
       <CreatorWelcomeDialog open={welcome.open} onOpenChange={welcome.onOpenChange} />
       {router.pathname === '/creator/video-studio' && welcome.ready && !welcome.open && !moreOpen ? <StudioRequirementsReminder key={session?.user?.id} /> : null}
-      <div className={floatingStyles.root}>
+      {!messagesPage && <div className={floatingStyles.root}>
         {!studioPaths.has(router.pathname) ? <CreatorSetupChecklist /> : null}
         {router.pathname !== '/creator/support' && !router.pathname.includes('__') ? <CreatorSupportLauncher /> : null}
-      </div>
+      </div>}
     </div>
   )
+}
+
+const campaignSections = [
+  { id: 'campaign-overview', label: 'Overview' },
+  { id: 'campaign-payouts', label: 'Rates' },
+  { id: 'campaign-formats', label: 'Formats & brief' },
+] as const
+
+function subscribeToCampaignSection(callback: () => void) {
+  window.addEventListener('hashchange', callback)
+  return () => window.removeEventListener('hashchange', callback)
+}
+
+const defaultCampaignSection = () => 'campaign-overview'
+
+function CampaignNavigation() {
+  const current = useSyncExternalStore(
+    subscribeToCampaignSection,
+    () => window.location.hash.slice(1) || defaultCampaignSection(),
+    defaultCampaignSection,
+  )
+  return <nav aria-label="Campaign sections" className="workspace-section-navigation">
+    {campaignSections.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={current === id ? 'location' : undefined}>{label}</a>)}
+  </nav>
+}
+
+function inWorkspaceTitle(pathname: string) {
+  if (pathname === '/creator/guide') return 'Creator guide'
+  if (pathname === '/creator/payout-information') return 'Payout information'
+  return (pathname.split('/').at(-1) || 'Overview').replace(/^./, first => first.toUpperCase())
 }
 
 export { CreatorHeader } from './creator-header'
@@ -119,7 +156,7 @@ export function Field({ label, hint, children }: { label: ReactNode; hint?: stri
   )
 }
 
-function CreatorNavigation() {
+function CreatorNavigation({ profile }: { profile: ReactNode }) {
   const router = useRouter()
   const { setOpenMobile } = useSidebar()
   const inGuide = router.pathname === '/creator/guide'
@@ -128,11 +165,11 @@ function CreatorNavigation() {
   return (
     <Sidebar collapsible="icon" className="creator-navigation">
       <SidebarHeader className="flex-row items-center justify-between border-b border-[#eceef0] p-4 md:hidden"><span className="text-sm font-semibold">Creator Studio</span><button type="button" aria-label="Close navigation" onClick={() => setOpenMobile(false)} className="grid size-10 place-items-center rounded-xl hover:bg-[#f7f8f9]"><X className="size-5" /></button></SidebarHeader>
-      <SidebarContent className="pt-6">
+      <SidebarContent className="pt-4">
         <SidebarGroup>
           <SidebarGroupLabel>Creator Studio</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu aria-label="Creator Studio navigation">
-            {creatorNav.map((item) => <SidebarMenuItem key={item.href}><SidebarMenuButton asChild isActive={router.pathname === item.href || item.href === '/creator/studio' && studioPaths.has(router.pathname)} tooltip={item.label} className="creator-nav-link"><Link href={item.href} prefetch={false} aria-label={item.label} aria-current={router.pathname === item.href || item.href === '/creator/studio' && studioPaths.has(router.pathname) ? 'page' : undefined} onClick={() => setOpenMobile(false)}><CreatorIcon name={item.asset} className="size-5" /><span className="inline-flex items-center gap-2"><span>{item.label}</span>{item.href === '/creator/studio' ? <span className="shrink-0 rounded-full bg-[#eaf7ff] px-1.5 py-0.5 text-[9px] font-medium leading-none text-[#008bd0] group-data-[collapsible=icon]:hidden">New</span> : null}</span></Link></SidebarMenuButton></SidebarMenuItem>)}
+            {creatorNav.map((item) => <SidebarMenuItem key={item.href}><SidebarMenuButton asChild isActive={router.pathname === item.href || item.href === '/creator/studio' && studioPaths.has(router.pathname)} tooltip={item.label} className="creator-nav-link"><Link href={item.href} prefetch={false} aria-label={item.label} aria-current={router.pathname === item.href || item.href === '/creator/studio' && studioPaths.has(router.pathname) ? 'page' : undefined} onClick={() => setOpenMobile(false)}><CreatorIcon name={item.asset} className="size-5" /><span className="inline-flex items-center gap-2">{item.label}{item.href === '/creator/studio' && <span className="shrink-0 rounded-full bg-[#eaf7ff] px-1.5 py-0.5 text-[9px] font-medium leading-none text-[#008bd0]">New</span>}</span></Link></SidebarMenuButton></SidebarMenuItem>)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
@@ -142,7 +179,7 @@ function CreatorNavigation() {
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter><SidebarMenu><SidebarMenuItem><DiscordSupport /></SidebarMenuItem></SidebarMenu></SidebarFooter>
+      <SidebarFooter><SidebarMenu><SidebarMenuItem><DiscordSupport /></SidebarMenuItem></SidebarMenu>{profile}</SidebarFooter>
     </Sidebar>
   )
 }

@@ -1,15 +1,16 @@
 import { CREATOR_VIDEO_STUDIO_URL, IMMEDIATE_SUBMISSION_GUIDANCE, TIKTOK_ANCHOR_URL } from '@/lib/creator/facial-campaign-update'
+import { CAMPAIGN_ANCHOR_GUIDANCE, CREATOR_BIO_GUIDANCE } from '@/lib/creator/campaign-publishing-policy'
 import { Info } from '@/components/ui/mogging-glyphs'
-import Link from 'next/link'
+import { CreatorReferralBioLink } from './referral-details'
 
 export function CampaignAnchorLink() {
   return <aside role="note" className="creator-info-bubble creator-info-bubble-compact">
     <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" fill="white" stroke="#202123" strokeWidth={1.7} />
     <div className="min-w-0 space-y-1.5">
-      <p>For accounts with 1,000+ followers, keep your Mogging link in bio and use the Mogging anchor when posting on TikTok. Both are optional below 1,000 followers.</p>
+      <p>{CREATOR_BIO_GUIDANCE} {CAMPAIGN_ANCHOR_GUIDANCE}</p>
       <div className="flex flex-wrap gap-x-3 gap-y-1 font-semibold">
         <a href={TIKTOK_ANCHOR_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">TikTok anchor ↗</a>
-        <Link href="/creator/accounts" className="underline underline-offset-4">Find your bio link</Link>
+        <CreatorReferralBioLink newTab />
       </div>
     </div>
   </aside>

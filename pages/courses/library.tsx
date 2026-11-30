@@ -18,7 +18,7 @@ function LearningCourse({ item }: { item: LibraryItem }) {
   const count = progress.data?.progress.filter(row => row.completed).length || 0
   const percent = lessons ? Math.round(count / lessons * 100) : 0
   const course = courseView({ ...item, content: item.content, seller: { slug: item.sellerSlug } })
-  return <div><CourseTile course={course} learning={item.active} /><div className="c-library-progress"><div><span>{item.active ? `${count} of ${lessons} lessons` : 'Access expired or refunded'}</span><span>{item.active ? `${percent}%` : ''}</span></div>{item.active && <progress value={percent} max={100} aria-label={`${item.content.title} progress`} />}{progress.error && <p role="alert">Progress could not be loaded.</p>}</div></div>
+  return <div className="c-library-course"><CourseTile course={course} learning={item.active} /><div className="c-library-progress"><div><span>{item.active ? `${count} of ${lessons} lessons` : 'Access expired or refunded'}</span><span>{item.active ? `${percent}%` : ''}</span></div>{item.active && <progress value={percent} max={100} aria-label={`${item.content.title} progress`} />}{progress.error && <p role="alert">Progress could not be loaded.</p>}</div></div>
 }
 export default function CourseLibraryPage() {
   const router = useRouter(), { status } = useSession()

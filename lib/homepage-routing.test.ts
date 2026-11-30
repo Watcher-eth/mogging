@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { homepageDestinationCookie, phonePwaEntryPath } from './homepage-routing'
+import { homepageDestinationCookie, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
 
 test('phone entry starts PWA onboarding and preserves sign-in and checkout returns', () => {
   expect(phonePwaEntryPath({})).toBe('/analysis')
@@ -15,4 +15,26 @@ test('website choice persists; a store attempt clears the old destination cookie
   expect(homepageDestinationCookie('store', true)).toContain('Max-Age=0')
   expect(homepageDestinationCookie('store', true)).toContain('; Secure')
   expect(homepageDestinationCookie('web', false)).not.toContain('; Secure')
+})
+
+test('signed-in homepage opens the app while preserving valid checkout and sign-in destinations', () => {
+  expect(signedInHomepagePath({})).toBe('/app/home')
+  expect(signedInHomepagePath({ checkout: 'success', session_id: 'cs_test_123' })).toBe('/app/handoff?session_id=cs_test_123')
+  expect(signedInHomepagePath({ checkout: 'cancelled' })).toBeNull()
+  expect(signedInHomepagePath({ login: '1', next: '/app/home?tab=protocol' })).toBe('/app/home?tab=protocol')
+  expect(signedInHomepagePath({ login: '1', next: '//example.com' })).toBe('/app/home')
+  expect(signedInHomepagePath({ login: '1', next: '/\\example.com' })).toBe('/app/home')
+  expect(signedInHomepagePath({ login: '1', next: '/?login=1' })).toBe('/app/home')
+})
+
+test('mobile acquisition keeps Android campaign attribution on web and tags iPhone App Store destinations', () => {
+  const store = 'https://apps.apple.com/app/id6771414050?pt=127053121&ct=creator-original'
+  expect(mobileWebEntryPath({ utm_source: 'tiktok', utm_campaign: 'skin', next: '/account' })).toBe('/analysis?entry=scan&utm_source=tiktok&utm_campaign=skin')
+  const customPage = new URL(installCampaignUrl(store, 'face-analysis')!)
+  expect(customPage.searchParams.get('ct')).toBe('creator-original')
+  expect(customPage.searchParams.get('ppid')).toBe('a107f85a-974a-4d0e-9fff-ed5b8c63f755')
+  expect(installCampaignUrl('https://example.com/app/id6771414050', '1')).toBeNull()
+  expect(installCampaignUrl('/invalid', '1')).toBeNull()
+  expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_a')).searchParams.get('ct')).toBe('mog-iphone-home-control')
+  expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_b')).searchParams.get('ct')).toBe('mog-iphone-home-handoff')
 })

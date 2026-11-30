@@ -29,7 +29,7 @@ async function repairRecordedCheckouts(stripe: Stripe) {
     from analytics_events a
     where a.event_name='checkout_started' and a.platform='server' and a.environment='production'
       and a.session_id like 'cs_live_%' and a.occurred_at > now()-interval '30 days'
-      and (a.source in ('web_analysis','homepage','web2app','scan_app_credits') or a.properties->>'flow_id' is not null)
+      and (a.source in ('web_analysis','homepage','web2app','scan_app_credits','android_direct_paywall') or a.properties->>'flow_id' is not null)
       and (not exists(select 1 from analytics_events paid where paid.event_name='checkout_completed'
           and paid.platform='server' and paid.source='stripe_verified' and paid.session_id=a.session_id)
         or not exists(select 1 from payment_entitlements p where p.stripe_checkout_session_id=a.session_id))

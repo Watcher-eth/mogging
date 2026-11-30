@@ -150,13 +150,17 @@ export async function recordStripeBillingEvent(event: Stripe.Event) {
   if (session.payment_status !== 'paid') return
   const prior = await db.query.analyticsEvents.findFirst({
     where: and(eq(schema.analyticsEvents.eventName, 'checkout_completed'), eq(schema.analyticsEvents.sessionId, session.id), eq(schema.analyticsEvents.platform, 'server')),
-    columns: { id: true },
+    columns: { id: true, properties: true },
   })
+  const estimated = event.id.startsWith('checkout:') && !(session.invoice && typeof session.invoice === 'object' && session.invoice.status_transitions.paid_at)
   if (prior) {
     const journey = stripeJourneyProperties(session.metadata)
-    if (journey.flow_id) await db.update(schema.analyticsEvents).set({
-      properties: sql`${schema.analyticsEvents.properties} || ${JSON.stringify(journey)}::jsonb`,
-    }).where(and(eq(schema.analyticsEvents.id, prior.id), sql`nullif(${schema.analyticsEvents.properties}->>'flow_id','') is null`))
+    if ((journey.flow_id && !prior.properties.flow_id) || (!estimated && prior.properties.timestamp_estimated === true)) {
+      await db.update(schema.analyticsEvents).set({
+        ...(!estimated && prior.properties.timestamp_estimated === true ? { occurredAt: new Date(event.created * 1000) } : {}),
+        properties: sql`${schema.analyticsEvents.properties} || ${JSON.stringify({ ...journey, ...(!estimated ? { timestamp_estimated: false } : {}) })}::jsonb`,
+      }).where(eq(schema.analyticsEvents.id, prior.id))
+    }
     return
   }
   const fact = normalizeStripeLifecycle(event)!
@@ -174,7 +178,7 @@ export async function recordStripeBillingEvent(event: Stripe.Event) {
       creator_tracking_link_id: session.metadata?.creatorTrackingLinkId, creator_discount: session.metadata?.creatorDiscount,
       provider: 'stripe', surface: session.metadata?.source, offering: session.metadata?.returnOffer === '1' ? 'stripe_return' : undefined,
       product: session.metadata?.product || 'unknown', mode: session.mode, status: session.payment_status,
-      price: session.amount_total, currency: session.currency,
+      price: session.amount_total, currency: session.currency, timestamp_estimated: estimated,
       ...landingProperties(parseLandingAssignment(session.metadata?.landingAssignment)),
     },
   }).onConflictDoNothing({ target: schema.analyticsEvents.eventId })
@@ -182,7 +186,7 @@ export async function recordStripeBillingEvent(event: Stripe.Event) {
 
 export async function recordVerifiedStripeCheckout(session: Stripe.Checkout.Session) {
   await recordStripeBillingEvent({
-    id: `checkout:${session.id}`, type: 'checkout.session.completed', created: (session.metadata?.paywallExperimentId ? 0 : session.created) || Math.floor(Date.now() / 1000),
+    id: `checkout:${session.id}`, type: 'checkout.session.completed', created: (typeof session.invoice === 'object' ? session.invoice?.status_transitions.paid_at : undefined) ?? Math.floor(Date.now() / 1000),
     livemode: session.livemode, data: { object: session },
   } as Stripe.Event)
 }

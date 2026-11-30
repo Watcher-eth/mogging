@@ -38,10 +38,10 @@ export const analyticsEventSchema = z.object({
 
 export type AnalyticsEventInput = z.infer<typeof analyticsEventSchema>
 
-export async function recordAnalyticsEvents(events: AnalyticsEventInput[]) {
+export async function recordAnalyticsEvents(events: AnalyticsEventInput[], writer: Pick<typeof db, 'insert'> = db) {
   if (!events.length) return
 
-  await db
+  await writer
     .insert(schema.analyticsEvents)
     .values(events.map((event) => ({
       eventId: event.eventId,

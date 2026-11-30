@@ -1,4 +1,4 @@
-import { assignPaywallExperiment, checkoutPaywallExperiment, parsePaywallExperiment, paywallPriceProduct, validatePaywallTreatmentPrice } from './paywall-experiment-server'
+import { assignPaywallExperiment, checkoutPaywallExperiment, quotePaywallExperiment, parsePaywallExperiment, paywallPriceProduct, validatePaywallTreatmentPrice } from './paywall-experiment-server'
 import { paywallExperimentProperties } from './paywall-experiment'
 import type Stripe from 'stripe'
 import { stripeJourneyProperties, webRequestContext } from '@/lib/analytics/web-context'
@@ -113,9 +113,9 @@ test('paid return restores the saved photo and gender, confirms ownership and ru
     readStripeAttempt: () => null, clearStripeAttempt() {}, restoreWebJourney() {}, stripeAttemptProperties: () => ({}),
     trackWebEvent() {}, activatedCheckout: { current: null }, loadedAnalysisIdRef: { current: null },
     router: { replace: async (target: unknown) => { calls.push(['navigate', target]) } }, setLoginOpen() {}, setAutoPaywall() {}, setError() {}, setAnalysisUnlocked() {}, setPaymentDialogOpen() {}, setProgress() {}, setImages() {}, setSelectedImageId() {}, setGender() {},
-    setPreferences: (value: unknown) => restored.push(value), setPrivacyAccepted: (value: boolean) => restoredConsent.push(value), setCaptureStep() {},
+    setHasNewPaidReport() {}, setPreferences: (value: unknown) => restored.push(value), setPrivacyAccepted: (value: boolean) => restoredConsent.push(value), setCaptureStep() {},
     setStep: (step: string) => steps.push(step),
-    apiPost: async (path: string, body: unknown) => { calls.push([path, body]); return { entitlements: { mobileInstallId: 'paid-install', evaluationCredits: 0 } } },
+    apiPost: async (path: string, body: unknown) => { calls.push([path, body]); return { entitlements: { mobileInstallId: 'paid-install', evaluationCredits: 0, subscription: { active: true, tier: 'pro' } } } },
     loadCheckoutAnalysisDraft: async () => draft, loadAnalysisDraft: async () => null, ensureAnalysisWebInstallId: (id: string) => id,
     runActualAnalysis: async (...args: unknown[]) => { calls.push(args); return 'report-id' },
     clearCheckoutAnalysisDraft: async () => {},
@@ -297,6 +297,25 @@ test('Pro checkout resumes a saved web analysis while homepage subscriptions ret
 })
 
 
+test('in-app Pro checkout returns to the locked feature and protects existing plans', async () => {
+  const body = { product: 'web_pro_monthly', mobileInstallId: 'fixture-install', returnTo: 'scan-app-upgrade-protocol' }
+  const checkout = route('web-checkout')
+  expect((await checkout.run(body as any)).status).toBe(200)
+  expect(checkout.calls[0].success_url).toBe('https://www.mogging.com/app/home?tab=protocol&membership_checkout=success&session_id={CHECKOUT_SESSION_ID}')
+  expect(checkout.calls[0].cancel_url).toBe('https://www.mogging.com/app/home?tab=protocol&membership_checkout=cancelled')
+  expect(checkout.calls[0].metadata).toMatchObject({ source: 'scan_app_membership', accountId: 'buyer' })
+
+  const wrongProduct = route('web-checkout')
+  expect((await wrongProduct.run({ ...body, product: 'evaluation' } as any)).status).toBe(400)
+  expect(wrongProduct.calls).toHaveLength(0)
+  const anonymous = route('web-checkout', { getRequestUserId: async () => null })
+  expect((await anonymous.run({ ...body, guestCheckout: true } as any)).status).toBe(401)
+  expect(anonymous.calls).toHaveLength(0)
+  const basic = route('web-checkout', { getEntitlementSummary: async () => ({ subscription: { active: false, tier: 'basic' } }) })
+  expect((await basic.run(body as any)).status).toBe(409)
+  expect(basic.calls).toHaveLength(0)
+})
+
 test('return offer only applies to monthly analysis checkout and replaces the previous session', async () => {
   const previous = 'cs_live_previous'
   const expired: string[] = []
@@ -419,6 +438,31 @@ test('experimental checkout charges only the assigned monthly Stripe price and r
       expect((await f.run(request as any)).status).toBe(409)
     }
     expect(f.calls).toHaveLength(2)
+  } finally {
+    if (previous === undefined) delete process.env.WEB_PAYWALL_EXPERIMENT
+    else process.env.WEB_PAYWALL_EXPERIMENT = previous
+  }
+})
+
+test('mobile and desktop experiments can enroll independently without sharing arms', () => {
+  const previous = process.env.WEB_PAYWALL_EXPERIMENT
+  const start = new Date(Date.now() - 30_000).toISOString()
+  const end = new Date(Date.now() + 4 * 86_400_000).toISOString()
+  const schedules = [
+    { id: 'scan_findings', kind: 'onboarding', surface: 'mobile', focus: 'scan_value', startsAt: start, endsAt: end },
+    { id: 'skip_ethnicity', kind: 'onboarding', surface: 'desktop', focus: 'desktop_ethnicity', startsAt: start, endsAt: end },
+  ]
+  const req = { cookies: { mogging_paywall_visitor: '4e579344-fc06-424a-9bc4-18969134fc99' } } as any
+  const res = {} as any
+  try {
+    process.env.WEB_PAYWALL_EXPERIMENT = JSON.stringify(schedules)
+    const mobile = quotePaywallExperiment(req, res, 'mobile', introSecret, 'onboarding')?.exposure
+    const desktop = quotePaywallExperiment(req, res, 'desktop', introSecret, 'onboarding')?.exposure
+    expect(mobile?.id).toBe('scan_findings')
+    expect(desktop?.id).toBe('skip_ethnicity')
+    expect(mobile?.unit).not.toBe(desktop?.unit)
+    expect(checkoutPaywallExperiment(req, 'scan_findings', 'mobile', introSecret).exposure).toEqual(mobile!)
+    expect(() => checkoutPaywallExperiment(req, 'skip_ethnicity', 'mobile', introSecret)).toThrow()
   } finally {
     if (previous === undefined) delete process.env.WEB_PAYWALL_EXPERIMENT
     else process.env.WEB_PAYWALL_EXPERIMENT = previous

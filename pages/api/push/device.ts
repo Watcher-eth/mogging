@@ -13,6 +13,7 @@ const registration = identity.extend({
   token: z.string().min(32).max(4096),
   environment: z.enum(['sandbox', 'production', 'fcm']),
   timezone: z.string().max(100).transform(normalizePushTimezone).pipe(z.string()),
+  retentionSupported: z.boolean().default(false),
   protocolDays: z.array(z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     tasks: z.array(z.object({ id: z.string().min(1).max(200), title: z.string().trim().min(1).max(180), completed: z.boolean() })).max(10),

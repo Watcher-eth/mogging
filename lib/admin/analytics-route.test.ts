@@ -10,7 +10,7 @@ mock.module('@/lib/admin/creator-auth', () => ({
 mock.module('@/lib/api/rateLimit', () => ({ enforceRateLimit: async () => {} }))
 mock.module('next/cache', () => ({
   unstable_cache: (_load: unknown, key: string[], options: { revalidate: number }) => {
-    expect(options.revalidate).toBe(key[0] === 'admin-apple-sales-v1' ? 900 : 60)
+    expect(options.revalidate).toBe(key[0] === 'admin-apple-sales-v1' ? 900 : key.at(-1) === 'historical' ? 180 : 60)
     if (key[0] === 'admin-apple-sales-v1' || key[0] === 'admin-revenuecat-provider-metrics-v1') return async () => ({ available: false })
     return async (filters: unknown) => { cacheReads++; return { filters } }
   },
@@ -62,6 +62,7 @@ test('cached analytics remain admin-only, private, and validated on every reques
   expect(referrals.body.data.filters).toEqual({ days: '30', platform: 'all', section: 'Referrals' })
   for (const section of ['Notifications','AttributionLedger','Quality','Reliability']) expect((await request({section,days:'30',platform:'all'})).status).toBe(200)
   expect((await request({ section: 'unsupported' })).status).toBe(400)
+  expect((await request({ section: 'Revenue', detail: 'diagnostics' })).status).toBe(400)
   expect((await request({}, 'POST')).status).toBe(405)
   authorized = false
   expect((await request({ section: 'Revenue' })).status).toBe(401)

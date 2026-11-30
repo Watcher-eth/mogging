@@ -151,6 +151,7 @@ test('recorded stories retain measured audio and saved photo scores across the e
   const read = (path: string) => JSON.parse(readFileSync(`public${path}`, 'utf8'))
   for (const subject of creatorSubjects) {
     const catalog = read(`/creator/stories/${subject.id}/story.json`)
+    if(catalog.featuredRecording) continue // New imports are verified via the Studio loader below.
     if(!catalog.analysis){expect(catalog.editorialRatings).toBeDefined();continue}
     const analysis = creatorSubjectAnalysisSchema.parse(read(catalog.analysis))
     expect(analysis.subjectId).toBe(subject.id)
@@ -585,7 +586,7 @@ test('Qoves recorded takes change compositions across six families and end on sa
   const coverage=new Set<string>()
   for(const person of readdirSync('public/creator/stories')){
     const base=read('/creator/stories/'+person+'/story.json')
-    for(const option of creatorStoryOptions(base).filter(story=>story.recording && contentStyleSupportsScript('qoves',story))){
+    for(const option of creatorStoryOptions(base).filter(story=>story.recording && !story.featuredRecording && contentStyleSupportsScript('qoves',story))){
       const images=option.imageIds?.map(id=>base.images.find((image:{id:string})=>image.id===id))??base.images
       const story={...base,...option,featureOpening:option.featureOpening,directions:option.directions,editorialRatings:option.editorialRatings,images}
       const saved=restoreProductionRecording(read(option.recording!)),analysis=base.analysis?read(base.analysis):undefined
@@ -615,4 +616,44 @@ test('Qoves recorded takes change compositions across six families and end on sa
     }
   }
   expect(coverage.size).toBeGreaterThanOrEqual(12)
+})
+
+test('imported social presets load their saved visual assets and word-aligned recordings', async () => {
+  const { loadCreatorStory, loadCreatorStoryCatalog, loadSculptureStory, creatorStoryDirections } = await import('./creator-stories')
+  const { sculptureScripts } = await import('./cephra-scripts')
+  const { assembleProductionAudio, compileProductionVideo } = await import('./video-production')
+  const fetchOriginal = globalThis.fetch
+  globalThis.fetch = Object.assign(async (url: string | URL | Request) => {
+    const file = Bun.file('public' + String(url))
+    return await file.exists() ? new Response(file) : new Response(null, { status: 404 })
+  }, { preconnect: fetchOriginal.preconnect })
+
+  async function check(saved: Awaited<ReturnType<typeof loadCreatorStory | typeof loadSculptureStory>>, recipe: 'feature-study' | 'sculpture-study') {
+    const { story, script, voice, clips } = saved
+    for (const photo of story.images) expect(await Bun.file('public' + photo.dataUrl).exists(), photo.dataUrl).toBe(true)
+    const directions = creatorStoryDirections(story, script, input, story.images, reportCategories, recipe, 0)
+    const composition = compileProductionVideo(script, input, story.images, reportCategories, recipe, voice, 0, undefined, 1, directions)
+    const audio = assembleProductionAudio(composition, clips)
+    expect(audio.alignmentError, story.id).toBeUndefined()
+    expect(audio.composition.timing).toBe('words')
+    expect(audio.composition.scenes.at(-1)?.source.kind).toBe('report')
+  }
+
+  try {
+    const imported = []
+    for (const subject of creatorSubjects) {
+      const options = creatorStoryOptions(await loadCreatorStoryCatalog(subject.id))
+      const featured = options.find(option => option.featuredRecording)
+      if (!featured) continue
+      imported.push(subject.id)
+      if (subject.id === 'tom-holland') expect(options.some(option => !option.featuredRecording && option.recording)).toBe(true)
+      await check(await loadCreatorStory(subject.id, featured.id), 'feature-study')
+    }
+    expect(imported).toEqual(expect.arrayContaining(['tom-holland', 'hailey-bieber', 'jenna-ortega', 'timothee-chalamet']))
+    const nativeStories = sculptureScripts.filter(story => story.featuredRecording)
+    expect(nativeStories.map(story => story.id)).toContain('morphius-jaw-neck-angle')
+    for (const story of nativeStories) await check(await loadSculptureStory(story.id), 'sculpture-study')
+  } finally {
+    globalThis.fetch = fetchOriginal
+  }
 })

@@ -1,0 +1,84 @@
+{
+  "photoBeats": [
+    {
+      "match": "glasses frames look best",
+      "imageId": "moglabs-glasses-frame-fit-0"
+    },
+    {
+      "match": "dark top rim",
+      "imageId": "moglabs-glasses-frame-fit-1"
+    },
+    {
+      "match": "thin wire frames",
+      "imageId": "moglabs-glasses-frame-fit-2"
+    },
+    {
+      "match": "clear frames",
+      "imageId": "moglabs-glasses-frame-fit-3"
+    }
+  ],
+  "images": [
+    {
+      "id": "moglabs-glasses-frame-fit-0",
+      "name": "moglabs glasses frame fit 0",
+      "dataUrl": "/creator/stories/george-clooney/moglabs-glasses-frame-fit-0.webp",
+      "width": 627,
+      "height": 627,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-glasses-frame-fit-1",
+      "name": "moglabs glasses frame fit 1",
+      "dataUrl": "/creator/stories/george-clooney/moglabs-glasses-frame-fit-1.webp",
+      "width": 627,
+      "height": 627,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-glasses-frame-fit-2",
+      "name": "moglabs glasses frame fit 2",
+      "dataUrl": "/creator/stories/george-clooney/moglabs-glasses-frame-fit-2.webp",
+      "width": 627,
+      "height": 627,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-glasses-frame-fit-3",
+      "name": "moglabs glasses frame fit 3",
+      "dataUrl": "/creator/stories/george-clooney/moglabs-glasses-frame-fit-3.webp",
+      "width": 627,
+      "height": 627,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-glasses-frame-fit",
+  "title": "What Glasses Frames Look Best on Your Face?",
+  "kind": "feature-story",
+  "recording": "/creator/stories/george-clooney/moglabs-glasses-frame-fit-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-glasses-frame-fit-0",
+    "moglabs-glasses-frame-fit-1",
+    "moglabs-glasses-frame-fit-2",
+    "moglabs-glasses-frame-fit-3"
+  ],
+  "portraitImageIds": [
+    "moglabs-glasses-frame-fit-0",
+    "moglabs-glasses-frame-fit-1",
+    "moglabs-glasses-frame-fit-2",
+    "moglabs-glasses-frame-fit-3"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-glasses-frame-fit-0",
+    "comparisonId": "moglabs-glasses-frame-fit-1",
+    "topic": "eyes",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

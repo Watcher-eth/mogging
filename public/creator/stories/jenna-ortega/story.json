@@ -1,0 +1,62 @@
+{
+  "images": [
+    {
+      "id": "moglabs-jenna-ortega-cheek-types-0",
+      "name": "moglabs jenna ortega cheek types 0",
+      "dataUrl": "/creator/stories/jenna-ortega/moglabs-jenna-ortega-cheek-types-0.webp",
+      "width": 941,
+      "height": 1672,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-jenna-ortega-cheek-types-bella-0",
+      "name": "Bella Hadid",
+      "dataUrl": "/creator/stories/jenna-ortega/moglabs-jenna-ortega-cheek-types-bella-0.webp",
+      "width": 1122,
+      "height": 1402,
+      "status": "ready",
+      "landmarks": null,
+      "purpose": "reference"
+    },
+    {
+      "id": "moglabs-jenna-ortega-cheek-types-bella-1",
+      "name": "Bella Hadid",
+      "dataUrl": "/creator/stories/jenna-ortega/moglabs-jenna-ortega-cheek-types-bella-1.webp",
+      "width": 1122,
+      "height": 1402,
+      "status": "ready",
+      "landmarks": null,
+      "purpose": "reference"
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-jenna-ortega-cheek-types",
+  "title": "Jenna Ortega’s Cheek Types",
+  "kind": "feature-story",
+  "recording": "/creator/stories/jenna-ortega/moglabs-jenna-ortega-cheek-types-recording.json",
+  "featuredRecording": true,
+  "directions": {
+    "line-3": {
+      "kind": "portrait",
+      "imageId": "moglabs-jenna-ortega-cheek-types-bella-0",
+      "categoryId": "cheeks",
+      "editorial": "context"
+    }
+  },
+  "imageIds": [
+    "moglabs-jenna-ortega-cheek-types-0",
+    "moglabs-jenna-ortega-cheek-types-bella-0",
+    "moglabs-jenna-ortega-cheek-types-bella-1"
+  ],
+  "portraitImageIds": [
+    "moglabs-jenna-ortega-cheek-types-0"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-jenna-ortega-cheek-types-0",
+    "comparisonId": "moglabs-jenna-ortega-cheek-types-0",
+    "topic": "cheeks",
+    "revealLabel": "",
+    "photoComparison": false
+  }
+}

@@ -48,7 +48,7 @@ const viewOptions: Record<string, Array<{ value: string; label: string }>> = {
   CreatorAttribution: [{ value: 'comparison', label: 'Comparison' }, { value: 'reach', label: 'Content reach' }, { value: 'attribution', label: 'Attribution' }],
   Engagement: [{ value: 'usage', label: 'Product usage' }, { value: 'referrals', label: 'Referrals' }, { value: 'notifications', label: 'Notifications' }],
 }
-const swrOptions = { dedupingInterval: 60_000, refreshInterval: 60_000, revalidateOnFocus: false, shouldRetryOnError: false }
+const swrOptions = { dedupingInterval: 60_000, refreshInterval: 60_000, revalidateOnFocus: true, shouldRetryOnError: false }
 function reportPath(days: string, platform: string, section: string) {
   return '/api/admin/analytics?' + new URLSearchParams({ days, platform, section })
 }
@@ -73,8 +73,9 @@ export default function AnalyticsAdminPage() {
   const webQuery = tab === 'WebJourney' ? '&' + new URLSearchParams({ webVersion, webDimension }) : ''
   const access = useSWR<{ unlocked: boolean }>('/api/admin/creator/session', apiGet, { shouldRetryOnError: false, dedupingInterval: 60_000 })
   const ready = router.isReady && access.data?.unlocked
-  const report = useSWR<AnalyticsDashboard>(ready ? reportPath(days, platform, section) + webQuery : null, apiGet, { ...swrOptions, keepPreviousData: true })
-  const reach = useSWR<AnalyticsDashboard>(ready && view === 'comparison' ? reportPath(days, 'all', 'CreatorPerformance') : null, apiGet, swrOptions)
+  const refreshInterval = days === '1' ? 30_000 : Number(days) >= 30 ? 180_000 : 60_000
+  const report = useSWR<AnalyticsDashboard>(ready ? reportPath(days, platform, section) + webQuery : null, apiGet, { ...swrOptions, dedupingInterval: refreshInterval, refreshInterval, keepPreviousData: true })
+  const reach = useSWR<AnalyticsDashboard>(ready && view === 'comparison' ? reportPath(days, 'all', 'CreatorPerformance') : null, apiGet, { ...swrOptions, refreshInterval })
   const providers = useSWR<Pick<AnalyticsDashboard, 'revenueCatMetrics' | 'appStoreSales'>>(ready && tab === 'Revenue' ? '/api/admin/analytics?section=Revenue&view=providers' : null, apiGet, swrOptions)
   const expired = report.error instanceof ApiClientError && report.error.status === 401
   if (access.error) return <Notice>Admin access could not be verified. Reload or sign in with an authorized account.</Notice>

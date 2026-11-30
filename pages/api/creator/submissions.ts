@@ -26,7 +26,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       const input = parseBody(creatorSubmissionSchema, req.body)
       const submission = await createCreatorSubmission(session.user.id, input)
       waitUntil(import('@/lib/creator/audience-check-worker').then(worker => worker.reconcileAudienceChecks(1, submission.id)).catch(() => {}))
-      return json(res, 201, { submission })
+      const { bioLinkCheck: _bioLinkCheck, ...publicSubmission } = submission
+      return json(res, 201, { submission: publicSubmission })
     }
     return methodNotAllowed(res, ['GET', 'POST'])
   } catch (error) {

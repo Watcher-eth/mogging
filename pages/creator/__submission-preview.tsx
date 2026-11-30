@@ -1,3 +1,6 @@
+import { CreatorProgress } from '@/components/creator/creator-progress'
+import { preferredPayoutIncrease, preferredPayoutReviewTarget } from '@/lib/creator/preferred-payout'
+import type { CreatorProgressReport } from '@/lib/creator/progress-report'
 import { CreatorConversions } from '@/components/creator/creator-conversions'
 import { EMPTY_CREATOR_CONVERSION_REPORT } from '@/lib/creator/conversion-report'
 import { LAUNCH_CAMPAIGNS, launchCampaignTerms } from '@/lib/creator/campaign-launch'
@@ -84,11 +87,35 @@ async function previewFetch<Data>(request: string | string[], bonuses = false, g
   if (path === '/api/creator/sprints') return { sprints: guide ? [...LAUNCH_CAMPAIGNS].reverse().map((item, index) => ({ ...campaign, id: `guide-${index}`, name: item.name, budgetCents: 250000, usedCents: 0, terms: launchCampaignTerms(item) })) : [campaign] } as Data
   throw new Error('Preview only: no real submissions can be sent.')
 }
+const progressComponents: NonNullable<CreatorProgressReport['score']>['components'] = [
+  { id: 'conversions', label: 'Paid conversions', points: 175, maximum: 290, status: 'provisional' },
+  { id: 'economics', label: 'Profitability', points: 125, maximum: 210, status: 'provisional' },
+  { id: 'audience', label: 'Audience quality', points: 100, maximum: 100, status: 'measured' },
+  { id: 'campaigns', label: 'Campaign participation', points: 92, maximum: 100, status: 'measured' },
+  { id: 'creator-referrals', label: 'Creator referrals', points: 60, maximum: 60, status: 'measured' },
+  { id: 'studio', label: 'Post generator', points: 40, maximum: 40, status: 'measured' },
+  { id: 'views', label: 'Verified reach', points: 75, maximum: 75, status: 'measured' },
+  { id: 'consistency', label: 'Posting consistency', points: 75, maximum: 75, status: 'measured' },
+  { id: 'bio', label: 'Link in bio', points: 50, maximum: 50, status: 'measured' },
+]
+
+const topCreatorProgress: CreatorProgressReport = {
+  score: { total: progressComponents.reduce((sum, component) => sum + component.points, 0), assessed: true, deductions: 0, components: progressComponents },
+  preferredPayout: { unlocked: true, increasePercent: preferredPayoutIncrease, reviewTarget: preferredPayoutReviewTarget },
+  dailyConversions: [0, 1, 1, 0, 3, 2, 0, 0, 1, 2, 4, 1, 1, 3, 2, 0, 1, 0, 3, 5, 2, 0, 2, 3, 1, 4, 2, 6, 2, 3]
+    .map((conversions, index) => ({ day: new Date(Date.UTC(2026, 9, 19 + index)).toISOString().slice(0, 10), conversions })),
+  linkClicks: 2184,
+  directConversions: 91,
+  referralEarnedCents: 27275,
+  analysesDriven: 164,
+}
+
 const previewData = (empty: boolean, bonuses: boolean, guide: boolean, overview: boolean): Middleware => useSWRNext => <Data, Error>(key: Key, _fetcher: BareFetcher<Data> | null, config: SWRConfiguration<Data, Error>) => useSWRNext<Data, Error>(key, request => empty && (Array.isArray(request) ? request[0] : request) === '/api/creator' ? Promise.resolve({ ...dashboard, submissions: [], payments: [], ...(overview ? { socialAccounts: [] } : {}) } as Data) : previewFetch<Data>(request, bonuses, guide, overview), { ...config, refreshInterval: 0, revalidateOnFocus: false, shouldRetryOnError: false })
 export default function SubmissionPreview() {
   const router = useRouter()
   const guide = router.query.view === 'guide'
   const overview = router.query.view === 'overview'
+  const progress = router.query.view === 'progress'
   const conversions = router.query.view === 'conversions'
   const anchors = router.query.view === 'anchors'
   const [anchorOpen, setAnchorOpen] = useState(true)
@@ -101,7 +128,7 @@ export default function SubmissionPreview() {
   const [platform, setPlatform] = useState<'tiktok' | 'instagram'>('tiktok')
   const previewRouter = useMemo(() => ({
     ...router,
-    pathname: conversions ? '/creator/conversions' : overview ? '/creator' : guide ? '/creator/guide' : history ? '/creator/submissions' : '/creator/submit',
+    pathname: progress ? '/creator/progress' : conversions ? '/creator/conversions' : overview ? '/creator' : guide ? '/creator/guide' : history ? '/creator/submissions' : '/creator/submit',
     replace: async (...args: Parameters<typeof router.replace>) => {
       const [destination, , options] = args
       if (typeof destination === 'object' && destination.pathname === '/creator/submissions') {
@@ -121,11 +148,11 @@ export default function SubmissionPreview() {
       }
       return router.push(...args)
     },
-  }), [router, history, guide, bonuses, overview, conversions])
+  }), [router, history, guide, bonuses, overview, conversions, progress])
   return <SessionContext.Provider value={{ data: { expires: '2099-01-01', user: { id: '', name: 'Example creator' } }, status: 'authenticated', update: async () => null }}>
     <SWRConfig key={empty ? 'empty' : bonuses ? 'bonuses' : 'populated'} value={{ provider: () => new Map(), use: [previewMiddleware] }}><RouterContext.Provider value={previewRouter}>
       <SidebarProvider className="min-h-0 flex-1 flex-col">
-        {overview ? <><p className="bg-[#f6f8f7] py-2 text-center text-[10px] text-[#8b958e]">Private overview preview · sample data</p><CreatorOverviewPage />{open ? <SubmissionDialog open onOpenChange={setOpen} onSubmitted={async () => {}} /> : null}</> : conversions ? <CreatorShell><CreatorConversions report={EMPTY_CREATOR_CONVERSION_REPORT} /></CreatorShell> : anchors ? <CreatorShell><CreatorHeader eyebrow="TikTok" title="Optional app anchor" description="Local preview · sample account" /><Button onClick={() => setAnchorOpen(true)}>View optional anchor setup</Button><TikTokAccountDialog account={{ ...account, followers: { source: 'public', count: 5000, checkedAt: account.createdAt } }} mode="anchor" open={anchorOpen} onOpenChange={setAnchorOpen} onSaved={async () => {}} /></CreatorShell> : guide ? <CreatorProgramGuidePage /> : history ? <><div className="flex justify-center gap-5 px-4 pt-3 text-xs text-zinc-400"><a href="?view=submissions" className="underline underline-offset-4">Mock submissions</a><a href="?view=empty" className="underline underline-offset-4">Animated empty state</a><a href="?view=bonuses" className="underline underline-offset-4">Bonus earnings</a><span>Local preview · sample data</span></div><CreatorSubmissionsPage />{open ? <SubmissionDialog open onOpenChange={setOpen} onSubmitted={async () => {}} /> : null}</> : <CreatorShell>
+        {progress ? <><p className="bg-[#f6f8f7] py-2 text-center text-xs text-zinc-600">Ascendic International · Preview with sample metrics</p><CreatorShell><CreatorProgress report={topCreatorProgress} /></CreatorShell></> : overview ? <><p className="bg-[#f6f8f7] py-2 text-center text-[10px] text-[#8b958e]">Private overview preview · sample data</p><CreatorOverviewPage />{open ? <SubmissionDialog open onOpenChange={setOpen} onSubmitted={async () => {}} /> : null}</> : conversions ? <CreatorShell><CreatorConversions report={EMPTY_CREATOR_CONVERSION_REPORT} /></CreatorShell> : anchors ? <CreatorShell><CreatorHeader eyebrow="TikTok" title="Optional app anchor" description="Local preview · sample account" /><Button onClick={() => setAnchorOpen(true)}>View optional anchor setup</Button><TikTokAccountDialog account={{ ...account, followers: { source: 'public', count: 5000, checkedAt: account.createdAt } }} mode="anchor" open={anchorOpen} onOpenChange={setAnchorOpen} onSaved={async () => {}} /></CreatorShell> : guide ? <CreatorProgramGuidePage /> : history ? <><div className="flex justify-center gap-5 px-4 pt-3 text-xs text-zinc-400"><a href="?view=submissions" className="underline underline-offset-4">Mock submissions</a><a href="?view=empty" className="underline underline-offset-4">Animated empty state</a><a href="?view=bonuses" className="underline underline-offset-4">Bonus earnings</a><span>Local preview · sample data</span></div><CreatorSubmissionsPage />{open ? <SubmissionDialog open onOpenChange={setOpen} onSubmitted={async () => {}} /> : null}</> : <CreatorShell>
         <CreatorHeader eyebrow="Creator videos" title="Your submissions" description="Your content, reviews and earnings in one place." />
         <div className="creator-surface p-6"><p className="text-sm font-medium">You’re ready for your next post.</p><p className="mt-2 text-sm text-zinc-500">Open New video to try the updated submission flow.</p><p className="mt-5 text-xs text-zinc-400">Local preview · sample accounts · no real submissions</p></div>
         <div className="mt-5 flex gap-3"><Button variant="outline" onClick={() => setPanel('account')}>Preview account form</Button><Button variant="outline" onClick={() => setPanel('payout')}>Preview payout form</Button></div>

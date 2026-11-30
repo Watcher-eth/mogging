@@ -10,6 +10,7 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: { sans: ["var(--font-site)"] },
       colors: {
         sidebar: { DEFAULT: 'hsl(var(--sidebar-background))', foreground: 'hsl(var(--sidebar-foreground))', accent: 'hsl(var(--sidebar-accent))', 'accent-foreground': 'hsl(var(--sidebar-accent-foreground))', border: 'hsl(var(--sidebar-border))', ring: 'hsl(var(--sidebar-ring))' },
         border: 'hsl(var(--border))',

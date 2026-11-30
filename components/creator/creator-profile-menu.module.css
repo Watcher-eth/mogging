@@ -1,0 +1,15 @@
+.anchor { display: none; }
+@media (min-width: 768px) {
+  .anchor { position: relative; display: block; min-width: 0; }
+  .trigger { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; overflow: hidden; padding-inline: 10px; text-align: left; border-radius: 11px; }
+  .trigger:hover, .trigger[aria-expanded="true"] { background: #f2f6fa; }
+  .avatar { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; color: #275476; background: #deedf9; font-size: 13px; font-weight: 650; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+  :global([data-sidebar="layout"][data-state="collapsed"]) .name { opacity: 0; }
+  .bridge { position: absolute; z-index: 2; bottom: 0; left: 100%; width: 242px; padding-left: 12px; }
+  .panel { display: grid; padding: 6px; border: 1px solid #e6ebf0; border-radius: 15px; background: white; box-shadow: 0 12px 35px #18283820; }
+  .identity { display: grid; gap: 2px; margin-bottom: 4px; padding: 10px; border-bottom: 1px solid #edf0f3; overflow-wrap: anywhere; font-size: 13px; }
+  .identity small { color: #5e6978; }
+  .panel :is(a, button) { display: flex; align-items: center; justify-content: space-between; min-height: 39px; padding-inline: 10px; border-radius: 8px; text-align: left; font-size: 13px; }
+  .panel :is(a, button):hover { background: #f2f6fa; }
+}

@@ -58,10 +58,15 @@ export async function allocateCreatorBillingEvent(event: BillingEvent) {
         string(acquisition.properties.mobile_install_id), string(event.properties.mobile_install_id),
         ...(Array.isArray(acquisition.properties.aliases) ? acquisition.properties.aliases.filter((v): v is string => typeof v === 'string') : []),
       ].filter((v): v is string => Boolean(v)))]
+      // A store receipt can precede deferred-link registration. Accept a later
+      // touch only for the receipt's exact install; its original click must predate payment.
+      const receiptInstallId = acquisition.provider === 'revenuecat' ? string(acquisition.properties.mobile_install_id) : null
       const mobile = accountId || identities.length ? await tx.query.mobileCreatorAttributions.findMany({
         where: and(or(accountId ? eq(schema.mobileCreatorAttributions.userId, accountId) : undefined,
           identities.length ? and(inArray(schema.mobileCreatorAttributions.mobileInstallId, identities), accountId ? sql`(${schema.mobileCreatorAttributions.userId} is null or ${schema.mobileCreatorAttributions.userId} = ${accountId})` : undefined) : undefined),
-          sql`${schema.mobileCreatorAttributions.createdAt} <= ${at.toISOString()}::timestamp`),
+          or(sql`${schema.mobileCreatorAttributions.createdAt} <= ${at.toISOString()}::timestamp`,
+            receiptInstallId ? and(eq(schema.mobileCreatorAttributions.mobileInstallId, receiptInstallId),
+              sql`${schema.mobileCreatorAttributions.createdAt} <= ${new Date(at.getTime() + 86_400_000).toISOString()}::timestamp`) : undefined)),
       }) : []
       const claims = accountId ? await tx.query.creatorAttributionEvents.findMany({
         where: and(eq(schema.creatorAttributionEvents.userId, accountId), eq(schema.creatorAttributionEvents.eventType, 'claim'),

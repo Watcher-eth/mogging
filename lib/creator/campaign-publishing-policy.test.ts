@@ -59,3 +59,13 @@ test('saved campaign anchor rules show the follower exemption and retain their r
   expect(CAMPAIGN_ANCHOR_REQUIREMENT).toContain('1,000 or more followers')
   expect(ANCHOR_GRACE_ACKNOWLEDGEMENT).toContain('Accounts below 1,000 followers are exempt')
 })
+
+test('inconclusive bio checks need a decision before calculating a missing-link reduction', async () => {
+  const { reviewBioLinkStatus } = await import('./campaign-publishing-policy')
+  const unchecked = [{ id: 'publishing-bio-link', met: false }]
+  const verified = [{ id: 'publishing-bio-link', met: true }]
+  expect(reviewBioLinkStatus(unchecked, 'needs_review')).toBe('needs_review')
+  expect(reviewBioLinkStatus(unchecked, 'missing')).toBe('missing')
+  expect(reviewBioLinkStatus(unchecked, 'verified', true)).toBe('missing')
+  expect(reviewBioLinkStatus(verified, 'needs_review')).toBe('verified')
+})

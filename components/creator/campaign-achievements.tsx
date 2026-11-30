@@ -5,6 +5,10 @@ import { ArrowUpRight } from "@/components/ui/mogging-glyphs";
 import { motion, useInView, useReducedMotion } from "motion/react";
 import {
   EMPTY_CAMPAIGN_BONUS_PROGRESS,
+  REPLACEMENT_AUDIENCE_BONUS_CENTS,
+  STANDARD_AUDIENCE_BONUS_CENTS,
+  CAMPAIGN_BONUS_KINDS,
+  type CampaignBonusKind,
   AUDIENCE_BONUS_MAX_CLAIMS,
   audienceBonusClaimsRemaining,
   qualifiesAudienceBonus,
@@ -13,7 +17,7 @@ import {
 import styles from "./campaign-achievements.module.css";
 
 type Achievement = {
-  key: string;
+  key: CampaignBonusKind;
   title: string;
   reward: string;
   requirement: string;
@@ -34,15 +38,20 @@ function Progress({ achievement }: { achievement: Achievement }) {
 export function CampaignAchievements({
   progress = EMPTY_CAMPAIGN_BONUS_PROGRESS,
   conversionsHref = "/creator/conversions",
+  bonusKinds = CAMPAIGN_BONUS_KINDS,
+  replacementPolicy = false,
 }: {
   progress?: CampaignBonusProgress;
   conversionsHref?: string;
+  bonusKinds?: readonly CampaignBonusKind[];
+  replacementPolicy?: boolean;
 }) {
   const sectionRef = useRef<HTMLElement>(null);
   const inView = useInView(sectionRef, { amount: 0.1 });
   const reduced = useReducedMotion();
+  const audienceReward = (replacementPolicy ? REPLACEMENT_AUDIENCE_BONUS_CENTS : STANDARD_AUDIENCE_BONUS_CENTS) / 100;
   const qualifiedAudience =
-    !!progress.audience &&
+    !replacementPolicy && !!progress.audience &&
     qualifiesAudienceBonus(
       progress.audience.views,
       progress.audience.tier1Percent,
@@ -64,19 +73,22 @@ export function CampaignAchievements({
     {
       key: "audience",
       title: "Audience excellence",
-      reward: "$10 · up to 5 times",
-      requirement:
-        "Reach 45%+ Tier 1 audience on a post with 100K+ views. Claim this bonus up to 5 times total.",
-      value: `$${(AUDIENCE_BONUS_MAX_CLAIMS - audienceRemaining) * 10} / $${AUDIENCE_BONUS_MAX_CLAIMS * 10}`,
+      reward: `$${audienceReward} · up to ${AUDIENCE_BONUS_MAX_CLAIMS} times`,
+      requirement: replacementPolicy
+        ? "Get over 100K views, at least 50% Tier 1 audience, Total Viewers at least 65% of Views, and a verified Mogging link in bio."
+        : "Reach 45%+ Tier 1 audience on a post with 100K+ views. Claim this bonus up to 5 times total.",
+      value: replacementPolicy
+        ? `${AUDIENCE_BONUS_MAX_CLAIMS - audienceRemaining} / ${AUDIENCE_BONUS_MAX_CLAIMS} claimed`
+        : `$${(AUDIENCE_BONUS_MAX_CLAIMS - audienceRemaining) * audienceReward} / $${AUDIENCE_BONUS_MAX_CLAIMS * audienceReward}`,
       caption:
-        progress.audienceQualifyingPosts > progress.audienceAwards &&
+        !replacementPolicy && progress.audienceQualifyingPosts > progress.audienceAwards &&
         audienceRemaining > 0
           ? "Ready for review"
-          : `${audienceRemaining} claims left · $10 each`,
+          : `${audienceRemaining} claims left · $${audienceReward} each`,
       qualified: qualifiedAudience && audienceRemaining > 0,
     },
     {
-      key: "exclusive",
+      key: "exclusivity",
       title: "Link in bio bonus",
       reward: "+5% · up to $10 / video",
       requirement:
@@ -121,6 +133,8 @@ export function CampaignAchievements({
       qualified: progress.millionViewVideos >= 10,
     },
   ];
+  const eligible = achievements.filter(item => bonusKinds.includes(item.key));
+  if (!eligible.length) return null;
   return (
     <section
       ref={sectionRef}
@@ -134,11 +148,11 @@ export function CampaignAchievements({
           <h2 id="bonus-heading">Eligible bonuses</h2>
         </div>
         <p>
-          {achievements.filter((item) => item.qualified).length} / 5 qualified
+          {eligible.filter((item) => item.qualified).length} / {eligible.length} qualified
         </p>
       </header>
       <div className={styles.rows}>
-        {achievements.map((achievement, index) => (
+        {eligible.map((achievement, index) => (
           <motion.article
             initial={reduced ? false : { opacity: 0, y: 6 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -153,7 +167,7 @@ export function CampaignAchievements({
           >
             <div className={styles.badge} aria-hidden="true">
               <Image
-                src={`/creator/achievements/${achievement.key === "audience" ? "audience-globe" : achievement.key === "conversion" ? "conversion-target" : achievement.key}.png`}
+                src={`/creator/achievements/${achievement.key === "audience" ? "audience-globe" : achievement.key === "conversion" ? "conversion-target" : achievement.key === "exclusivity" ? "exclusive" : achievement.key}.png`}
                 alt=""
                 width={100}
                 height={100}

@@ -685,6 +685,10 @@ export const analyticsReportingFacts = pgTable('analytics_reporting_facts', {
 export const creatorProfiles = pgTable(
   'creator_profiles',
   {
+    signupRequired: boolean('signup_required').notNull().default(true),
+    countryCode: text('country_code'),
+    creatorTermsAcceptedAt: timestamp('creator_terms_accepted_at', { mode: 'date' }),
+    creatorTermsVersion: text('creator_terms_version'),
     id: text('id')
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
@@ -786,6 +790,8 @@ export const creatorSprints = pgTable('creator_sprints', {
   budgetCents: integer('budget_cents').notNull(),
   startsAt: timestamp('starts_at', { mode: 'date' }).notNull(),
   endsAt: timestamp('ends_at', { mode: 'date' }).notNull(),
+  endedAt: timestamp('ended_at', { mode: 'date' }),
+  budgetFilledAt: timestamp('budget_filled_at', { mode: 'date' }),
   terms: jsonb('terms').$type<import('../creator/sprints').SprintTerms>().notNull(),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
@@ -800,13 +806,13 @@ export const creatorCampaignDisplayAdjustments = pgTable('creator_campaign_displ
 export const creatorStudioGenerations = pgTable('creator_studio_generations', {
   id: text('id').primaryKey(),
   creatorProfileId: text('creator_profile_id').notNull().references(() => creatorProfiles.id, { onDelete: 'cascade' }),
-  sprintId: text('sprint_id').notNull().references(() => creatorSprints.id),
-  sprintTerms: jsonb('sprint_terms').$type<import('../creator/sprints').SprintTerms>().notNull(),
-  formatId: text('format_id').notNull(),
+  sprintId: text('sprint_id').references(() => creatorSprints.id),
+  sprintTerms: jsonb('sprint_terms').$type<import('../creator/sprints').SprintTerms>(),
+  formatId: text('format_id'),
   personId: text('person_id').notNull(),
   storyId: text('story_id').notNull(),
   contentHash: text('content_hash').notNull(),
-  composition: jsonb('composition').$type<import('@/lib/creator/video-composition').VideoComposition>().notNull(),
+  composition: jsonb('composition').$type<import('@/lib/creator/video-composition').VideoComposition | import('../creator/studio-submission').MarlonExport>().notNull(),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
 }, table => ({ creatorIndex: index('creator_studio_generations_creator_idx').on(table.creatorProfileId, table.createdAt) }))
 
@@ -826,6 +832,7 @@ export const creatorSubmissions = pgTable(
     campaignPayoutCorrected: boolean('campaign_payout_corrected').notNull().default(false),
     exclusivityConfirmed: boolean('exclusivity_confirmed').notNull().default(false),
     bonusPlacement: jsonb('bonus_placement').$type<{ bioLinkVerified: boolean; captionCodeVerified: boolean; checkedAt: string; linkId: string; publicUrl: string; revision: string }>(),
+    bioLinkCheck: jsonb('bio_link_check').$type<import('../creator/bio-link-checks').SubmissionBioLinkCheck>(),
     reviewRequestedAt: timestamp('review_requested_at', { mode: 'date' }),
     analyticsVideoRequest: jsonb('analytics_video_request').$type<import('../creator/analytics-video-request').AnalyticsVideoRequest>(),
     postedAt: timestamp('posted_at', { mode: 'date' }),
@@ -957,6 +964,7 @@ export const creatorSocialAccounts = pgTable(
     oauthVerifiedAt: timestamp('oauth_verified_at', { mode: 'date' }),
     oauthProfile: jsonb('oauth_profile').$type<Record<string, unknown>>(),
     followers: jsonb('followers').$type<import('../creator/tiktok-anchor').CreatorFollowers>(),
+    followerRefreshAttemptedAt: timestamp('follower_refresh_attempted_at', { mode: 'date' }),
     tiktokAnchorJoinedAt: timestamp('tiktok_anchor_joined_at', { mode: 'date' }),
     analyticsVideoUrl: text('analytics_video_url'),
     analyticsStorageKey: text('analytics_storage_key'),
@@ -1533,6 +1541,19 @@ export const referralSignups = pgTable('referral_signups', {
   check('referral_signups_not_self', sql`${table.referredUserId} <> ${table.inviterUserId}`),
 ])
 
+export const memberProtocolTasks = pgTable('member_protocol_tasks', {
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  day: text('day').notNull(),
+  taskKey: text('task_key').notNull(),
+  completedAt: timestamp('completed_at', { mode: 'date' }),
+}, table => [primaryKey({ columns: [table.userId, table.day, table.taskKey] })])
+
+export const memberReminderPreferences = pgTable('member_reminder_preferences', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  emailEnabled: boolean('email_enabled').notNull().default(false),
+  timezone: text('timezone').notNull().default('UTC'),
+})
+
 export const pushDevices = pgTable('push_devices', {
   installId: text('install_id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -1540,6 +1561,7 @@ export const pushDevices = pgTable('push_devices', {
   environment: text('environment').notNull(),
   timezone: text('timezone').notNull(),
   sessionExpiresAt: timestamp('session_expires_at', { withTimezone: true }).notNull(),
+  retentionSupported: boolean('retention_supported').notNull().default(false),
   protocolDays: jsonb('protocol_days').$type<import('../push/schedule').ProtocolDay[]>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [index('push_devices_user_idx').on(table.userId)])
@@ -1574,3 +1596,9 @@ export const creatorPrivateCharacters = pgTable('creator_private_characters', {
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
 }, table => ({ workspaceIdx: index('creator_private_characters_workspace_idx').on(table.workspaceId,table.createdAt) }))
+
+export const adminUnlockAttempts = pgTable('admin_unlock_attempts', {
+  adminEmail: text('admin_email').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
+})

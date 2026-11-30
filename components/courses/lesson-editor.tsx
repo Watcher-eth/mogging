@@ -84,6 +84,22 @@ const commands = [
     run: (e: Editor) => e.chain().focus().toggleBlockquote().run(),
   },
   {
+    label: 'Measurement scale',
+    icon: Minus,
+    run: (e: Editor) => e.chain().focus().insertContent({
+      type: 'codeBlock', attrs: { language: 'lesson-visual' },
+      content: [{ type: 'text', text: '{"type":"scale","title":"Measurement","value":5,"max":10}' }],
+    }).run(),
+  },
+  {
+    label: 'Step sequence',
+    icon: ListOrdered,
+    run: (e: Editor) => e.chain().focus().insertContent({
+      type: 'codeBlock', attrs: { language: 'lesson-visual' },
+      content: [{ type: 'text', text: '{"type":"sequence","title":"In practice","steps":["First step","Second step"]}' }],
+    }).run(),
+  },
+  {
     label: 'Code block',
     icon: Code,
     run: (e: Editor) => e.chain().focus().toggleCodeBlock().run(),

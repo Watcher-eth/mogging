@@ -10,6 +10,7 @@ const outcomeLabels: Record<string,string> = {
   purchased_access_pending: 'Purchased · activation unresolved', account_required: 'Purchased · account needed',
   cancelled: 'Store reported cancellation', preparation_failed: 'Failed before store request',
   store_failed: 'Store / SDK failure', pending: 'Payment awaiting approval', in_progress: 'Recent · outcome not recorded',
+  checkout_expired: 'Stripe checkout expired', checkout_open: 'Stripe checkout · no terminal record', payment_failed: 'Stripe payment failed',
   unresolved: 'Unresolved · no final result',
 }
 export function PurchaseAttemptsReportView({ days, platform }: { days: number; platform: string }) {
@@ -49,7 +50,7 @@ export function PurchaseAttemptDetails({ data }: { data: PurchaseAttemptsReport 
     row.attempts++; row.devices.add(attempt.device); failures.set(key,row)
   }
   return <>
-    <Panel title="What happened after Subscribe?" description="Each tap is one attempt; retries remain separate. Known sandbox purchases are excluded." note="Store requested means RevenueCat was called, not that Apple's sheet was visibly presented. Backgrounding is context, not proof of abandonment. Older builds may omit stages or results. The store environment can remain unknown before a purchase returns.">
+    <Panel title="What happened after Subscribe?" description="Each tap is one attempt; retries remain separate. Known sandbox purchases are excluded." note="A provider request means the store SDK was called or Stripe created a session. Backgrounding is context, not proof of abandonment. Older builds may omit stages or results. The store environment can remain unknown before a purchase returns.">
       <div className="mb-6 flex flex-wrap gap-3">
         {[
           {name:'Purchase type',value:kind,set:setKind,options:[['subscription','Subscriptions'],['scan','Scan purchases'],['all','All purchases']]},
@@ -61,11 +62,11 @@ export function PurchaseAttemptDetails({ data }: { data: PurchaseAttemptsReport 
       {data.truncated ? <Notice>Showing the most recent 2,000 linked attempts in this window. The existing funnel above covers the whole window.</Notice> : null}
       <div className="admin-stats-grid">
         <Stat title="Button taps" value={count(attempts.length)} note={`${count(new Set(attempts.map(a => a.device)).size)} devices · linked attempts only`} />
-        <Stat title="Store requested" value={count(requested)} note={`${percent(requested,attempts.length)} of taps`} />
+        <Stat title="Provider requested" value={count(requested)} note={`${percent(requested,attempts.length)} of taps`} />
         <Stat title="Purchase observed" value={count(purchased)} note={`${percent(attempts.filter(a => a.requested && a.purchased).length,requested)} per observed store request`} />
         <Stat title="Access activated" value={count(activated)} note={`${percent(activated,purchased)} per observed purchase`} />
       </div>
-      <p className="mb-5 text-xs text-[#858a91]">Taps → purchase: {percent(purchased,attempts.length)}. {count(attempts.filter(a => a.verified).length)} attempts have an exact transaction match in the production billing ledger. {count(attempts.filter(a => a.context.purchase_tracking_version === '2').length)} have detailed tracking. Devices can appear in multiple outcomes across retries.</p>
+      <p className="mb-5 text-xs text-[#858a91]">Taps → purchase: {percent(purchased,attempts.length)}. {count(attempts.filter(a => a.verified).length)} attempts have an exact transaction or checkout match in the production billing ledger. {count(attempts.filter(a => a.context.purchase_tracking_version === '2').length)} have detailed tracking. Devices can appear in multiple outcomes across retries.</p>
       <Table rows={outcomes} columns={['outcome','attempts','devices','median_store_ms']} />
     </Panel>
     <Panel title="Failure details" description="Safe SDK codes and native error codes, separated by build and stage.">

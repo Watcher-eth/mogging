@@ -1,5 +1,5 @@
 type StripeAttempt = { attempt_id: string; product: string; flow_id?: string; sessionId: string }
-type StripeSurface = 'web_analysis' | 'scan_app_credits' | 'landing'
+type StripeSurface = 'web_analysis' | 'scan_app_credits' | 'scan_app_membership' | 'landing'
 
 export function rememberStripeAttempt(surface: StripeSurface, attempt: StripeAttempt) {
   try { sessionStorage.setItem(`mogging:stripe:${surface}`, JSON.stringify(attempt)) } catch { /* Checkout still works. */ }

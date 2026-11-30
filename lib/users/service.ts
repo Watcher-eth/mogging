@@ -6,6 +6,8 @@ import { db, schema } from '@/lib/db'
 import { conservativeScore, displayRating, initialSkillRating } from '@/lib/ratings/trueskill'
 import { deleteStoredImages, storedImageKeyFromUrl, storeImageDataUrl } from '@/lib/storage/images'
 import { env } from '@/lib/env'
+import { ApiError } from '@/lib/api/http'
+import { releaseAbandonedEvaluations } from '@/lib/payments/entitlements'
 
 const RECENT_PHOTO_LIMIT = 12
 const SEARCH_LIMIT = 20
@@ -161,6 +163,54 @@ export async function updateUserAvatarIfMissing(userId: string, imageUrl: string
       eq(schema.users.id, userId),
       isNull(schema.users.image)
     ))
+}
+
+export async function deleteUserScanData(userId: string) {
+  await releaseAbandonedEvaluations(userId)
+  await db.transaction(async tx => {
+    // Share the scan reservation lock: a scan started before deletion must
+    // finish first, and a new one cannot start while we remove its history.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`guest:${userId}`}, 0))`)
+    const pending = await tx.query.scanReservations.findFirst({
+      where: and(eq(schema.scanReservations.userId, userId), eq(schema.scanReservations.status, 'pending')),
+      columns: { id: true },
+    })
+    if (pending) throw new ApiError(409, 'A scan is still processing. Try again once it finishes.', 'evaluation_processing')
+
+    const [user] = await tx.select({ image: schema.users.image }).from(schema.users)
+      .where(eq(schema.users.id, userId)).for('update')
+    if (!user) throw new ApiError(404, 'Account not found.')
+    const owner = eq(schema.photos.userId, userId)
+    const models = await tx.select({
+      id: schema.analyses.id,
+      processing: sql<boolean>`coalesce(${schema.analyses.metrics} #>> '{webAnalysis,status}' = 'processing'
+        and ${schema.analyses.updatedAt} >= now() - interval '5 minutes', false)`,
+    }).from(schema.analyses)
+      .innerJoin(schema.photos, eq(schema.analyses.photoId, schema.photos.id))
+      .where(and(owner, sql`${schema.analyses.metrics}->>'presentation' = 'face-model'`))
+      .for('update', { of: schema.analyses })
+    if (models.some(model => model.processing)) {
+      throw new ApiError(409, 'A report is still processing. Try again once it finishes.', 'evaluation_processing')
+    }
+
+    // Foreign keys cascade to reports, share links, ratings and comparisons.
+    const images = await tx.delete(schema.photos).where(owner)
+      .returning({ imageUrl: schema.photos.imageUrl, imageStorageKey: schema.photos.imageStorageKey })
+    await tx.delete(schema.photoSets).where(eq(schema.photoSets.userId, userId))
+    await tx.delete(schema.personGroups).where(eq(schema.personGroups.userId, userId))
+    await tx.update(schema.pushDevices).set({ protocolDays: [] }).where(eq(schema.pushDevices.userId, userId))
+    // Keep the accounting record of a used credit, but strip cached results
+    // and image fingerprints. A retry cannot recreate a deleted report.
+    await tx.update(schema.scanReservations).set({ result: null, requestHash: '' })
+      .where(eq(schema.scanReservations.userId, userId))
+
+    const storedAvatar = storedImageKeyFromUrl(user.image) ? user.image : null
+    if (storedAvatar || user.image?.startsWith('data:image/')) {
+      await tx.update(schema.users).set({ image: null }).where(eq(schema.users.id, userId))
+    }
+    await deleteFaceModelCaptures(models.map(model => model.id))
+    await deleteUnreferencedProfileImages(tx, images, storedAvatar)
+  })
 }
 
 export async function deleteUserProfile(userId: string) {

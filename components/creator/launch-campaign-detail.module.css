@@ -108,7 +108,8 @@
   color: var(--muted);
   font-weight: 400;
 }
-.primaryButton {
+.primaryButton,
+.secondaryButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -121,7 +122,13 @@
   font-weight: 500;
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+.secondaryButton {
+  border: 1px solid #e7e9ed;
+  background: white;
+  color: var(--ink);
+}
 .primaryButton:active,
+.secondaryButton:active,
 .carouselArrow:active {
   transform: scale(0.96);
 }
@@ -670,3 +677,5 @@
     transition: none !important;
   }
 }
+
+.thumbnailDownload { margin-top: 4px; }

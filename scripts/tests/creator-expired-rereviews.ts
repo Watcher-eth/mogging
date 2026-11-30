@@ -48,6 +48,21 @@ try {
     assert.equal(transfers.length, 1); checks++
     assert.equal(transfers[0].amountCents, 3500); checks++
     const [facePost] = await tx.insert(schema.creatorSubmissions).values({ creatorProfileId: creator.id, sprintId: face.id, sprintTerms: face.terms, title: 'Today rereview', platform: 'tiktok', status: 'approved', approvedAmountCents: 4000 }).returning()
+    for (const current of [general, face]) {
+      const priorTerms = { ...current.terms, milestones: current.terms.milestones.map(milestone => ({
+        ...milestone,
+        amountCents: milestone.amountCents + 200,
+        audienceRates: milestone.audienceRates?.map(rate => ({ ...rate, amountCents: rate.amountCents + 200 })),
+      })) }
+      const [prior] = await tx.insert(schema.creatorSprints).values({
+        ...base, name: current.name, status: 'ended', endsAt: new Date(now.getTime() - 1000), terms: priorTerms,
+      }).returning()
+      const result = await expiredRereviewAssignment(tx, {
+        ...facePost, sprintId: prior.id, sprintTerms: priorTerms,
+      }, now)
+      assert.deepEqual(result, { sprintTerms: { ...priorTerms, milestones: current.terms.milestones } }); checks++
+      assert.equal(await tx.query.creatorCampaignTransfers.findFirst({ where: eq(schema.creatorCampaignTransfers.submissionId, facePost.id) }), undefined); checks++
+    }
     await tx.insert(schema.creatorCampaignTransfers).values({ submissionId: facePost.id, fromSprintId: old.id, toSprintId: face.id, amountCents: 0, reason: 'Prior zero-value handover' })
     await tx.insert(schema.creatorPayments).values({ creatorProfileId: creator.id, submissionId: facePost.id, amountCents: 1250, status: 'paid', paymentOption: 'paypal' })
     assert.deepEqual(await totals(face.id), { committed: 4000, paid: 1250 }); checks++

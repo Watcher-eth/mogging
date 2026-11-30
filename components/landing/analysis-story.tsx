@@ -105,14 +105,14 @@ export function ReportPortraitDemo({ category, narration, metricId }: { category
   return <div ref={portraitRef} className={styles.portrait}>{!image && !failed && <div className="pointer-events-none absolute inset-0"><ImageSkeleton /></div>}<canvas ref={ref} role="img" aria-label={`Example portrait with ${narration.toLowerCase()} mapped using the app’s face overlays`} /><span>Eric, 27 NYC</span></div>
 }
 
-export function ReportMetricDemo({ metric, axis }: { metric: ReportFeature; axis?: TimelineAxis }) {
+export function ReportMetricDemo({ metric, axis, fullWidth = false }: { metric: ReportFeature; axis?: TimelineAxis; fullWidth?: boolean }) {
   const [position, setPosition] = useState(metric.positions?.[0] ?? .5)
   const reduced = useReducedMotion()
   const width = 324, height = nativeMetricHeight(metric, width)
   const draw = useCallback((ctx: CanvasRenderingContext2D, elapsed: number) => drawNativeReportMetric(ctx, metric, 0, 0, width, height, nativeReportEntry(elapsed)), [metric, height])
   const ref = useVisibleCanvas(width, height, draw)
   const dial = timelineStyle(metric.id ?? '', metric.label, metric.visual === 'Orbit') === 'dial'
-  return <div className={styles.instrument} data-interactive={Boolean(axis)}>
+  return <div className={styles.instrument} data-interactive={Boolean(axis)} data-full-width={fullWidth || undefined}>
     <span className={styles.metricLabel}>{metric.label}</span>
     <div className={styles.desktopChart}><MetricTimeline key={metric.id} kind={metric.visual ?? 'Text'} positions={axis ? [position] : metric.positions ?? []} grade={metric.grade ?? null} scale={metric.scale} label={metric.label} axis={axis} onPositionChange={axis ? setPosition : undefined} /></div>
     <div className={styles.mobileChart} data-dial={dial}><canvas ref={ref} style={{ aspectRatio: `${width}/${height}` }} aria-hidden="true" />{dial ? <strong>{metric.value}</strong> : null}</div>

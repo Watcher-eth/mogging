@@ -1,7 +1,7 @@
 import { webJourneyCTEs, webJourneyDimensions, type WebJourneyReport } from './web-journey-query'
 import type { getAppStoreSales } from './app-store-sales'
 import type { RevenueCatMetrics } from './revenuecat-metrics'
-import { revenueReportCTEs, revenueReportingCTEs } from './revenue-report'
+import { revenueReportCTEs, revenueReportingCTEs, revenueSubscriptionChargeCTE, subscriptionChargeTotal } from './revenue-report'
 import {purchaseBehaviorCTEs, type PurchaseBehavior} from './purchase-behavior'
 import { notificationsCTEs, ledgerCTEs, dataHealthCTEs, type NotificationsData, type LedgerData, type DataHealthData } from './operations-analytics'
 import { getReliabilityData, type ReliabilityData } from './reliability'
@@ -24,12 +24,13 @@ import { trackingDefinitions, trackingDimensions } from './tracking'
 import { scanProducts } from '@/lib/payments/revenuecat'
 import { onboardingAnalyticsSteps, supportedOnboardingVersions } from '@/lib/analytics/onboarding'
 import { reportingBucket, reportingCalendar } from './reporting-bucket'
-import { analyticsActor, analyticsClientEvent, analyticsFactsCTEs, customerClientEvent, webServerEvent } from './analytics-reporting-facts'
+import { analyticsActor, analyticsClientEvent, analyticsFactsCTEs, customerClientEvent, webMemberActivity, webServerEvent } from './analytics-reporting-facts'
 import { ADMIN_REPORTING_TIME_ZONE } from './reporting-time'
 
 export const analyticsFilters = z.object({
   days: z.enum(['1', '7', '14', '30', '90']).default('7'),
   section: z.enum(['Overview', 'Acquisition', 'Experiments', 'Onboarding', 'Revenue', 'Retention', 'CreatorAttribution', 'CreatorPerformance', 'CreatorEconomics', 'Authentication', 'WebJourney', 'Purchases', 'Scans', 'Engagement', 'Referrals', 'Notifications', 'AttributionLedger', 'Quality', 'Reliability']).optional(),
+  detail: z.enum(['diagnostics']).optional(),
   webVersion: z.string().max(80).optional(),
   webDimension: z.enum(webJourneyDimensions).optional(),
   platform: z.enum(['all', 'web', 'ios', 'android']).default('all'),
@@ -129,7 +130,7 @@ function funnel(name: string, events: string[], platform: SQL) {
 // CTEs, so an acquisition visit never computes retention or billing cohorts.
 const sectionReports: Record<NonNullable<AnalyticsFilters['section']>, readonly string[]> = {
   Overview: ['event_summary', 'daily', 'scanLedger', 'paid_delivery'],
-  Acquisition: ['event_summary', 'daily', 'acquisition', 'acquisition_summary', 'landing_summary', 'web_audience', 'landing_sections', 'landing_placements', 'landing_sources'],
+  Acquisition: ['event_summary', 'daily', 'acquisition', 'acquisition_summary', 'landing_summary', 'landing_sections', 'landing_placements', 'landing_sources'],
   Experiments: ['paywall_experiments', 'onboarding_experiment_daily', 'web_journey', 'landing_handoffs', 'landing_experiments', 'landing_experiment_daily'],
   Onboarding: ['web_journey', 'onboarding_channels', 'onboarding_summary', 'onboarding_daily', 'onboarding_screens', 'onboarding_friction', 'onboarding_revisions'],
   Revenue: ['purchase_behavior', 'revenue_subscription_mrr', 'revenue_usd_coverage', 'revenue_stream_comparison', 'revenue_stream_daily', 'revenue_financials', 'revenue_channels', 'revenue_sources', 'revenue_countries', 'revenue_proceeds_daily', 'revenue_subscription_overview', 'revenue_subscription_products', 'revenue', 'revenue_totals', 'revenue_comparison', 'revenue_activity', 'revenue_daily', 'billing', 'billing_products', 'billing_dimensions', 'billing_reporting'],
@@ -148,10 +149,10 @@ const sectionReports: Record<NonNullable<AnalyticsFilters['section']>, readonly 
   Quality: ['data_health'],
   Reliability: [],
 }
-const eventReportSections = new Set(['Acquisition'])
 
 export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = false) {
   if (filters.section === 'Purchases' && filters.platform === 'web') filters = { ...filters, platform: 'all' }
+  const acquisitionOnly = filters.section === 'Acquisition'
   const start = new Date(now.getTime() - Number(filters.days) * 86400_000).toISOString()
   const end = now.toISOString()
   const overviewFacts = useFacts && filters.section === 'Overview'
@@ -163,11 +164,13 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
   // A default plan can be purchased without an explicit plan-selection event.
   const paywall = funnel('paywall', ['paywall_viewed', 'purchase_started', 'purchase_completed'], sql`platform in ('ios','android')`)
   const web = funnel('web', ['page_viewed', 'app_store_redirected'], sql`platform = 'web' and properties->>'path' = '/'`)
-  const reportEvents = filters.section && eventReportSections.has(filters.section)
+  const reportEvents = acquisitionOnly
     ? trackingDefinitions.filter(definition => definition.section === filters.section).map(definition => definition.event) : null
   const eventReportFilter = reportEvents ? sql`event_name in (${sql.join(reportEvents.map(event => sql`${event}`), sql`,`)})` : sql`true`
   const dimensionSection = sql`case when p.key like '%utm_%' or p.key in ('campaign_id','creative_id','paidMedia','referrer_host') then 'Acquisition' else d.section end`
-  const coverageFields = filters.section === 'Onboarding' ? ['flow_id'] : contextFields
+  const coverageFields = filters.section === 'Acquisition' && filters.detail === 'diagnostics'
+    ? contextFields.filter(field => field.startsWith('creator_') || field === 'appsflyer_id')
+    : filters.section === 'Onboarding' ? ['flow_id'] : contextFields
   const contextDefinitions = sql.join(coverageFields.map(field => sql`(${field}::text)`), sql`,`)
   const webJourneySection = filters.section === 'WebJourney' || filters.section === 'Experiments'
     || filters.section === 'Onboarding' && filters.platform === 'web'
@@ -178,17 +181,26 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
     reports!.clear()
     reports!.add('web_journey')
   }
-  if (filters.section && eventReportSections.has(filters.section) && !webOnly) {
-    for (const name of ['event_metrics', 'event_platforms', 'context_coverage']) reports!.add(name)
+  if (acquisitionOnly && filters.detail === 'diagnostics') {
+    reports!.clear()
+    for (const name of ['event_metrics', 'event_platforms', 'context_coverage', 'web_audience']) reports!.add(name)
   }
   const include = (name: string, query: SQL, fallback = sql`'[]'::json`) => !reports || reports.has(name) ? query : fallback
   const rows = (name: string) => include(name, sql`coalesce((select json_agg(r) from ${sql.identifier(name)} r), '[]'::json)`)
+  const landingOutcomeEvent = sql`event_name in ('app_store_redirected','landing_cta_clicked','page_viewed',
+    'paywall_viewed','checkout_started','checkout_completed','landing_section_viewed')`
   const nativeOnboarding = filters.section === 'Onboarding' && !webOnly
   const eventScope = nativeOnboarding
     ? sql`(a.event_name like 'onboarding_%' or a.event_name in ('paywall_viewed','purchase_completed','evaluation_completed','report_viewed',
       'photo_validation_failed','account_auth_failed','account_post_login_failed','purchase_failed','purchase_cancelled','restore_failed',
       'evaluation_failed','permission_result','consent_result','screen_exited'))`
-    : sql`true`
+    : filters.section === 'Purchases'
+      ? sql`(a.platform = 'web' and (nullif(a.properties->>'flow_id','') is not null
+          or a.properties->>'path' = '/analysis' or a.properties->>'surface' = 'web_analysis'
+          or (a.account_id is not null and ${webMemberActivity})))
+        or (a.platform in ('ios','android') and (nullif(a.properties->>'attempt_id','') is not null
+          or a.event_name in (${sql.join(trackingDefinitions.filter(row => row.section === 'Purchases').map(row => sql`${row.event}`), sql`,`)})))`
+      : sql`true`
   const allAudiences = !reports || reports.has('audience_breakdown')
   const referrer = sql`coalesce(nullif(properties->>'first_referrer_host',''),nullif(properties->>'referrer_host',''))`
   const acquisitionSource = sql`coalesce(nullif(properties->>'creator_first_tracking_link_id',''),
@@ -200,16 +212,29 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
   const dailyCount = (predicate: SQL) => overviewFacts
     ? sql`coalesce(sum(event_count) filter(where ${predicate}),0)::bigint`
     : sql`count(*) filter(where ${predicate})`
+  const propertyFields = acquisitionOnly
+    ? filters.detail === 'diagnostics'
+      ? ['path', ...coverageFields, 'duration_ms', 'attempt_id', 'flow_id']
+      : ['path', 'placement', 'destination', 'surface', 'landing_id', 'landing_version', 'experiment_id', 'variant',
+      'first_utm_source', 'utm_source', 'first_utm_campaign', 'utm_campaign', 'first_referrer_host', 'referrer_host',
+      'creator_first_tracking_link_id', 'status', 'price', 'mode']
+    : filters.section === 'Retention' ? ['path', 'report_id', 'duration_ms']
+      : filters.section === 'Overview' ? ['path', 'runtime_environment', 'report_id'] : null
+  const reportProperties = (alias: 'a' | 'server_event') => {
+    const properties = sql`${sql.identifier(alias)}.properties`
+    return propertyFields ? sql`jsonb_strip_nulls(jsonb_build_object(${sql.join(propertyFields.map(field =>
+      sql`${field}::text, ${properties}->${field}::text`), sql`,`)}))` : properties
+  }
   const scopedSource = webFacts
     ? sql`select a.event_name, a.occurred_at, a.account_id, a.platform, null::text as app_version, a.properties,
         a.session_id, a.source, null::integer as schema_version, null::timestamp as received_at, ${eventAudience('a')} as audience,
         ${analyticsActor} as actor
       from reporting_facts a where a.platform = 'web'`
-    : sql`select a.event_name, a.occurred_at, a.account_id, a.platform, a.app_version, a.properties,
+    : sql`select a.event_name, a.occurred_at, a.account_id, a.platform, a.app_version, ${reportProperties('a')} as properties,
         a.session_id, a.source, a.schema_version, a.received_at, ${eventAudience('a')} as audience,
         ${analyticsActor} as actor
       from analytics_events a where ${analyticsClientEvent} and ${allAudiences ? sql`true` : platform}
-        and ${allAudiences ? sql`true` : sql`a.environment='production'`} and ${eventScope}
+        and ${allAudiences ? sql`true` : sql`a.environment='production'`} and (${eventScope})
         and ${overviewFacts ? deliveryEvents : sql`true`}
         and a.occurred_at >= ${start}::timestamp and a.occurred_at < ${end}::timestamp`
   // Split the final JSON payload to stay below PostgreSQL's 100-argument function limit.
@@ -218,7 +243,7 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
       select a.*, ${eventAudience('a')} as audience, ${analyticsActor} as actor
       from reporting_facts a
     ),` : sql``}
-    scoped_events as materialized (
+    scoped_events as ${acquisitionOnly ? sql`not materialized` : sql`materialized`} (
       ${scopedSource}
     ), audience_breakdown as (
       select audience, ${eventWeight} as events, count(distinct actor) as devices,
@@ -251,12 +276,16 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
         count(*) filter(where status = 'pending') as pending
       from scan_ledger group by 1 order by 1
     ), reported_events as materialized (
-      select * from e union all
+      select * from e
+      ${acquisitionOnly ? (filters.detail === 'diagnostics' ? sql`where ${eventReportFilter}`
+        : sql`where properties->>'landing_id' is not null and ${landingOutcomeEvent}`) : sql``}
+      union all
       ${webFacts
         ? sql`select event_name, occurred_at, account_id, platform, null::text, properties, session_id, source, null::integer, null::timestamp, null::text as actor
           from reporting_facts server_event where platform = 'server' and ${customerEvent('server_event')}`
-        : sql`select event_name, occurred_at, account_id, platform, app_version, properties, session_id, source, schema_version, received_at, null::text as actor
-          from analytics_events server_event where ${customerEvent('server_event')}
+        : sql`select event_name, occurred_at, account_id, platform, app_version, ${reportProperties('server_event')} as properties, session_id, source, schema_version, received_at, null::text as actor
+          from analytics_events server_event where server_event.environment = 'production' and ${customerEvent('server_event')}
+          and ${acquisitionOnly ? (filters.detail === 'diagnostics' ? eventReportFilter : sql`event_name in ('checkout_started','checkout_completed')`) : sql`true`}
           and ${webOnly ? webServerEvent : sql`platform = 'server' and source is distinct from 'backend' and event_name <> 'referral_invite_redeemed'`}
           and occurred_at >= ${start}::timestamp and occurred_at < ${end}::timestamp`}
       union all
@@ -335,11 +364,16 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
       select 'referral_invite_redeemed', 'server', occurred_at, null, '{}'::jsonb, 1
       from referral_redemptions
     ),` : sql``}
-    daily as (
+    daily_observations as materialized (
+      select occurred_at, actor, event_name,
+        platform = 'web' and event_name = 'page_viewed' and properties->>'path' like '/%'
+          and properties->>'path' !~ '^/(creator|admin|auth|app)(/|$|[?#])' as website_view
+        ${overviewFacts ? sql`, event_count` : sql``}
+      from ${overviewFacts ? sql`overview_daily_events` : acquisitionOnly ? sql`e` : sql`reported_events where platform in ('web','ios','android') or event_name = 'referral_invite_redeemed'`}
+      ${acquisitionOnly ? sql`union all select occurred_at, null::text, 'referral_invite_redeemed', false from referral_redemptions` : sql``}
+    ), daily as (
       select ${reportingBucket(sql`occurred_at`, Number(filters.days))} as day, count(distinct actor) as actors,
-        count(distinct actor) filter (where platform = 'web' and event_name = 'page_viewed'
-          and properties->>'path' like '/%'
-          and properties->>'path' !~ '^/(creator|admin|auth|app)(/|$|[?#])') as website_visitors,
+        count(distinct actor) filter (where website_view) as website_visitors,
         count(distinct actor) filter (where event_name = 'app_store_redirected') as store_clickers,
         ${dailyCount(sql`event_name = 'evaluation_completed'`)} as evaluations,
         ${dailyCount(sql`event_name = 'evaluation_started'`)} as scan_starts,
@@ -364,7 +398,7 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
         count(distinct actor) filter (where event_name = 'course_lesson_viewed') as course_learners,
         ${dailyCount(sql`event_name = 'course_lesson_completed'`)} as lessons_completed,
         count(distinct actor) filter (where event_name = 'progress_viewed') as progress_users
-      from ${overviewFacts ? sql`overview_daily_events` : sql`reported_events where platform in ('web','ios','android') or event_name = 'referral_invite_redeemed'`}
+      from daily_observations
       group by 1 order by 1
     ), creator_source_labels as (
       select l.id as source, 'Creator · ' || coalesce(nullif(a.handle,''),nullif(a.display_name,''),l.slug)
@@ -397,27 +431,27 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
         coalesce(bool_or(o.positive_checkout and o.properties->>'mode' = 'subscription'),false) as subscribed,
         coalesce(bool_or(o.positive_checkout and o.properties->>'mode' = 'payment'),false) as one_time_sale
       from landing_entries l left join (
-        select *, event_name = 'checkout_completed' and platform = 'server' and properties->>'status' = 'paid'
+        select *, ${landingOutcomeEvent} as matches_outcome, event_name = 'checkout_completed' and platform = 'server' and properties->>'status' = 'paid'
           and case when jsonb_typeof(properties->'price') = 'number' then (properties->>'price')::numeric > 0 else false end as positive_checkout
         from reported_events
       ) o on o.properties->>'landing_id' = l.landing_id
         and o.occurred_at >= l.at and o.occurred_at <= l.at + interval '7 days'
         and (o.properties->>'experiment_id') is not distinct from l.experiment_id
         and (o.properties->>'variant') is not distinct from l.variant
-        and o.event_name in ('app_store_redirected','landing_cta_clicked','page_viewed','paywall_viewed','checkout_started','checkout_completed','landing_section_viewed')
+        and o.matches_outcome
       group by l.landing_id,l.experiment_id,l.variant,l.source,l.at,l.latest_exposure
     ), landing_experiments as (
       select d.experiment_id,d.name,v.variant,count(l.landing_id) as visitors,
-        count(l.landing_id) filter(where not l.handoff) as homepage_visitors,
-        count(*) filter(where l.store and not l.handoff) as store_clicks, count(*) filter(where l.web_analysis) as web_starts,
+        count(l.landing_id) filter(where not l.handoff or d.experiment_id = 'landing_iphone_install_v1') as homepage_visitors,
+        count(*) filter(where (l.store and not l.handoff) or (l.handoff and d.experiment_id = 'landing_iphone_install_v1')) as store_clicks, count(*) filter(where l.web_analysis) as web_starts,
         count(*) filter(where l.paywall) as paywalls, count(*) filter(where l.checkout) as checkouts,
         count(*) filter(where l.paid) as paid_checkouts,
         count(*) filter(where l.subscribed) as subscription_buyers,
         count(*) filter(where l.one_time_sale) as one_time_buyers,
-        count(*) filter(where l.at <= ${end}::timestamp - interval '7 days' and (not l.handoff)) as mature,
-        count(*) filter(where l.store and not l.handoff and l.at <= ${end}::timestamp - interval '7 days') as mature_store_clicks,
-        count(*) filter(where l.paid and not l.handoff and l.at <= ${end}::timestamp - interval '7 days') as mature_paid_checkouts,
-        count(*) filter(where l.at > ${end}::timestamp - interval '7 days' and (not l.handoff)) as pending,
+        count(*) filter(where l.at <= ${end}::timestamp - interval '7 days' and (not l.handoff or d.experiment_id = 'landing_iphone_install_v1')) as mature,
+        count(*) filter(where ((l.store and not l.handoff) or (l.handoff and d.experiment_id = 'landing_iphone_install_v1')) and l.at <= ${end}::timestamp - interval '7 days') as mature_store_clicks,
+        count(*) filter(where l.paid and (not l.handoff or d.experiment_id = 'landing_iphone_install_v1') and l.at <= ${end}::timestamp - interval '7 days') as mature_paid_checkouts,
+        count(*) filter(where l.at > ${end}::timestamp - interval '7 days' and (not l.handoff or d.experiment_id = 'landing_iphone_install_v1')) as pending,
         min(l.at) as first_exposure, max(l.latest_exposure) as latest_exposure
       from landing_definitions d cross join (values ('a'),('b')) v(variant)
         left join landing_outcomes l on l.experiment_id = d.experiment_id and l.variant = v.variant
@@ -756,18 +790,25 @@ export function analyticsQuery(filters: AnalyticsFilters, now: Date, useFacts = 
         count(*) filter(where snapshot=0 and canceled and not ended and ends_at > at),count(*) filter(where snapshot=1 and canceled and not ended and ends_at > at),
         count(*) filter(where snapshot=0 and canceled and not ended and ends_at is null),
         count(*) filter(where snapshot=1 and canceled and not ended and ends_at is null),null::bigint from subscription_snapshots
-    ), revenue_daily_observed as (
+    ), ${!filters.section || filters.section === 'Revenue' ? revenueSubscriptionChargeCTE() : sql`revenue_subscription_charge_types as (select null::text as id, null::text as charge_type where false)`}, revenue_daily_observed as (
       select ${reportingBucket(sql`occurred_at`, Number(filters.days))} as day, coalesce(currency, 'UNKNOWN') as currency,
         case when count(amount) > 0 then coalesce(sum(amount) filter (where amount > 0), 0)::text end as gross,
         case when count(amount) > 0 then coalesce(-sum(amount) filter (where amount < 0), 0)::text end as refunds,
         sum(amount)::text as net,
+        ${subscriptionChargeTotal('new')} as new_subscription_revenue,
+        ${subscriptionChargeTotal('renewal')} as renewal_revenue,
+        ${subscriptionChargeTotal('other')} as other_subscription_revenue,
         count(*) filter (where amount is null and ${monetaryBillingEvent}) as missing_amount_events
-      from revenue_reporting_period group by 1,2 order by 1,2
+      from revenue_reporting_period left join revenue_subscription_charge_types using(id) group by 1,2 order by 1,2
     ), revenue_calendar as (${reportingCalendar(start,end,Number(filters.days))}), revenue_daily as (
       select c.day,k.currency,
         case when r.day is null then '0' else r.gross end as gross,
         case when r.day is null then '0' else r.refunds end as refunds,
-        case when r.day is null then '0' else r.net end as net,coalesce(r.missing_amount_events,0) as missing_amount_events
+        case when r.day is null then '0' else r.net end as net,
+        case when r.day is null then '0' else r.new_subscription_revenue end as new_subscription_revenue,
+        case when r.day is null then '0' else r.renewal_revenue end as renewal_revenue,
+        case when r.day is null then '0' else r.other_subscription_revenue end as other_subscription_revenue,
+        coalesce(r.missing_amount_events,0) as missing_amount_events
       from revenue_calendar c cross join (select distinct coalesce(currency,'UNKNOWN') as currency from revenue_reporting_history where amount<>0 or (amount is null and ${monetaryBillingEvent})) k
       left join revenue_daily_observed r on r.day=c.day and r.currency=k.currency order by c.day,k.currency
     ), ${revenueReportCTEs(Number(filters.days), start, end)}, paid_history as materialized (
@@ -1004,12 +1045,13 @@ export function getAnalyticsDashboard(filters: AnalyticsFilters) {
     daily: [], scanLedger: { summary: { started: 0, completed: 0, failed: 0, pending: 0, reports: 0 }, daily: [] },
   } as unknown as AnalyticsDashboard)) : db.transaction(async tx => {
     await tx.execute(sql`set transaction read only`)
-    await tx.execute(sql`set local statement_timeout = '12s'`)
+    await tx.execute(sql`set local statement_timeout = '40s'`)
     // This report otherwise compiles over a thousand JIT functions.
     await tx.execute(sql`set local jit = off`)
-    if (['WebJourney', 'Onboarding', 'Retention', 'Purchases'].includes(filters.section ?? '')) {
+    if (['Acquisition', 'Experiments', 'WebJourney', 'Onboarding', 'Retention', 'Purchases'].includes(filters.section ?? '')) {
       // Flow-to-event joins otherwise choose repeated scans of materialized CTEs.
       await tx.execute(sql`set local enable_nestloop = off`)
+      await tx.execute(sql`set local work_mem = '24MB'`)
     }
     const factsMode = process.env.ANALYTICS_REPORTING_FACTS
     const factsRequested = ['Overview','WebJourney'].includes(filters.section ?? '') &&

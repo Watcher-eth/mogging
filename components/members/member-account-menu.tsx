@@ -11,10 +11,11 @@ import { AnimatedDialogPanel } from '@/components/ui/animated-dialog-panel'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { apiGet, apiPatch } from '@/lib/api/client'
 import type { MemberProfile } from '@/lib/users/member-pages'
+import { MemberAccountActions } from './member-account-actions'
 import styles from './member-account-menu.module.css'
 
 const actions = [
-  { id: 'settings', label: 'Settings', icon: 'settings', description: 'Manage your visibility and download your data.' },
+  { id: 'settings', label: 'Settings', icon: 'settings', description: 'Manage your subscription, visibility, and data.' },
   { id: 'scans', label: 'Get more Scans', icon: 'scan' },
   { id: 'invite', label: 'Invite', icon: 'invite', description: 'Share your personal invite link with friends.' },
   { id: 'privacy', label: 'Privacy', icon: 'privacy', description: 'See what’s shared and what stays private.' },
@@ -129,6 +130,20 @@ function AccountDialog({ panel, onPanel, preview, onCloseFocus, onScans, restore
   </Dialog>
 }
 
+export function MemberSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className={styles.dialog} overlayClassName={styles.overlay}>
+      <div className={styles.panel}>
+        <div className={styles.heading}>
+          <DialogTitle className={styles.title}>Settings</DialogTitle>
+          <DialogDescription className={styles.description}>{actions[0].description}</DialogDescription>
+        </div>
+        <SettingsPanel preview={false} />
+      </div>
+    </DialogContent>
+  </Dialog>
+}
+
 type Visibility = { isPublic: boolean }
 function SettingsPanel({ preview }: { preview: boolean }) {
   const { data, error, mutate, isLoading } = useSWR<Visibility>(preview ? null : settingsPath, apiGet)
@@ -182,6 +197,7 @@ function SettingsPanel({ preview }: { preview: boolean }) {
     {error && <p className={styles.error} role="alert">Couldn’t load visibility. <button type="button" onClick={() => void mutate()}>Retry</button></p>}
     <button type="button" className={styles.secondary} disabled={exporting} onClick={() => void download()}><MoggingIcon name="download" size={16} /><Morph>{exporting ? 'Preparing export…' : exported ? 'Export again' : 'Export my data'}</Morph></button>
     {message && <p className={styles.error} role="alert">{message}</p>}
+    <MemberAccountActions preview={preview} />
   </>
 }
 

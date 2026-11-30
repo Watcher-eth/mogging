@@ -216,11 +216,16 @@ export async function inspectAudienceRecording(storageKey: string, terms: Sprint
       .map(frame => [frame.id, frame])).values()].slice(0, hasCompletePanel ? 3 : 5)
     const selected = new Map(countryFrames.map(frame => [frame.id, frame]))
     for (const kind of ['watch', 'post_summary', 'viewers', 'viewer_types', 'gender', 'age']) {
-      const ranked = frames.filter(frame => selections?.[frame.id]?.choice === kind && selections[frame.id].confidence >= 0.9)
+      // The Viewers tab can be readable in recordings classified below the general panel cutoff.
+      // Candidate selection does not verify a count. Metric and post-scope checks below still do.
+      const minimumConfidence = kind === 'viewers' ? 0.8 : 0.9
+      const ranked = frames.filter(frame => selections?.[frame.id]?.choice === kind && selections[frame.id].confidence >= minimumConfidence)
         .sort((a, b) => selections[b.id].confidence - selections[a.id].confidence)
       const best = ranked[0]
       if (!best) continue
       selected.set(best.id, best)
+      // One Viewers frame can catch the tab transition before the count is visible.
+      if (kind === 'viewers' && ranked[1]) selected.set(ranked[1].id, ranked[1])
       // Age can span two screens during a scroll.
       if (kind === 'age') {
         const alternate = ranked.find(frame => Math.abs(frame.seconds - best.seconds) >= 2)

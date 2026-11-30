@@ -36,7 +36,7 @@ export class ImageStorageError extends Error {
 
 const imageKeyPattern = /^[a-f0-9]{64}\.(jpg|png|webp)$/
 
-export async function readStoredImageDataUrl(key: string) {
+export async function readStoredImage(key: string) {
   if (!imageKeyPattern.test(key)) throw new ImageStorageError(400, 'Invalid image storage key')
   let buffer: Uint8Array
   if (isR2Configured()) {
@@ -49,7 +49,12 @@ export async function readStoredImageDataUrl(key: string) {
   }
   if (!buffer.byteLength || buffer.byteLength > MAX_IMAGE_BYTES) throw new ImageStorageError(413, 'Image is unavailable')
   const mime = key.endsWith('.png') ? 'image/png' : key.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
-  return `data:${mime};base64,${Buffer.from(buffer).toString('base64')}`
+  return { buffer: Buffer.from(buffer), mime }
+}
+
+export async function readStoredImageDataUrl(key: string) {
+  const { buffer, mime } = await readStoredImage(key)
+  return `data:${mime};base64,${buffer.toString('base64')}`
 }
 
 export function storedImageKeyFromUrl(url: string | null) {

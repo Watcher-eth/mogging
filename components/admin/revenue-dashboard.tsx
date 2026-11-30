@@ -16,6 +16,10 @@ const revenueMetrics: ChartMetric[] = [
   { key: 'refunds', label: 'Refunds', color: chartColors.orange },
   { key: 'proceeds', label: 'Estimated proceeds', color: '#71717a' },
 ]
+const subscriptionMetrics: ChartMetric[] = [
+  { key: 'new_subscription_revenue', label: 'New subscriber revenue', color: chartColors.blue },
+  { key: 'renewal_revenue', label: 'Renewal revenue', color: chartColors.green },
+]
 const timestamp = (value: unknown) => typeof value === 'string' ? formatReportingTime(value, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : 'No record available'
 const providerName = (provider: unknown) => provider === 'revenuecat' ? 'RevenueCat' : provider === 'stripe' ? 'Stripe' : label(String(provider))
 const productName = (product: unknown) => {
@@ -67,6 +71,10 @@ export function RevenueDashboard({ data, days, providerStatus }: { data: Analyti
     ? new Date(stripeCoverageSeconds * 1000).toISOString() : null
   const incomplete = Number(reporting?.missing_amount_events ?? 0)
   const rows = (data.revenueDaily ?? []).filter(row => row.currency === currency).map((row): MetricRow => ({ ...row, proceeds: data.revenueProceedsDaily?.find(p => p.day === row.day && p.currency === currency)?.proceeds ?? (row.net != null && Number(row.net) === 0 && Number(row.missing_amount_events) === 0 ? 0 : null) }))
+  const subscriptionRows = rows.filter(row => 'new_subscription_revenue' in row)
+  const subscriptionTotal = (key: string) => subscriptionRows.some(row => row[key] == null)
+    ? null : subscriptionRows.reduce((sum, row) => sum + Number(row[key]), 0)
+  const showOtherSubscriptionCharges = subscriptionRows.some(row => row.other_subscription_revenue == null || Number(row.other_subscription_revenue) > 0)
   const financials = data.revenueFinancials?.find(row => row.currency === currency)
   const state = data.revenueSubscriptionOverview?.[0]
   const starting = Number(state?.starting_subscriptions ?? 0)
@@ -161,6 +169,19 @@ export function RevenueDashboard({ data, days, providerStatus }: { data: Analyti
     {currency ? <p className="mb-5 text-sm leading-6 text-zinc-500">{comparisonText(comparison?.current_net, comparison?.previous_net, currency, Number(comparison?.missing_amount_events ?? 0) > 0 || missingPurchases > 0)}{comparison ? ` · Previous after refunds: ${amount(comparison.previous_net, currency)} · equal ${days === 1 ? '24-hour' : `${days}-day`} windows` : ''}</p> : null}
     {currency && !recorded ? <p className="mb-5 text-xs text-zinc-500">No billing events were recorded in {currencyLabel} during this period. Period totals show recorded zero activity; all-time totals retain earlier history.</p> : null}
     {Number(period?.unidentified_payments ?? 0) > 0 ? <p className="mb-5 text-xs text-zinc-500">{count(period?.unidentified_payments)} positive payment records have no customer identifier and are excluded from the customer count.</p> : null}
+    {subscriptionRows.length > 0 ? <Panel title="Subscription revenue" description={`${days === 1 ? 'Hourly' : 'Daily'} charges before refunds and fees · ${currencyLabel}`}
+      note="New subscriber revenue is the first recorded paid subscription charge for a known customer, including paid trial conversions. Renewal revenue comes from provider-confirmed recurring bills. The detailed data also shows restarts, other invoices, and charges whose customer history could not be established. One-time purchases and refunds appear in the overall revenue report.">
+      <div className="admin-stats-grid">
+        {subscriptionMetrics.map(metric => <Stat key={metric.key} title={metric.label} value={amount(subscriptionTotal(metric.key), currency)} note="Selected period" />)}
+      </div>
+      <TimeBars title="New and renewal subscription revenue" rows={subscriptionRows} metrics={subscriptionMetrics} days={days} currency={currencyCode || undefined} />
+      <DataDetails><Table rows={subscriptionRows.map(row => ({
+        day: row.day,
+        new_subscription_revenue: amount(row.new_subscription_revenue, currency),
+        renewal_revenue: amount(row.renewal_revenue, currency),
+        other_subscription_revenue: amount(row.other_subscription_revenue, currency),
+      }))} columns={['day', 'new_subscription_revenue', 'renewal_revenue', ...(showOtherSubscriptionCharges ? ['other_subscription_revenue'] : [])]} /></DataDetails>
+    </Panel> : null}
     <Panel title="Revenue per day" action={<AnalyticsSelect label="Daily metric" value={selectedMetric} onChange={setSelectedMetric} options={revenueMetrics.map(m=>({value:m.key,label:m.label}))}/>} description={`${days === 1 ? 'Hourly' : 'Daily'} billing activity · ${currencyLabel || 'No currency available'}`}
       note="Source: deduplicated, production provider-confirmed billing events. After refunds means recorded positive payments less negative adjustments, before platform fees and transaction taxes. Estimated proceeds additionally deduct the displayed fee and tax assumptions. These billing-event totals are not business profit, MRR or ARR. Known internal accounts and sandbox billing are excluded. Revenue follows billing-event time in Pacific time; boundary buckets are partial. Calendar buckets with no recorded monetary events show zero; this does not guarantee provider coverage. Unknown amounts remain excluded rather than estimated. Paying customers are distinct account identities, or provider-scoped external identities where account linking is missing; cross-provider unlinked identities can represent the same person.">
       <TimeBars title={revenueMetrics.find(m=>m.key===selectedMetric)!.label} rows={rows} metrics={revenueMetrics.filter(m=>m.key===selectedMetric)} days={days} currency={currencyCode || undefined} />

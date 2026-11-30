@@ -97,7 +97,7 @@ export async function getLeaderboardProfile(photoId: string) {
     .leftJoin(schema.analyses, eq(schema.analyses.photoId, schema.photos.id))
     .leftJoin(schema.users, eq(schema.users.id, schema.photos.userId))
     .leftJoin(schema.anonymousProfiles, eq(schema.anonymousProfiles.anonymousActorId, schema.photos.anonymousActorId))
-    .where(and(eq(schema.photos.id, photoId), eq(schema.photos.isPublic, true)))
+    .where(and(eq(schema.photos.id, photoId), publicPhotoVisibility()))
     .limit(1)
 
   if (!selectedPhoto) return null
@@ -113,7 +113,7 @@ export async function getLeaderboardProfile(photoId: string) {
     .from(schema.photos)
     .leftJoin(schema.photoRatings, eq(schema.photoRatings.photoId, schema.photos.id))
     .where(and(
-      eq(schema.photos.isPublic, true),
+      publicPhotoVisibility(),
       sql`coalesce(${schema.photoRatings.conservativeScore}, ${initialConservativeScore}) > ${selectedPhoto.conservativeScore}`
     ))
 
@@ -124,7 +124,7 @@ export async function getLeaderboardProfile(photoId: string) {
     .leftJoin(schema.analyses, eq(schema.analyses.photoId, schema.photos.id))
     .leftJoin(schema.users, eq(schema.users.id, schema.photos.userId))
     .leftJoin(schema.anonymousProfiles, eq(schema.anonymousProfiles.anonymousActorId, schema.photos.anonymousActorId))
-    .where(and(ownerFilter, eq(schema.photos.isPublic, true)))
+    .where(and(ownerFilter, publicPhotoVisibility()))
     .orderBy(desc(sql`coalesce(${schema.photoRatings.conservativeScore}, ${initialConservativeScore})`), desc(schema.photos.createdAt))
     .limit(12)
 
@@ -177,7 +177,7 @@ export async function getCurrentUserPhotoRank(userId: string) {
     .leftJoin(schema.users, eq(schema.users.id, schema.photos.userId))
     .where(and(
       eq(schema.photos.userId, userId),
-      eq(schema.photos.isPublic, true),
+      publicPhotoVisibility(),
       eq(schema.analyses.status, 'complete')
     ))
     .orderBy(desc(sql`coalesce(${schema.photoRatings.conservativeScore}, ${initialConservativeScore})`))
@@ -196,7 +196,7 @@ export async function getCurrentUserPhotoRank(userId: string) {
     .from(schema.photos)
     .leftJoin(schema.photoRatings, eq(schema.photoRatings.photoId, schema.photos.id))
     .where(and(
-      eq(schema.photos.isPublic, true),
+      publicPhotoVisibility(),
       sql`coalesce(${schema.photoRatings.conservativeScore}, ${initialConservativeScore}) > ${bestPhoto.conservativeScore}`
     ))
 
@@ -212,7 +212,7 @@ export async function getPslLeaderboard(input: PslLeaderboardQuery) {
   const query = pslLeaderboardQuerySchema.parse(input)
   const offset = (query.page - 1) * query.limit
   const filters = [
-    eq(schema.photos.isPublic, true),
+    publicPhotoVisibility(),
     eq(schema.analyses.status, 'complete'),
     query.gender === 'all' ? undefined : eq(schema.photos.gender, query.gender),
     query.q ? ilike(schema.photos.name, `%${query.q}%`) : undefined,
@@ -260,22 +260,10 @@ export async function getUserLeaderboard(input: UserLeaderboardQuery) {
   const [{ total }] = await db
     .select({ total: count() })
     .from(schema.users)
-    .where(
-      userWhere
-        ? and(
-            userWhere,
-            sql`exists (
-              select 1 from ${schema.photos}
-              where ${schema.photos.userId} = ${schema.users.id}
-              and ${schema.photos.isPublic} = true
-            )`
-          )
-        : sql`exists (
-            select 1 from ${schema.photos}
-            where ${schema.photos.userId} = ${schema.users.id}
-            and ${schema.photos.isPublic} = true
-          )`
-    )
+    .where(and(userWhere, sql`exists (
+      select 1 from ${schema.photos}
+      where ${schema.photos.userId} = ${schema.users.id} and ${publicPhotoVisibility()}
+    )`))
 
   const score = sql<number>`
     (0.70 * max(coalesce(${schema.photoRatings.conservativeScore}, ${initialConservativeScore}))
@@ -297,7 +285,7 @@ export async function getUserLeaderboard(input: UserLeaderboardQuery) {
     .from(schema.users)
     .innerJoin(schema.photos, eq(schema.photos.userId, schema.users.id))
     .leftJoin(schema.photoRatings, eq(schema.photoRatings.photoId, schema.photos.id))
-    .where(and(eq(schema.photos.isPublic, true), ...(userWhere ? [userWhere] : [])))
+    .where(and(publicPhotoVisibility(), ...(userWhere ? [userWhere] : [])))
     .groupBy(schema.users.id)
     .orderBy(desc(score), desc(sql`count(${schema.photos.id})`))
     .limit(query.limit)
@@ -319,9 +307,17 @@ function paginated<TItem>(
   }
 }
 
+// Legacy photo flags are not consent to a public profile.
+function publicPhotoVisibility(): SQL {
+  return sql`${schema.photos.isPublic} = ${true} and exists (
+    select 1 from ${schema.memberPublicProfiles}
+    where ${schema.memberPublicProfiles.userId} = ${schema.photos.userId}
+  )`
+}
+
 function photoFilters(query: PhotoLeaderboardQuery): SQL[] {
   return [
-    eq(schema.photos.isPublic, true),
+    publicPhotoVisibility(),
     query.gender === 'all' ? undefined : eq(schema.photos.gender, query.gender),
     query.hairColor === 'all' ? undefined : eq(schema.photos.hairColor, query.hairColor),
     query.skinColor === 'all' ? undefined : eq(schema.photos.skinColor, query.skinColor),

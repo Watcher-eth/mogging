@@ -1,4 +1,5 @@
-import { CAMPAIGN_ANCHOR_GUIDANCE, CAMPAIGN_LINKS_EXEMPTION } from '@/lib/creator/campaign-publishing-policy'
+import { CAMPAIGN_ANCHOR_GUIDANCE, CAMPAIGN_ANCHOR_EXEMPTION } from '@/lib/creator/campaign-publishing-policy'
+import { CreatorReferralBioGuidance } from './referral-details'
 import { creatorOverviewPath } from './types'
 import { useRouter } from 'next/router'
 import Image from 'next/image'
@@ -292,7 +293,8 @@ export function TikTokAccountDialog({
               <section className="rounded-xl border border-zinc-100 p-4">
                 <h3 className="text-sm font-semibold">Review before publishing</h3>
                 <p className="mt-2 text-sm leading-6 text-zinc-500">TikTok checks your video before it can go live. After TikTok’s review, we approve videos within 24 hours. Posting through this project is not instant; TikTok’s review time is separate from ours.</p>
-                <p className="mt-2 text-xs leading-5 text-zinc-500">{CAMPAIGN_ANCHOR_GUIDANCE} {CAMPAIGN_LINKS_EXEMPTION} See Submissions for the grace-period deadline and publishing link.</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">{CAMPAIGN_ANCHOR_GUIDANCE} {CAMPAIGN_ANCHOR_EXEMPTION} See Submissions for the grace-period deadline and publishing link.</p>
+                <p className="mt-2 text-xs leading-5 text-zinc-500"><CreatorReferralBioGuidance newTab /></p>
               </section>
               <label className="flex items-start gap-3 rounded-xl bg-zinc-50 p-3 text-sm leading-5 text-zinc-600">
                 <input

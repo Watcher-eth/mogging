@@ -6,6 +6,7 @@ import { productionPolicy, productionCut, productionTimeline, productionWritingB
 import { videoSize } from './video-layout'
 import type { VideoDirection, VideoRecipe } from './video-composition'
 import type { VideoScriptExample } from './video-script-examples'
+import recentStorySubjects from './recent-story-subjects.json'
 import editorialCatalog from '../../public/creator/round3-catalog.json'
 import { scriptToPlan } from './script-edit'
 import { voiceDirection } from './video-speech'
@@ -105,6 +106,10 @@ export const creatorSubjects = [...round3Ids.map(id => {
   { id: 'johnson' as const, name: 'The Rock', initials: 'TR', productionImages: studioPhotos('johnson'), darkImages: darkStudioPhotos('johnson'), example: subjectStudies[1] },
   { id: 'trump' as const, name: 'Trump', initials: 'DT', productionImages: [{ id: 'trump-front', name: 'Trump · Smiling portrait', dataUrl: '/creator/stories/trump/trump-front-supplied.png', width: 2250, height: 2850, status: 'ready' as const, landmarks: null }], example: draft('Trump · The portraits out of order', 'Which Trump portrait came first?') },
   { id: 'zendaya' as const, name: 'Zendaya', initials: 'Z', productionImages: [{ id: 'zendaya-front', name: 'Zendaya', dataUrl: '/creator/stories/zendaya/zendaya-front.png', width: 1600, height: 2000, status: 'ready' as const, landmarks: null }], example: draft('Zendaya · The shape beyond the eye', 'What makes this eye look longer?') },
+  ...recentStorySubjects.map(({ id, name, initials, title, script, image }) => {
+    const images: GeneratorImage[] = [{ ...image, status: 'ready' }]
+    return { id, name, initials, productionImages: images, example: { ...draft(title, script), images } }
+  }),
 ]
 export const creatorSubjectPhotos = (subject: (typeof creatorSubjects)[number], theme: 'light' | 'dark' = 'light'): GeneratorImage[] | undefined => {
   const photos = theme === 'dark' && 'darkImages' in subject ? subject.darkImages ?? subject.productionImages : subject.productionImages

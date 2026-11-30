@@ -1,5 +1,12 @@
 .distribution { --current-score: #df861d; --potential-score: #53b8f7; margin-top: 8px; color: #65717d; }
 .distribution svg { display: block; width: 100%; }
+.distribution[data-fine] .distributionTick { stroke-width: var(--distribution-stroke, 1.25px); }
+.distribution[data-fine] svg { height: clamp(76px, 8.5vw, 105px); }
+.distribution[data-fine] :is(line,path) { vector-effect: non-scaling-stroke; }
+.distribution[data-fine] :is(.currentMark,.potentialMark) line,
+.distribution[data-fine] line.currentMark { stroke-width: 2; }
+.fineLabels { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 0; margin: 3px calc(100% / 60) 0; font: 10px/1.25 ui-monospace, monospace; }
+.fineLabels span { width: max-content; translate: -50% 0; }
 .distributionCaption { fill: currentColor; font: var(--distribution-label-size, 8.5px) monospace; }
 .distributionBaseline { fill: none; stroke: var(--distribution-baseline, #c9d0d7); stroke-width: .75; }
 .distributionTick { stroke: var(--distribution-tick, #7e8b99); stroke-linecap: round; }

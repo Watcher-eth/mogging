@@ -1,6 +1,7 @@
 import { Anchor, ArrowUpRight, Link2, Send } from '@/components/ui/mogging-glyphs'
 import { motion, useInView, useReducedMotion } from 'motion/react'
 import { useRef } from 'react'
+import { CREATOR_REFERRAL_BIO_URL } from '@/lib/creator/campaign-publishing-policy'
 import { TIKTOK_ANCHOR_INVITE } from '@/lib/creator/tiktok-anchor'
 import { motionEase, motionTiming } from '@/lib/creator/motion-presets'
 import { TextEffect } from './motion-primitives'
@@ -9,9 +10,9 @@ import styles from './studio-posting-guide.module.css'
 const wordDuration=.24
 const wordTime=(text:string)=>text.trim().split(/\s+/).length*motionTiming.stagger
 const steps=[
-  {icon:Link2,title:'Post with your link in bio',detail:'Tag @moggingcom in your caption.'},
+  {icon:Link2,title:'Set up your referral bio',detail:'Below 1,000 followers, paste your referral bio text. At 1,000 or more, add your clickable referral link. Tag @moggingcom in your caption.',link:{label:'Copy your referral bio text',href:CREATOR_REFERRAL_BIO_URL}},
   {icon:Send,title:'Submit right away',detail:'Send your post link after publishing so we can track analytics and improve future videos.'},
-  {icon:Anchor,title:'Use the Mogging anchor',detail:'Add the app anchor whenever it’s available for your TikTok account.',link:'Get the anchor'},
+  {icon:Anchor,title:'Use the Mogging anchor',detail:'Add the app anchor whenever it’s available for your TikTok account.',link:{label:'Get the anchor',href:TIKTOK_ANCHOR_INVITE}},
 ]
 let clock=.12
 const sequence=steps.map(step=>{
@@ -34,7 +35,7 @@ export function StudioPostingGuide(){
         <div className={styles.copy}>
           <h3><span className={styles.number} aria-hidden="true">0{index+1}</span><TextEffect preset="group-reveal" delay={step.titleAt} duration={wordDuration} visible={Boolean(shown)}>{step.title}</TextEffect></h3>
           <p><TextEffect preset="group-reveal" delay={step.detailAt} duration={wordDuration} visible={Boolean(shown)}>{step.detail}</TextEffect></p>
-          {step.link?<motion.a href={TIKTOK_ANCHOR_INVITE} target="_blank" rel="noreferrer" className={styles.link} initial={reduced?false:{opacity:0,transform:'translateY(3px)'}} animate={{opacity:shown?1:0,transform:shown?'translateY(0px)':'translateY(3px)'}} transition={{duration:reduced?0:.24,delay:reduced?0:step.end,ease:motionEase}}>{step.link}<ArrowUpRight size={12}/></motion.a>:null}
+          {step.link?<motion.a href={step.link.href} target="_blank" rel="noreferrer" className={styles.link} initial={reduced?false:{opacity:0,transform:'translateY(3px)'}} animate={{opacity:shown?1:0,transform:shown?'translateY(0px)':'translateY(3px)'}} transition={{duration:reduced?0:.24,delay:reduced?0:step.end,ease:motionEase}}>{step.link.label}<ArrowUpRight size={12}/></motion.a>:null}
         </div>
       </li>)}
     </ol>

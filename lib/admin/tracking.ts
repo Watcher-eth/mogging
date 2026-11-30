@@ -10,7 +10,7 @@ export const trackingSections = {
   Scans: ['evaluation_started', 'evaluation_completed', 'evaluation_failed', 'evaluation_request_started', 'evaluation_request_completed', 'evaluation_request_failed'],
   Engagement: ['app_opened', 'session_started', 'screen_viewed', 'screen_exited', 'screenshot_taken', 'report_viewed', 'category_viewed', 'protocol_viewed', 'protocol_task_completed', 'repeat_evaluation_started', 'share_started', 'share_completed', 'share_failed', 'course_viewed', 'course_lesson_viewed', 'course_lesson_exited', 'course_lesson_completed', 'course_completed', 'progress_viewed', 'progress_exited', 'progress_area_viewed', 'progress_action_selected', 'settings_opened'],
   Referrals: ['referral_invite_opened', 'referral_invite_created', 'referral_invite_redeemed', 'referral_reward_notification_sent'],
-  Notifications: ['push_opened'],
+  Notifications: ['push_opened', 'retention_reminder_eligible', 'retention_reminder_sent'],
 } satisfies Record<string, readonly AnalyticsEventName[]>
 export type TrackingSection = keyof typeof trackingSections
 export const trackingDefinitions = Object.entries(trackingSections).flatMap(([section, events]) => events.map(event => ({ section, event })))

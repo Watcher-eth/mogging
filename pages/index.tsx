@@ -1,3 +1,6 @@
+import { appStoreUrl } from '@/lib/seo'
+import { AppStoreHandoff } from '@/components/landing/app-store-handoff'
+import { Showcase } from '@/components/prototypes/allo-home/showcase'
 import { PortraitHero } from '@/components/landing/portrait-hero'
 import { useDesktop } from '@/components/landing/use-desktop'
 import { EvaluationChoices, StickyMobileScan } from "@/components/landing/evaluation-choices";
@@ -22,17 +25,17 @@ import { AnalysisStory } from "@/components/landing/analysis-story";
 import { EvaluationStats } from "@/components/landing/evaluation-stats";
 import { SeoHead } from "@/components/app/seo-head";
 import { FooterLinks, PublicFooter } from "@/components/app/public-footer";
-import { appStoreUrl, siteUrl } from "@/lib/seo";
-import { phonePwaEntryPath } from '@/lib/homepage-routing';
+import { installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from '@/lib/homepage-routing';
 import { isPhoneUserAgent } from '@/lib/analysis/phone-layout';
 import { usePhoneLayout } from '@/hooks/use-phone-layout';
 import footerStyles from '@/components/landing/landing-footer.module.css';
 import {
-  createLandingAssignment,
   DEFAULT_LANDING_ARM,
-  isActiveLandingAssignment,
   LANDING_COOKIE,
+  createIPhoneInstallAssignment,
+  iphoneInstallArms,
   landingArms,
+  readLandingCookie,
   parseLandingAssignment,
   serializeLandingAssignment,
   type LandingAssignment,
@@ -41,9 +44,15 @@ import {
 const DesktopMemberPreview = dynamic(() => import('@/components/landing/desktop-member-preview').then(module => module.DesktopMemberPreview))
 const LegacyHomepage = dynamic(() => import("@/components/landing/legacy-homepage"));
 
-type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean };
+type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; webEntry: string };
 
 export default function HomePage(props: Props) {
+  if (props.storeHandoff && props.assignment) {
+    return <AppStoreHandoff assignment={props.assignment} storeHref={iphoneHomepageStoreUrl(appStoreUrl, props.assignment.arm)} webHref={props.webEntry} />;
+  }
+  if (!props.preview || !props.assignment) {
+    return <PublicHomepage assignment={props.assignment} preview={props.preview} />;
+  }
   return <>
     {props.assignment?.arm === landingArms[0]
       ? <><LegacyHomepage assignment={props.assignment} preview={props.preview} ios={props.ios} android={props.android} /><PublicFooter /></>
@@ -52,8 +61,27 @@ export default function HomePage(props: Props) {
   </>;
 }
 
-function NewHomepage({ assignment, preview, phoneEntry, ios, android }: Props) {
+function PublicHomepage({ assignment, preview }: Pick<Props, 'assignment' | 'preview'>) {
+  const { sections, trackDestination } = useLandingTracking(assignment, preview);
+  return <LazyMotion features={domAnimation}>
+    <LandingSeo />
+    <Showcase sections={sections} trackDestination={trackDestination} storeHref={iphoneHomepageStoreUrl(appStoreUrl, assignment?.arm)} />
+  </LazyMotion>;
+}
+
+function LandingSeo() {
   const { locale } = useRouter();
+  const { t } = useTranslation();
+  return (
+      <SeoHead
+        title={locale === "en" || !locale ? "Mogging App | Face Analysis & Personalized Routines" : t("seo.title")}
+        description={t("seo.description")}
+        path="/"
+      />
+  );
+}
+
+function NewHomepage({ assignment, preview, phoneEntry, ios, android }: Props) {
   const { t } = useTranslation();
   const entrance = useHomepageEntrance();
   const desktop = useDesktop();
@@ -67,30 +95,7 @@ function NewHomepage({ assignment, preview, phoneEntry, ios, android }: Props) {
 
   return (
     <LazyMotion features={domAnimation}>
-      <SeoHead
-        title={locale === "en" || !locale ? "Mogging App | Face Analysis & Personalized Routines" : t("seo.title")}
-        description={t("seo.description")}
-        path="/"
-        structuredData={{
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "WebSite",
-              "@id": `${siteUrl}/#website`,
-              name: "Mogging",
-              url: `${siteUrl}/`,
-            },
-            {
-              "@type": "Organization",
-              "@id": `${siteUrl}/#organization`,
-              name: "Mogging",
-              url: `${siteUrl}/`,
-              logo: `${siteUrl}/favicon.png`,
-              sameAs: [appStoreUrl],
-            },
-          ],
-        }}
-      />
+      <LandingSeo />
       <div ref={sections} className="[--feature-spacing:88px] lg:[--feature-spacing:104px]">
         <main
           className="overflow-hidden bg-white text-zinc-950"
@@ -301,35 +306,9 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     ? /^homepage(?:_v[34])?_([ab])$/.exec(requestedPreview)
     : null;
   const previewArm = previewMatch ? landingArms[previewMatch[1] === 'a' ? 0 : 1] : null;
-  const localized = Boolean(locale && locale !== "en");
-  const automated = /bot\b|crawler|spider|slurp|facebookexternalhit|bingpreview|headlesschrome|lighthouse/i.test(req.headers["user-agent"] ?? "");
-  const phoneEntry = !automated && isPhoneUserAgent(req.headers['user-agent'] ?? '', req.headers['sec-ch-ua-mobile']?.toString());
-  const handoff = phonePwaEntryPath(query);
-  const redirect = phoneEntry && !previewArm && handoff !== '/analysis';
-  const cookie = req.cookies[LANDING_COOKIE];
-  const saved = parseLandingAssignment(cookie);
-  let assignment: LandingAssignment | null = null;
-
-  if (previewArm && !localized) {
-    assignment = { id: crypto.randomUUID(), arm: previewArm };
-  } else if (!previewArm && !automated && !redirect) {
-    if (phoneEntry && !localized) {
-      assignment = isActiveLandingAssignment(saved) ? saved : createLandingAssignment(crypto.randomUUID());
-    } else {
-      assignment = saved?.arm === DEFAULT_LANDING_ARM ? saved : { id: crypto.randomUUID(), arm: DEFAULT_LANDING_ARM };
-    }
-  }
-
   res.setHeader("Cache-Control", "private, no-store");
-  if (assignment && !previewArm) {
-    const cookieValue = serializeLandingAssignment(assignment);
-    if (cookie !== cookieValue) {
-      res.setHeader(
-        "Set-Cookie",
-        `${LANDING_COOKIE}=${cookieValue}; Path=/; Max-Age=7776000; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`,
-      );
-    }
-  }
+  const { getAuthSession } = await import('@/lib/auth/session')
+  const session = previewArm ? null : await getAuthSession(req, res)
   if (typeof query.attribution_token === 'string') {
     const { resolveCreatorAttribution, setCreatorAttributionCookie } = await import('@/lib/creator/attribution');
     const referral = await resolveCreatorAttribution({ req: req as NextApiRequest, token: typeof query.attribution_token === 'string' ? query.attribution_token : null });
@@ -337,8 +316,49 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       setCreatorAttributionCookie(res as NextApiResponse, referral.token);
     }
   }
-  if (redirect) return { redirect: { destination: handoff, permanent: false } };
+  if (session?.user?.id) {
+    const destination = signedInHomepagePath(query)
+    if (destination) return { redirect: { destination, permanent: false } }
+  }
+  const localized = Boolean(locale && locale !== "en");
+  const automated = /bot\b|crawler|spider|slurp|facebookexternalhit|bingpreview|headlesschrome|lighthouse/i.test(req.headers["user-agent"] ?? "");
   const userAgent = req.headers['user-agent'] ?? '';
+  const phoneEntry = !automated && isPhoneUserAgent(userAgent, req.headers['sec-ch-ua-mobile']?.toString());
+  const ios = /iPhone|iPod|iPad|Macintosh.*Mobile/i.test(userAgent);
   const android = isAndroidDevice(userAgent, req.headers['sec-ch-ua-platform']?.toString());
-  return { props: { assignment, preview: Boolean(previewArm) || automated, phoneEntry, ios: /iPhone|iPod|iPad|Macintosh.*Mobile/i.test(userAgent), android } };
+  const webEntry = mobileWebEntryPath(query);
+  const handoff = phonePwaEntryPath(query);
+  const redirect = phoneEntry && !previewArm && handoff !== '/analysis';
+  const cookie = req.cookies[LANDING_COOKIE];
+  const saved = parseLandingAssignment(cookie);
+  if (redirect) return { redirect: { destination: handoff, permanent: false } };
+
+  const acquire = !session?.user?.id && !automated && !previewArm && !query.checkout && !query.login && !query.next;
+  if (acquire && android) return { redirect: { destination: webEntry, permanent: false } };
+  if (acquire && /iPhone|iPod/i.test(userAgent)) {
+    const installUrl = installCampaignUrl(appStoreUrl, query.install);
+    if (installUrl) return { redirect: { destination: installUrl, permanent: false } };
+  }
+  const enroll = acquire && phoneEntry && /iPhone|iPod/i.test(userAgent)
+    && !readLandingCookie(req.headers.cookie ?? '') && req.cookies['mogging.homepage.destination'] !== 'web';
+  let assignment: LandingAssignment | null = null;
+
+  if (previewArm && !localized) {
+    assignment = { id: crypto.randomUUID(), arm: previewArm };
+  } else if (!previewArm && !automated && !redirect) {
+    assignment = enroll ? createIPhoneInstallAssignment(crypto.randomUUID())
+      : saved?.arm === iphoneInstallArms[0] || saved?.arm === iphoneInstallArms[1] ? saved
+      : { id: saved?.id ?? crypto.randomUUID(), arm: DEFAULT_LANDING_ARM };
+  }
+
+  if (assignment && !previewArm) {
+    const cookieValue = serializeLandingAssignment(assignment);
+    if (cookie !== cookieValue) {
+      const previous = res.getHeader("Set-Cookie")
+      const cookies = Array.isArray(previous) ? previous : previous ? [String(previous)] : []
+      res.setHeader("Set-Cookie", [...cookies, `${LANDING_COOKIE}=${cookieValue}; Path=/; Max-Age=7776000; SameSite=Lax${process.env.NODE_ENV === "production" ? "; Secure" : ""}`]);
+    }
+  }
+  return { props: { assignment, preview: Boolean(previewArm) || automated, phoneEntry, ios, android,
+    storeHandoff: Boolean(enroll && assignment?.arm === iphoneInstallArms[1]), webEntry } };
 };

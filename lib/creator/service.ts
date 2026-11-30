@@ -1,3 +1,5 @@
+import { checkSubmissionBioLink } from './bio-link-checks'
+import { hasPreferredPayout, withPreferredPayout } from './preferred-payout'
 import { campaignSubmissionPlatforms, isFacialSubmissionWaitingForReview, withAnchorRequirement } from './facial-campaign-update'
 import { unstable_cache } from 'next/cache'
 import { queuedAudienceCheck } from './audience-check'
@@ -6,7 +8,8 @@ import { lockCampaignBudget, requireSubmissionBudget } from './campaign-budget-s
 import { requestedIncrementCents } from './campaign-budget-state'
 import { canSeeCampaign } from './campaign-access'
 import { attributeNewCreator } from './creator-referrals'
-import { expiredRereviewAssignment } from './rereview-campaign'
+import { rereviewAssignment } from './rereview-campaign'
+import { submissionRereviewRestriction } from './rereview-window'
 import { getCreatorSubmissionUpdates, recordSubmissionUpdate } from './submission-updates'
 import { resolveCreatorPostLink, rethrowCreatorPostConflict } from './post-identity'
 import { accountFollowers, followersFromOAuth, publishingTikTokHandle } from './tiktok-anchor'
@@ -92,6 +95,7 @@ export async function getCreatorDashboard(userId: string, view?: CreatorDashboar
   if (!profile) return { profile: null, submissions: [], payments: [], payoutRequests: [], updates: [], socialAccounts: [], communityMetrics: await communityMetricsPromise, featureFlags }
 
   const post = schema.creatorSubmissions
+  const { bioLinkCheck: _bioLinkCheck, ...submissionColumns } = getTableColumns(post)
   const payment = schema.creatorPayments
   const submissionFilter = and(eq(post.creatorProfileId, profile.id), eq(post.isDraft, false))
   const overviewSubmissions = {
@@ -107,7 +111,7 @@ export async function getCreatorDashboard(userId: string, view?: CreatorDashboar
   }
   const [submissions, payments, socialAccounts, communityMetrics, payoutRequests, updates, approvedCount] = await Promise.all([
     overview ? db.select(overviewSubmissions).from(post).where(submissionFilter).orderBy(desc(post.createdAt))
-      : useLedger ? db.select({ ...getTableColumns(post), unreadMessages: submissionUnreadCount('creator') })
+      : useLedger ? db.select({ ...submissionColumns, unreadMessages: submissionUnreadCount('creator') })
         .from(post).where(submissionFilter).orderBy(desc(post.createdAt)) : [],
     overview ? db.select(overviewPayments).from(payment).where(eq(payment.creatorProfileId, profile.id)).orderBy(desc(payment.createdAt))
       : useLedger ? db.query.creatorPayments.findMany({
@@ -461,6 +465,7 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
   const platform = creatorPostPlatform(input.postUrl)!
   if (!campaignSubmissionPlatforms(sprint).includes(platform)) throw new CreatorServiceError(400, 'This platform is not accepted by the campaign')
   const { socialAccount, postLink } = await verifyCreatorPublishedPost(profile.id, input)
+  const bioLinkCheck = socialAccount ? await checkSubmissionBioLink(socialAccount).catch(() => null) : null
   const postKey = postLink.key
   if (analytics) await verifySubmissionAnalytics(userId, analytics)
   return db.transaction(async tx => {
@@ -479,12 +484,13 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
       if (!code || !captionContainsCreatorCode(input.caption || draft.caption || '', code.slug)) throw new CreatorServiceError(400, 'Include the prepared post’s exact creator code in its published caption')
     }
     const savedTerms = draft?.sprintTerms || sprint.terms
-    const submissionTerms = withAnchorRequirement(creatorRetainerTerms({ ...savedTerms, platforms: campaignSubmissionPlatforms({ id: sprint.id, terms: savedTerms }) }, profile.retainerTerms))
+    const submissionTerms = withAnchorRequirement(withPreferredPayout(creatorRetainerTerms({ ...savedTerms, platforms: campaignSubmissionPlatforms({ id: sprint.id, terms: savedTerms }) }, profile.retainerTerms), hasPreferredPayout(profile.id)))
     if (analytics && analytics.viewCountThreshold < minimumSubmissionViews(submissionTerms)) throw new CreatorServiceError(400, 'The submission minimum changed. Refresh the campaign before submitting.')
     await requireSubmissionBudget(tx, sprint.id, sprintPayoutCents(submissionTerms, analytics?.viewCountThreshold ?? 0, analytics?.usAudiencePercent ?? null))
     const values = {
       creatorProfileId: profile.id,
       socialAccountId: socialAccount?.id || null,
+      bioLinkCheck,
       sprintId: sprint.id,
       sprintTerms: submissionTerms,
       formatId: format.id,
@@ -532,6 +538,18 @@ async function verifySubmissionAnalytics(userId: string, input: CreatorSubmissio
   }
 }
 
+function isSubmissionRereview(submission: typeof schema.creatorSubmissions.$inferSelect) {
+  return !isFacialSubmissionWaitingForReview(submission)
+    && (Boolean(submission.analyticsScreenshotUrl) || ['approved', 'paid', 'rejected'].includes(submission.status))
+}
+
+export async function getSubmissionRereviewRestriction(userId: string, submissionId: string) {
+  const submission = await getSubmissionForCreator(userId, submissionId)
+  if (!submission) throw new CreatorServiceError(404, 'Submission not found')
+  if (submission.isDraft || submission.analyticsVideoRequest || !submission.sprintId || !isSubmissionRereview(submission)) return null
+  return submissionRereviewRestriction(db, submission.id, submission.sprintId, new Date())
+}
+
 export async function requestSubmissionReview(userId: string, submissionId: string, input: CreatorSubmissionAnalyticsInput) {
   input = creatorSubmissionAnalyticsSchema.parse(input)
   const profile = await getCreatorProfile(userId)
@@ -555,19 +573,24 @@ export async function requestSubmissionReview(userId: string, submissionId: stri
     const payments = await tx.query.creatorPayments.findMany({ where: eq(schema.creatorPayments.submissionId, submission.id) })
     if (payments.some(payment => ['pending', 'processing'].includes(payment.status))) throw new CreatorServiceError(409, 'Wait until the scheduled payment is completed before requesting rereview')
     const now = new Date()
+    const rereview = !analyticsRequest && isSubmissionRereview(submission)
+    if (rereview && submission.sprintId) {
+      const restriction = await submissionRereviewRestriction(tx, submission.id, submission.sprintId, now)
+      if (restriction) throw new CreatorServiceError(409, restriction)
+    }
     const assignment = !analyticsRequest && submission.sprintId && submission.sprintTerms
-      ? await expiredRereviewAssignment(tx, { ...submission, sprintId: submission.sprintId, sprintTerms: submission.sprintTerms }, now)
+      ? await rereviewAssignment(tx, { ...submission, sprintId: submission.sprintId, sprintTerms: submission.sprintTerms }, now)
       : undefined
     const terms = assignment?.sprintTerms ?? submission.sprintTerms
     const budgetCampaignId = assignment?.sprintId ?? submission.sprintId
     if (!analyticsRequest && input.viewCountThreshold < minimumSubmissionViews(terms)) throw new CreatorServiceError(400, `This campaign requires at least ${minimumSubmissionViews(terms).toLocaleString('en-US')} views`)
     if (budgetCampaignId && terms) {
       const increment = requestedIncrementCents(sprintPayoutCents(terms, input.viewCountThreshold, input.usAudiencePercent), submission.approvedAmountCents ?? 0)
-      await requireSubmissionBudget(tx, budgetCampaignId, increment, { rereview: true, excludeSubmissionId: submission.id, committedAdjustmentCents: assignment ? submission.approvedAmountCents ?? 0 : 0 })
+      await requireSubmissionBudget(tx, budgetCampaignId, increment, { rereview: true, excludeSubmissionId: submission.id, committedAdjustmentCents: assignment?.sprintId ? submission.approvedAmountCents ?? 0 : 0 })
     }
     await tx.insert(schema.creatorSubmissionMessages).values({ submissionId, authorUserId: userId, authorRole: 'creator', body: `${analyticsRequest ? 'Submitted the requested analytics video' : 'Submitted fresh analytics for review'}: ${input.viewCountThreshold.toLocaleString('en-US')} views · ${input.usAudiencePercent}% Tier 1 audience.${submission.analyticsScreenshotUrl ? ` Previous evidence: ${submission.analyticsScreenshotUrl} (${submission.viewCountThreshold ?? 'unrecorded'} views).` : ''}` })
     const [record] = await tx.update(schema.creatorSubmissions).set({ ...assignment, analyticsVideoRequest: null, analyticsScreenshotUrl: creatorAssetPublicUrl(input.analyticsStorageKey), analyticsStorageKey: input.analyticsStorageKey, audienceCheck: queuedAudienceCheck(input.analyticsStorageKey), analyticsContentType: input.analyticsContentType, analyticsSizeBytes: input.analyticsSizeBytes, viewCountThreshold: input.viewCountThreshold, usAudiencePercent: input.usAudiencePercent, status: 'in_review', reviewRequestedAt: now, updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id)).returning()
-    await recordSubmissionUpdate(tx, submissionId, submission.studioGenerationId && !submission.analyticsScreenshotUrl ? 'in_review' : 'rereview_requested', null, now)
+    await recordSubmissionUpdate(tx, submissionId, rereview ? 'rereview_requested' : 'in_review', null, now)
     return record
   }).catch(rethrowCreatorPostConflict)
 }

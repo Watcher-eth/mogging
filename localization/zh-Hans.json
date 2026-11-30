@@ -32,7 +32,7 @@
   "faq.public.question": "我的照片和报告会公开吗？",
   "faq.public.answer": "不会。你的照片和报告都是私密的。你可以自行选择导出个人报告的图片。",
   "faq.devices.question": "没有 iPhone 也能使用 Mogging 吗？",
-  "faq.devices.answer": "你可以在浏览器中进行付费面部分析。移动 App 目前支持 iPhone，Android 版即将推出。",
+  "faq.devices.answer": "可以。你可以在浏览器中使用完整的 Mogging 应用，也可以下载 iPhone 或 Android 版。",
   "stats.categories": "详细类别",
   "stats.metrics": "特征指标",
   "stats.anchors": "已定位面部关键点",
@@ -347,5 +347,7 @@
   "membership.unlockReport": "解锁我的报告",
   "membership.examplePreview": "示例报告预览",
   "membership.exampleNote": "付款后将生成你本人的评估。",
-  "membership.annualSavings": "节省 {{percent}}%"
+  "membership.annualSavings": "节省 {{percent}}%",
+  "faq.cancel.question": "我可以取消订阅吗？",
+  "faq.cancel.answer": "你可以随时在设置中取消订阅。如果你通过 App Store 订阅，请在 Apple 设置中取消。当前计费周期内仍可继续使用，订阅不会在下一个扣费日续订。"
 }

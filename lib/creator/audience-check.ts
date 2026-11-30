@@ -1,3 +1,4 @@
+import { usesReplacementReviewPolicy } from './campaign-publishing-policy'
 import { CREATOR_TIER_ONE_COUNTRIES } from './audience'
 import { sprintPayoutCents, type SprintTerms } from './sprints'
 
@@ -43,7 +44,7 @@ export type AudienceCheck = {
   metricsVerified?: Partial<Record<AudienceMetric, boolean>>
   metricsConfidence?: Partial<Record<AudienceMetric, number | null>>
   metricsEvidenceSeconds?: number[]
-  review?: { source: 'automatic' | 'manual'; percent: number; views?: number; viewsSource?: 'automatic' | 'manual'; reviewerId: string; reviewedAt: string }
+  review?: { source: 'automatic' | 'manual'; percent: number; views?: number; viewsSource?: 'automatic' | 'manual'; viewerRatio?: number; reviewerId: string; reviewedAt: string }
 }
 
 export const queuedAudienceCheck = (storageKey: string): AudienceCheck => ({ version: 1, storageKey, status: 'queued', submittedAt: new Date().toISOString() })
@@ -63,10 +64,10 @@ export function audienceCountryName(code: string) {
 }
 
 export function stableAudiencePayout(terms: SprintTerms, minimum: number, maximum: number) {
+  const bonusThreshold = usesReplacementReviewPolicy(terms) ? 50 : 45
   return minimum >= 0 && maximum <= 100 && minimum <= maximum
     && terms.milestones.every(m => sprintPayoutCents(terms, m.views, minimum) === sprintPayoutCents(terms, m.views, maximum))
-    // The audience bonus has a separate 45% threshold, independent of content rates.
-    && (minimum >= 45) === (maximum >= 45)
+    && (minimum >= bonusThreshold) === (maximum >= bonusThreshold)
 }
 
 export function assessAudience(countries: AudienceCountry[], terms: SprintTerms) {

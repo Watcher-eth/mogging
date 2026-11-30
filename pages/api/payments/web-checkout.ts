@@ -44,7 +44,7 @@ const checkoutSchema = z.object({
   returnOfferSessionId: z.string().regex(/^cs_(?:test_|live_)?[A-Za-z0-9]+$/).max(200).optional(),
   starterIntro: z.literal(true).optional(),
   creatorDiscount: z.literal(true).optional(),
-  returnTo: z.enum(['analysis', 'scan-app-evaluation', 'scan-app-progress']).optional(),
+  returnTo: z.enum(['analysis', 'scan-app-evaluation', 'scan-app-progress', 'scan-app-upgrade-protocol', 'scan-app-upgrade-progress']).optional(),
 })
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -79,6 +79,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const webPlan = isWebAnalysisProduct(productId)
     const mobileWeb = input.webPriceVariant === 'mobile'
     const isAnalysisCheckout = input.returnTo === 'analysis' && input.source === 'web_analysis'
+    const upgradeTab = input.returnTo === 'scan-app-upgrade-protocol' ? 'protocol'
+      : input.returnTo === 'scan-app-upgrade-progress' ? 'progress' : null
+    if (upgradeTab && (!signedIn || input.product !== 'web_pro_monthly')) {
+      throw new ApiError(signedIn ? 400 : 401, signedIn ? 'Select Pro to upgrade your membership' : 'Sign in before starting checkout')
+    }
     if (input.paywallExperimentId && (!isAnalysisCheckout || !webPlan || !env.NEXTAUTH_SECRET)) {
       throw new ApiError(400, 'This paywall experiment is unavailable for this checkout')
     }
@@ -90,7 +95,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (experiment?.config.kind === 'price' && (input.currency !== 'usd' || input.unitAmount == null || input.starterIntro || input.returnOfferSessionId)) {
       throw new ApiError(409, 'Reopen the paywall to refresh your plans.')
     }
-    if (webPlan && !isAnalysisCheckout) throw new ApiError(400, 'Select this plan from web analysis')
+    if (webPlan && !isAnalysisCheckout && !upgradeTab) throw new ApiError(400, 'Select this plan from web analysis')
     if (webPlan && (input.imageCount ?? 1) > webAnalysisCheckoutLimit(productId)) {
       throw new ApiError(400, 'Select a plan with enough scans for these photos')
     }
@@ -113,6 +118,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       throw new ApiError(400, 'Select a scan pack for this checkout')
     }
     const scanReturn = scanTab ? `${origin}/app/home?tab=${scanTab}` : null
+    const upgradeReturn = upgradeTab ? `${origin}/app/home?tab=${upgradeTab}` : null
     const product = getProductConfig(input.product)
     const standardPrice = await validateCheckoutProduct(input.product, product, mobileWeb)
     const useTreatmentPrice = experiment?.config.kind === 'price' && experiment.exposure.arm === 'treatment'
@@ -133,7 +139,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
     const guest = signedIn ? null : await createWebCheckoutGuest(req, res)
     const accountId = guest?.accountId ?? signedIn!
-    const source = input.source || 'web2app'
+    const source = upgradeTab ? 'scan_app_membership' : input.source || 'web2app'
     const activationCode = guest ? undefined : generatePaymentActivationCode(androidDirect && input.attemptId ? `${accountId}:${input.attemptId}` : undefined)
     const attribution = await resolveCheckoutCreator(req, accountId, guest ? undefined : input.mobileInstallId)
     const attributionMetadata = stripeAttributionMetadata(attribution)
@@ -238,10 +244,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
               },
             }
           : null),
-        success_url: scanReturn ? `${scanReturn}&scan_checkout=success&session_id={CHECKOUT_SESSION_ID}` : input.returnTo === 'analysis' ? `${origin}/analysis?checkout=success${guest ? '&guest=1' : ''}&session_id={CHECKOUT_SESSION_ID}` : `${origin}/app/handoff?session_id={CHECKOUT_SESSION_ID}${androidDirect ? '&android=1' : ''}`,
-        cancel_url: scanReturn ? `${scanReturn}&scan_checkout=cancelled` : input.returnTo === 'analysis' ? `${origin}/analysis?checkout=cancelled` : `${origin}${input.returnLocale && input.returnLocale !== 'en' ? `/${input.returnLocale}` : ''}/?checkout=cancelled&product=${input.product}`,
+        success_url: upgradeReturn ? `${upgradeReturn}&membership_checkout=success&session_id={CHECKOUT_SESSION_ID}` : scanReturn ? `${scanReturn}&scan_checkout=success&session_id={CHECKOUT_SESSION_ID}` : input.returnTo === 'analysis' ? `${origin}/analysis?checkout=success${guest ? '&guest=1' : ''}&session_id={CHECKOUT_SESSION_ID}` : `${origin}/app/handoff?session_id={CHECKOUT_SESSION_ID}${androidDirect ? '&android=1' : ''}`,
+        cancel_url: upgradeReturn ? `${upgradeReturn}&membership_checkout=cancelled` : scanReturn ? `${scanReturn}&scan_checkout=cancelled` : input.returnTo === 'analysis' ? `${origin}/analysis?checkout=cancelled` : `${origin}${input.returnLocale && input.returnLocale !== 'en' ? `/${input.returnLocale}` : ''}/?checkout=cancelled&product=${input.product}`,
       }, previousOfferSession ? { idempotencyKey: `web-return:${previousOfferSession.id}:${input.attemptId ?? 'default'}` }
-        : androidDirect && input.attemptId ? { idempotencyKey: `android-checkout:${accountId}:${input.attemptId}` } : undefined)
+        : (androidDirect || isAnalysisCheckout) && input.attemptId
+          ? { idempotencyKey: `${androidDirect ? 'android' : 'analysis'}-checkout:${accountId}:${input.attemptId}` } : undefined)
       if (previousOfferSession) {
         try { await getStripe().checkout.sessions.expire(previousOfferSession.id) }
         catch (error) {
@@ -268,6 +275,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         ...landingProperties(landingAssignment),
         ...paywallExperimentProperties(experiment?.exposure),
         mobileInstallId: input.mobileInstallId,
+        price: checkout.amount_total, currency: checkout.currency,
+        billing_interval: price?.recurring?.interval ?? product.interval, billing_interval_count: price?.recurring?.interval_count,
+        payment_method_types: checkout.payment_method_types?.join(','),
       },
     })
 

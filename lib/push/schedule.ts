@@ -9,7 +9,7 @@ export function normalizePushTimezone(value: string): string | null {
   catch { return null }
 }
 
-export function reminderFor(now: Date, timezone: string, days: ProtocolDay[]) {
+export function pushDeliveryDay(now: Date, timezone: string) {
   const zone = normalizePushTimezone(timezone)
   if (!zone) return null
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -18,7 +18,12 @@ export function reminderFor(now: Date, timezone: string, days: ProtocolDay[]) {
   }).formatToParts(now).map(({ type, value }) => [type, value]))
   // One-hour local delivery window; a frequent cron accommodates half-hour/quarter-hour zones.
   if (Number(parts.hour) !== PUSH_HOUR) return null
-  const date = `${parts.year}-${parts.month}-${parts.day}`
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+export function reminderFor(now: Date, timezone: string, days: ProtocolDay[]) {
+  const date = pushDeliveryDay(now, timezone)
+  if (!date) return null
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7
   if (weekday === PUSH_WEEKDAYS.invite) return {
     kind: 'invite' as const, slot: date, title: 'Build better habits together',

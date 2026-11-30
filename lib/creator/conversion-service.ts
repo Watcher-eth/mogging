@@ -1,7 +1,33 @@
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { ApiError } from "@/lib/api/http";
+import type { CreatorProgressReport } from "./progress-report";
 import { EMPTY_CREATOR_CONVERSION_REPORT, type CreatorConversionReport } from "./conversion-report";
+
+function creatorConversionActivity(profileId: string) {
+  return sql`own_links as (
+      select l.id, l.social_account_id from creator_tracking_links l
+      join creator_social_accounts a on a.id = l.social_account_id
+      where a.creator_profile_id = ${profileId}
+    ), own_clicks as materialized (
+      select c.id, c.tracking_link_id, c.source, c.submission_id, c.created_at, l.social_account_id
+      from creator_attribution_clicks c join own_links l on l.id = c.tracking_link_id
+      where not c.is_bot
+    ), own_events as materialized (
+      select e.id, e.user_id, e.click_id, e.event_type, e.amount_cents, e.currency, e.mobile_install_id,
+        e.created_at, coalesce(e.user_id, e.attribution_key) as customer_key,
+        c.id as owned_click_id
+      from creator_attribution_events e join own_links l on l.id = e.tracking_link_id
+      left join own_clicks c on c.id = e.click_id and c.tracking_link_id = e.tracking_link_id
+      where lower(coalesce(e.metadata->>'environment', 'production')) != 'sandbox'
+        and not exists(select 1 from users u where u.id = e.user_id and u.analytics_internal)
+        and not exists(select 1 from creator_attribution_clicks bot where bot.id = e.click_id and bot.is_bot)
+    ), first_customers as (
+      select distinct on (customer_key) id from own_events
+      where event_type = 'payment' and amount_cents > 0 and customer_key is not null
+      order by customer_key, created_at, id
+    )`
+}
 
 export type CreatorConversionWindow = { start: Date; end: Date }
 export async function getCreatorConversionReport(userId: string, window?: CreatorConversionWindow): Promise<CreatorConversionReport> {
@@ -16,7 +42,7 @@ export async function getCreatorConversionReport(userId: string, window?: Creato
   // Shared-link weights are estimates: 24-hour recency half-life, 48-hour cutoff.
   // They deliberately do not use today's lifetime views to explain older clicks.
   const [result] = await db.execute<{ report: CreatorConversionReport }>(sql`
-    with own_posts as materialized (
+    with ${creatorConversionActivity(profile.id)}, own_posts as materialized (
       select p.id, p.social_account_id, p.title, p.platform, p.post_url, p.posted_at,
         coalesce((select min(u.created_at) from creator_submission_updates u
           where u.submission_id = p.id and u.type = 'submitted'), p.created_at) as submitted_at
@@ -27,14 +53,6 @@ export async function getCreatorConversionReport(userId: string, window?: Creato
       select u.submission_id, u.created_at from creator_submission_updates u
       join own_posts p on p.id = u.submission_id
       where u.type in ('rereview_requested', 'approved') and u.created_at >= coalesce(p.posted_at, p.submitted_at)
-    ), own_links as (
-      select l.id, l.social_account_id from creator_tracking_links l
-      join creator_social_accounts a on a.id = l.social_account_id
-      where a.creator_profile_id = ${profile.id}
-    ), own_clicks as materialized (
-      select c.id, c.tracking_link_id, c.source, c.submission_id, c.created_at, l.social_account_id
-      from creator_attribution_clicks c join own_links l on l.id = c.tracking_link_id
-      where not c.is_bot
     ), candidates as (
       select c.id as click_id, p.id as submission_id, c.submission_id is null as estimated,
         power(0.5::numeric, extract(epoch from (c.created_at - max(a.at))) / 86400) as score
@@ -46,23 +64,10 @@ export async function getCreatorConversionReport(userId: string, window?: Creato
     ), weights as materialized (
       select click_id, submission_id, estimated, score / sum(score) over(partition by click_id) as weight
       from candidates
-    ), own_events as materialized (
-      select e.id, e.click_id, e.event_type, e.amount_cents, e.currency, e.mobile_install_id,
-        e.created_at, coalesce(e.user_id, e.attribution_key) as customer_key,
-        c.id as owned_click_id
-      from creator_attribution_events e join own_links l on l.id = e.tracking_link_id
-      left join own_clicks c on c.id = e.click_id and c.tracking_link_id = e.tracking_link_id
-      where lower(coalesce(e.metadata->>'environment', 'production')) != 'sandbox'
-        and not exists(select 1 from users u where u.id = e.user_id and u.analytics_internal)
-        and not exists(select 1 from creator_attribution_clicks bot where bot.id = e.click_id and bot.is_bot)
     ), first_installs as (
       select distinct on (coalesce(mobile_install_id, customer_key)) id from own_events
       where event_type = 'install' and coalesce(mobile_install_id, customer_key) is not null
       order by coalesce(mobile_install_id, customer_key), created_at, id
-    ), first_customers as (
-      select distinct on (customer_key) id from own_events
-      where event_type = 'payment' and amount_cents > 0 and customer_key is not null
-      order by customer_key, created_at, id
     ), daily_activity as (
       select timezone('UTC',c.created_at)::date as day, 1 as presses, 0 as downloads, 0 as conversions, 0::bigint as revenue
       from own_clicks c where c.source = 'browser' ${clickWindow}
@@ -150,4 +155,43 @@ export async function getCreatorConversionReport(userId: string, window?: Creato
     ) as report
   `);
   return result?.report ?? EMPTY_CREATOR_CONVERSION_REPORT;
+}
+
+export async function getCreatorProgressImpact(profileId: string) {
+  const [impact] = await db.execute<Pick<CreatorProgressReport, 'linkClicks' | 'directConversions' | 'referralEarnedCents' | 'analysesDriven' | 'dailyConversions'>>(sql`
+    with ${creatorConversionActivity(profileId)}, referred_accounts as (
+      select distinct user_id from own_events where event_type='claim' and user_id is not null
+    ), recent_conversions as (
+      select event.created_at::date as day, count(*)::int as conversions
+      from first_customers buyer join own_events event on event.id = buyer.id
+      where event.created_at >= (now() at time zone 'UTC')::date - 29
+        and event.created_at < (now() at time zone 'UTC')::date + 1
+      group by 1
+    )
+    select
+      (select jsonb_agg(jsonb_build_object(
+        'day', to_char(days.day, 'YYYY-MM-DD'), 'conversions', coalesce(recent.conversions, 0)
+      ) order by days.day)
+      from generate_series((now() at time zone 'UTC')::date - 29, (now() at time zone 'UTC')::date, interval '1 day') as days(day)
+      left join recent_conversions recent on recent.day = days.day::date) as "dailyConversions",
+      (select count(*)::int from own_clicks where source='browser') as "linkClicks",
+      (select count(*)::int from first_customers) as "directConversions",
+      (select coalesce(sum(amount_cents),0)::int from creator_payments
+        where creator_profile_id=${profileId} and bonus_key like 'conversion:%' and currency='USD'
+          and status in ('pending','processing','paid')) as "referralEarnedCents",
+      (select count(*)::int from referred_accounts customer
+        join photos photo on photo.user_id=customer.user_id and photo.source='user'
+        join analyses report on report.photo_id=photo.id and report.status='complete'
+        join lateral (
+          select event.tracking_link_id
+          from creator_attribution_events event
+          join creator_attribution_clicks click on click.id=event.click_id and click.tracking_link_id=event.tracking_link_id and not click.is_bot
+          where event.user_id=customer.user_id and event.event_type='claim'
+            and click.created_at <= event.created_at and event.created_at <= report.created_at
+            and click.created_at > report.created_at - interval '30 days'
+            and lower(coalesce(event.metadata->>'environment', 'production')) <> 'sandbox'
+          order by event.created_at desc,event.id desc limit 1
+        ) attribution on attribution.tracking_link_id in (select id from own_links)) as "analysesDriven"
+  `)
+  return impact
 }

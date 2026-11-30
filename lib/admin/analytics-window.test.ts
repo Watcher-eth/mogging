@@ -78,6 +78,11 @@ describe('admin reporting windows', () => {
     expect(selected).toContain('from "acquisition_summary"')
     expect(selected).toContain('from "landing_summary"')
     expect(selected).not.toContain('from "web1"')
+    expect(selected).not.toContain('from "context_coverage"')
+    const detail = dialect.sqlToQuery(analyticsQuery({ days: '7', platform: 'all', section: 'Acquisition', detail: 'diagnostics' }, now)).sql.split(') select json_build_object(').at(-1)!
+    expect(detail).toContain('from "context_coverage"')
+    expect(detail).toContain('from "web_audience"')
+    expect(detail).not.toContain('from "acquisition_summary"')
     const summary = query.sql.split('acquisition_summary as (')[1].split('), acquisition as (')[0]
     expect(summary).toContain('count(*) as devices')
     expect(summary).toContain('from acquisition_activity e join acquisition_actors a')

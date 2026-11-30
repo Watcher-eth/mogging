@@ -1,4 +1,4 @@
-import { AndroidDownload, useAndroidDownload } from '@/components/landing/android-download'
+import { useAndroidDevice } from '@/components/landing/android-download'
 import { creatorLinkPlatform } from '@/lib/creator/link-routing'
 import { countryFromTimeZone, skipEthnicity } from '@/components/analysis/population-distribution'
 import type { BasicReport as BasicReportData } from '@/lib/analysis-v2/basic-preview'
@@ -48,6 +48,8 @@ import {
 } from '@/components/ui/mogging-glyphs'
 import { useSession } from 'next-auth/react'
 import { SkeletonImage } from '@/components/ui/skeleton-image'
+import { SkeletonAvatar } from '@/components/ui/skeleton-avatar'
+import type { getWebCreatorOfferIdentity } from '@/lib/payments/creator-discount'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
 import { forwardRef, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
@@ -81,8 +83,10 @@ import { desktopCaptureViewport } from '@/components/analysis/face-guide'
 import { DesktopSetup, desktopSetupSteps, desktopShortSetupSteps, desktopFullSetupSteps, desktopCaptureSteps, getDesktopReportFocus, type AnalysisGender, type DesktopCaptureStep, type DesktopAnalysisPreferences } from '@/components/analysis/desktop-onboarding'
 import { DesktopCapture } from '@/components/analysis/desktop-capture'
 import { AnalysisProgress } from '@/components/analysis/analysis-progress'
+import { RetentionActions } from '@/components/members/retention-actions'
 import { LockedReportPreview } from '@/components/payments/locked-report-preview'
 
+const MobileShareComposer = dynamic(() => import('@/components/analysis/mobile-share-composer').then(module => module.MobileShareComposer))
 const BasicReport = dynamic(() => import('@/components/analysis/basic-report').then(module => module.BasicReport))
 const DesktopPortraitScan = dynamic(() => import('@/components/analysis/desktop-portrait-scan').then(module => module.DesktopPortraitScan))
 const DesktopAssessmentPreview = dynamic(() => import('@/components/analysis/desktop-assessment-preview').then(module => module.DesktopAssessmentPreview))
@@ -228,31 +232,51 @@ const defaultFramePosition: CaptureFrameImagePosition = { x: 50, y: 50, scale: 1
 const previewPhotoUrl = '/model.png'
 type CaptureMode = 'camera_first' | 'library_first' | 'library_only'
 
-type AnalysisEntryProps = { country: string | null; startWithPhoto: boolean; phoneEntry: boolean; captureMode: CaptureMode; creatorEntry: { clickId: string; trackingLinkId: string; iosAppStoreUrl: string | null } | null; previewDevice: 'mobile' | 'desktop' | null; walkthrough: boolean; sampleReport: boolean; assignedOnboarding: PaywallExposure | null }
+type CreatorEntryOffer = Awaited<ReturnType<typeof getWebCreatorOfferIdentity>>
+type CreatorEntry = { clickId: string; trackingLinkId: string; iosAppStoreUrl: string | null; offer: CreatorEntryOffer }
+type AnalysisEntryProps = {
+  country: string | null
+  startWithPhoto: boolean
+  phoneEntry: boolean
+  captureMode: CaptureMode
+  directCreatorEntry: boolean
+  creatorEntry: CreatorEntry | null
+  previewDevice: 'mobile' | 'desktop' | null
+  walkthrough: boolean
+  sampleReport: boolean
+  assignedOnboarding: PaywallExposure | null
+}
 
 export const getServerSideProps: GetServerSideProps<AnalysisEntryProps> = async ({ query, req, res }) => {
   const userAgent = req.headers['user-agent'] ?? ''
   const phoneEntry = isPhoneUserAgent(userAgent, req.headers['sec-ch-ua-mobile']?.toString())
   const { browser_family, device_platform } = webRequestContext(userAgent)
-  const attribution = query.creator_entry === 'direct'
+  const directCreatorEntry = query.creator_entry === 'direct'
+  const attribution = directCreatorEntry
     ? await import('@/lib/creator/attribution').then(({ resolveCreatorAttribution }) => resolveCreatorAttribution({
       req,
       includeIosAppStoreUrl: creatorLinkPlatform(userAgent) === 'ios',
     }))
     : null
   const secret = process.env.NEXTAUTH_SECRET
-  const startWithPhoto = query.start === '1'
+  const startWithPhoto = !directCreatorEntry && query.start === '1'
   const eligible = !startWithPhoto && !query.from && !query.checkout && !query.analysisId && !query.preview && !query.resumePhoto && !query.basic
   const assignedOnboarding = eligible && secret
     ? quotePaywallExperiment(req, res, phoneEntry ? 'mobile' : 'desktop', secret, 'onboarding', query.entry === 'scan')?.exposure ?? null
     : null
-  if (assignedOnboarding || query.creator_entry === 'direct') res.setHeader('Cache-Control', 'private, no-store')
+  if (assignedOnboarding || directCreatorEntry) res.setHeader('Cache-Control', 'private, no-store')
+  const offer = attribution
+    ? await import('@/lib/payments/creator-discount').then(({ getWebCreatorOfferIdentity }) =>
+      getWebCreatorOfferIdentity(attribution.trackingLinkId)).catch(() => null)
+    : null
   return { props: {
     assignedOnboarding,
     country: getRequestLocation(req).country,
     phoneEntry,
     captureMode: browser_family !== 'tiktok' ? 'camera_first' : device_platform === 'android' ? 'library_only' : 'library_first',
+    directCreatorEntry,
     creatorEntry: attribution ? {
+      offer,
       clickId: attribution.clickId,
       trackingLinkId: attribution.trackingLinkId,
       iosAppStoreUrl: attribution.iosAppStoreUrl ?? null,
@@ -264,8 +288,13 @@ export const getServerSideProps: GetServerSideProps<AnalysisEntryProps> = async 
   } }
 }
 
-export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, creatorEntry, previewDevice, walkthrough, sampleReport, assignedOnboarding, country: requestCountry }: AnalysisEntryProps) {
+export default function AnalysisPage(props: AnalysisEntryProps) {
+  return <AnalysisFlow key={props.directCreatorEntry ? props.creatorEntry?.clickId ?? 'creator-entry' : 'analysis'} {...props} />
+}
+
+function AnalysisFlow({ startWithPhoto, phoneEntry, captureMode, directCreatorEntry, creatorEntry, previewDevice, walkthrough, sampleReport, assignedOnboarding, country: requestCountry }: AnalysisEntryProps) {
   const router = useRouter()
+  const creatorClickId = creatorEntry?.clickId
   const creatorEntryTracked = useRef<string | null>(null)
   useEffect(() => {
     if (!creatorEntry || walkthrough || creatorEntryTracked.current === creatorEntry.clickId) return
@@ -273,10 +302,8 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
     trackWebEvent('attribution_diagnostic', { surface: 'creator_landing', action: 'creator_analysis_redirected', placement: 'creator_direct',
       provider: 'mogging', creator_click_id: creatorEntry.clickId, creator_tracking_link_id: creatorEntry.trackingLinkId })
   }, [creatorEntry, walkthrough])
-  const apkUrl = useAndroidDownload()
-  const creatorAppLink = !walkthrough && creatorEntry && apkUrl
-    ? <AndroidDownload href={apkUrl} className="inline-flex min-h-11 items-center px-3 text-sm font-medium underline underline-offset-4" />
-    : !walkthrough && creatorEntry?.iosAppStoreUrl ? (
+  const android = useAndroidDevice()
+  const creatorAppLink = !android && !walkthrough && creatorEntry?.iosAppStoreUrl ? (
     <a href={creatorEntry.iosAppStoreUrl} className="inline-flex min-h-11 items-center justify-center px-3 text-sm font-medium underline underline-offset-4"
       onClick={() => {
         trackWebEvent('app_store_redirected', {
@@ -290,8 +317,9 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   const previewMobile = previewDevice === 'mobile'
   const mobileScan = previewDevice ? previewMobile : phoneLayout
   const onboardingExperiment = !walkthrough && assignedOnboarding?.surface === (mobileScan ? 'mobile' : 'desktop') ? assignedOnboarding : null
-  const desktopArm = mobileScan ? undefined : onboardingExperiment?.arm
-  const setupSteps = desktopArm === 'treatment' ? desktopShortSetupSteps : desktopArm === 'control' ? desktopFullSetupSteps : desktopSetupSteps
+  const desktopEthnicityTest = !mobileScan && onboardingExperiment?.focus === 'desktop_ethnicity'
+  const desktopArm = mobileScan || desktopEthnicityTest ? undefined : onboardingExperiment?.arm
+  const setupSteps = desktopEthnicityTest && onboardingExperiment.arm === 'treatment' ? desktopShortSetupSteps : desktopArm === 'treatment' ? desktopShortSetupSteps : desktopArm === 'control' ? desktopFullSetupSteps : desktopSetupSteps
   const inlineConsent = desktopArm === 'treatment'
   const { status, data: session } = useSession()
   const playSelect = useSound(selectSound)
@@ -316,7 +344,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   const [privacyAccepted, setPrivacyAccepted] = useState(false)
   const setupStep = setupSteps[setupIndex] ?? setupSteps[0]
   const entryStep = startWithPhoto ? 'upload' : !mobileScan ? 'desktop-setup'
-    : onboardingExperiment?.focus === 'entry' && onboardingExperiment.arm === 'treatment' ? 'story' : 'intro'
+    : !directCreatorEntry && onboardingExperiment?.focus === 'entry' && onboardingExperiment.arm === 'treatment' ? 'story' : 'intro'
   const [step, setStep] = useState<FlowStep>(sampleReport ? 'results' : entryStep)
   useEffect(() => {
     setStep(current => current === 'intro' || current === 'upload' || current === 'desktop-setup'
@@ -334,6 +362,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   )
   const [sidePortrait, setSidePortrait] = useState<AnalysisDraftImage | null>(sampleReport && !mobileScan ? sampleDesktopSide : null)
   const [results, setResults] = useState<AnalysisResponse[]>(() => sampleReport ? [mobileScan ? sampleWalkthroughReport : desktopWalkthroughReport()] : [])
+  const [hasNewPaidReport, setHasNewPaidReport] = useState(false)
   const [offerInstall, setOfferInstall] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cameraOpen, setCameraOpen] = useState(false)
@@ -350,8 +379,8 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   const afterDesktopScan = useRef<(() => void) | null>(null)
   const [basicReport, setBasicReport] = useState<BasicReportData | null>(null)
   const basicResume = useRef(false)
-  const checkpointScope = `${mobileScan ? 'mobile' : 'desktop'}:${session?.user?.id ?? 'guest'}`
-  const checkpointEnabled = !previewDevice && !walkthrough && !sampleReport
+  const checkpointScope = `${mobileScan ? 'mobile' : 'desktop'}:${session?.user?.id ?? 'guest'}${directCreatorEntry ? ':creator' : ''}`
+  const checkpointEnabled = !previewDevice && !walkthrough && !sampleReport && (!directCreatorEntry || Boolean(creatorClickId))
   const specialEntry = Boolean(router.query.checkout || router.query.analysisId || router.query.resumePhoto || router.query.basic)
   const [loadedCheckpointScope, setLoadedCheckpointScope] = useState<string>()
   const restoredCheckpoint = useRef(false)
@@ -483,10 +512,13 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
     }
     const timeout = window.setTimeout(() => finish(null, 'timed_out'), 5000)
     void loadAnalysisCheckpoint(checkpointScope)
-      .then(checkpoint => finish(checkpoint, checkpoint ? 'restored' : 'empty'), () => finish(null, 'unavailable'))
+      .then(checkpoint => {
+        const matchingCheckpoint = directCreatorEntry && checkpoint?.creatorClickId !== creatorClickId ? null : checkpoint
+        finish(matchingCheckpoint, matchingCheckpoint ? 'restored' : 'empty')
+      }, () => finish(null, 'unavailable'))
       .finally(() => window.clearTimeout(timeout))
     return () => { active = false; window.clearTimeout(timeout) }
-  }, [checkpointEnabled, checkpointScope, loadedCheckpointScope, router.isReady, specialEntry, status, walkthrough])
+  }, [checkpointEnabled, checkpointScope, creatorClickId, directCreatorEntry, loadedCheckpointScope, router.isReady, specialEntry, status, walkthrough])
 
   useEffect(() => {
     if (!checkpointReady || !beginRequested) return
@@ -517,15 +549,17 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
       step: safeStep,
       savedAt: Date.now(),
       flowId: webJourneyContext().flow_id,
+      creatorClickId,
       images, gender, mobileProfile, desktopSetup: setupStep, captureStep, chosenProfile, background,
       preferences, desktopConsent: privacyAccepted, selectedImageId, cameraFront: cameraFront ?? undefined, imageFramePositions, previewDeadline,
       desktopScanStartedAt, autoPaywall, paywallOpen: paymentDialogOpen && !analysisUnlocked, paywallPlan, paywallIntro,
     }).catch(() => {})
-  }, [analysisUnlocked, autoPaywall, background, cameraFront, captureStep, checkpointEnabled, checkpointScope, chosenProfile, desktopScanStartedAt,
+  }, [analysisUnlocked, autoPaywall, background, cameraFront, captureStep, checkpointEnabled, checkpointScope, chosenProfile, creatorClickId, desktopScanStartedAt,
     gender, imageFramePositions, images, loadedCheckpointScope, mobileProfile, paymentDialogOpen, paywallIntro, paywallPlan,
     preferences, previewDeadline, privacyAccepted, router.isReady, selectedImageId, setupStep, specialEntry, step])
 
   const primaryResult = results[0]
+  const shareReport = useMemo(() => mobileScan && primaryResult ? mobileShareReport(primaryResult) : null, [mobileScan, primaryResult])
   const primaryScore = primaryResult?.analysis.pslScore ?? null
   const isPreparingUploads = Object.values(landmarkPendingIds).some(Boolean)
   const reportCount = images.filter(image => image.view !== 'side').length
@@ -664,7 +698,13 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
     }
 
     completeStep()
-    setImages(preparedImages)
+    trackWebEvent('photo_preparation_completed', { surface: 'web_analysis', step: 'capture.front', ...paywallExperimentProperties(onboardingExperiment) })
+    setImages(current => preparedImages.map(image => current.find(existing => existing.id === image.id && existing.dataUrl === image.dataUrl) ?? image))
+    if (onboardingExperiment?.focus === 'scan_value' && onboardingExperiment.arm === 'treatment') {
+      const original = cameraPhoto ?? images.find(image => image.view !== 'side')
+      const prepared = preparedImages.find(image => image.view !== 'side')
+      if (prepared && !prepared.landmarks && prepared.dataUrl !== original?.dataUrl) void enrichImageLandmarks(prepared)
+    }
     setImageFramePositions({})
     setError(null)
     setAnalysisUnlocked(true)
@@ -831,11 +871,14 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   }, [])
 
   const showPlans = useCallback((placement: 'automatic' | 'manual' = 'manual') => {
+    if (placement === 'manual' && !walkthrough && !paymentDialogOpen) trackWebEvent('onboarding_interaction', {
+      surface: 'web_analysis', action: 'unlock_tapped', ...paywallExperimentProperties(onboardingExperiment),
+    })
     setPaywallPlacement(placement)
     setAutoPaywall(false)
     if (desktopPreview) completeStep()
     setPaymentDialogOpen(true)
-  }, [completeStep, desktopPreview])
+  }, [completeStep, desktopPreview, onboardingExperiment, paymentDialogOpen, walkthrough])
 
   const openPlansRef = useRef(showPlans)
   useEffect(() => { openPlansRef.current = showPlans }, [showPlans])
@@ -987,7 +1030,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
         ...(subscription ? { product, returnTo: 'analysis', source: 'web_analysis', ...(mobileScan && isWebAnalysisProduct(product) ? { webPriceVariant: 'mobile' } : {}) } : {}),
         imageCount: checkoutImageCount,
         mobileInstallId: paymentInstallId,
-        ...paymentQuote, ...(subscription && experiment ? { paywallExperimentId: experiment.id, paywallExperimentUnit: experiment.unit } : {}), ...(guestCheckout ? { guestCheckout: true } : {}), attemptId, paywallVersion: purchaseContext.paywall_version, flowId: webJourneyContext().flow_id, flowVersion: webJourneyContext().flow_version, entryMode: experiment?.kind === 'onboarding' ? 'onboarding_first' : webJourneyContext().entry_mode,
+        ...paymentQuote, ...(experiment && (subscription || experiment.kind === 'onboarding') ? { paywallExperimentId: experiment.id, paywallExperimentUnit: experiment.unit } : {}), ...(guestCheckout ? { guestCheckout: true } : {}), attemptId, paywallVersion: purchaseContext.paywall_version, flowId: webJourneyContext().flow_id, flowVersion: webJourneyContext().flow_version, entryMode: experiment?.kind === 'onboarding' ? 'onboarding_first' : webJourneyContext().entry_mode,
       })
       checkoutStage = 'checkout_redirect'
       setCheckoutStatus('Opening Stripe…')
@@ -1055,6 +1098,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
       }
       const reportId = await runActualAnalysis(draft.images, installId, draft.gender, requestIds)
       if (!reportId) return
+      setHasNewPaidReport(confirmation.entitlements.subscription.active && confirmation.entitlements.subscription.tier === 'pro')
       const frontPhotoId = draft.images.find(image => image.view !== 'side')?.id
       if (guestReturn && frontPhotoId) await clearAnalysisCheckpoint(`${mobileScan ? 'mobile' : 'desktop'}:guest`, frontPhotoId).catch(() => {})
       loadedAnalysisIdRef.current = reportId
@@ -1128,7 +1172,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
 
   useEffect(() => {
     const resumeOnEntry = step === 'intro' || (!mobileScan && (step === 'desktop-setup' || step === 'upload') && images.length === 0 && !startWithPhoto)
-    if (!checkpointReady || restoredCheckpoint.current || !router.isReady || walkthrough || status !== 'authenticated' || specialEntry || !resumeOnEntry) return
+    if (!checkpointReady || restoredCheckpoint.current || !router.isReady || walkthrough || status !== 'authenticated' || specialEntry || directCreatorEntry || !resumeOnEntry) return
     let cancelled = false
     const installId = ensureAnalysisWebInstallId()
     void Promise.all([
@@ -1150,7 +1194,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
       toast.info('Your paid scan is ready. Review your photo and continue.')
     }).catch(() => { /* The upload action checks access again before offering payment. */ })
     return () => { cancelled = true }
-  }, [checkpointReady, images.length, mobileScan, router, specialEntry, startWithPhoto, status, step, walkthrough])
+  }, [checkpointReady, directCreatorEntry, images.length, mobileScan, router, specialEntry, startWithPhoto, status, step, walkthrough])
 
   useEffect(() => {
     if (!router.isReady || router.query.checkout !== 'cancelled') return
@@ -1296,6 +1340,10 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
       ])
       const { detection, mesh } = await detectWebAnalysisEvidence(image.dataUrl, image.view === 'side')
       const landmarks = detection.status === 'detected' ? detection.landmarks : null
+      if (landmarks && onboardingExperiment?.focus === 'scan_value' && onboardingExperiment.arm === 'treatment') {
+        setImages(current => current.map(existing => existing.id === image.id && existing.dataUrl === image.dataUrl
+          ? { ...existing, landmarks, mesh } : existing))
+      }
       const [hairColor, skinColor] = await Promise.all([
         inferHairColorFromDataUrl(image.dataUrl, landmarks),
         inferSkinColorFromDataUrl(image.dataUrl, landmarks),
@@ -1327,10 +1375,25 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
   usePortraitHandoff(scanFrame, mobileScan ? portraitStage : null)
 
   const captureSurface = mobileScan && (step === 'upload' || cameraOpen)
+  const showCreatorOffer = creatorEntry?.offer && !walkthrough && !paymentDialogOpen
+    && (step === 'intro' || step === 'desktop-setup' || step === 'upload')
 
   return (
     <div data-responsive-desktop={!mobileScan && !previewDevice || undefined} data-desktop-report={desktopReport || undefined} data-scan-step={step} data-capture-surface={captureSurface || undefined} data-desktop-onboarding={!mobileScan && step !== 'results' || undefined} className="scan-flow min-h-[calc(100svh-5rem)] w-full bg-white" data-mobile-scan={mobileScan || undefined} data-scan-preview={previewMobile || undefined}>
       <ScanPwaHead mobile={mobileScan && !walkthrough} dark={captureSurface} />
+      {showCreatorOffer && creatorEntry.offer && (
+        <div
+          role="status"
+          title="For eligible first subscriptions"
+          className={`pointer-events-none fixed left-1/2 z-[55] flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-medium shadow-sm backdrop-blur-md ${captureSurface ? 'top-[calc(env(safe-area-inset-top)+70px)] border-white/20 bg-zinc-900/90 text-white'
+            : mobileScan ? 'top-[calc(env(safe-area-inset-top)+16px)] border-white/40 bg-white/90 text-zinc-900'
+            : 'top-20 border-zinc-200 bg-white/90 text-zinc-900'}`}
+        >
+          <SkeletonAvatar src={creatorEntry.offer.avatarUrl} size={24} className="size-6 shrink-0 rounded-full bg-zinc-500/20"
+            alt="" referrerPolicy="no-referrer" fallback={<span className="text-xs">{Array.from(creatorEntry.offer.name)[0]?.toUpperCase()}</span>} />
+          <span className="truncate">{creatorEntry.offer.percent}% off with {creatorEntry.offer.name}</span>
+        </div>
+      )}
       {walkthrough && <div className="pointer-events-none fixed inset-x-0 top-1 z-[60] mx-auto w-fit rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-medium text-white">Sample walkthrough</div>}
       <SeoHead
         title={mobileScan && !walkthrough ? 'Mogging.com' : 'Mogging Analysis'}
@@ -1467,7 +1530,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
                 progress={scanStage}
                 onCheckout={startCheckout}
                 onPaymentDialogChange={changePlans}
-                onPaymentRequired={showPlans}
+                onPaymentRequired={() => showPlans()}
               />
             </ScreenMotion>
           ) : null}
@@ -1491,7 +1554,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
                 progress={scanStage}
                 onCheckout={startCheckout}
                 onPaymentDialogChange={changePlans}
-                onPaymentRequired={showPlans}
+                onPaymentRequired={() => showPlans()}
               />
             </ScreenMotion>
           ) : null}
@@ -1515,6 +1578,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
                 onPlanSelect={setPaywallPlan}
                 paywallIntro={paywallIntro}
                 onPaywallIntro={setPaywallIntro}
+                goals={mobileProfile.answers.goals}
                 frontPhoto={images.find(image => image.view !== 'side')}
                 sidePhoto={images.find(image => image.view === 'side')}
                 basicValues={basicReport?.values}
@@ -1522,7 +1586,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
                 progress={scanStage}
                 onCheckout={startCheckout}
                 onPaymentDialogChange={changePlans}
-                onPaymentRequired={showPlans}
+                onPaymentRequired={() => showPlans()}
               />
             </ScreenMotion>
           ) : null}
@@ -1550,6 +1614,7 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
             <ScreenMotion key="results" managedMotion={mobileScan}>
               <ProcessScreen wide>
                 {mobileScan && <button type="button" className="scan-retake" aria-label="Close report" onClick={() => void router.push(walkthrough ? '/app/home?preview=1' : '/app/home')}><X size={20} /></button>}
+                {hasNewPaidReport && session?.user?.id && <RetentionActions userId={session.user.id} firstReport />}
                 <ResultsStep
                   mobileScan={mobileScan}
                   country={walkthrough ? 'US' : country}
@@ -1559,8 +1624,8 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
                   initialCategoryId={!mobileScan ? getDesktopReportFocus(preferences) : undefined}
                   onOpenShare={walkthrough ? () => toast.info('This sample report is available only in the walkthrough.') : () => setShareOpen(true)}
                 />
-                {mobileScan && <div className="mobile-report-share-dock">
-                  <button type="button" className="mobile-report-share-button" onClick={() => setShareOpen(true)}>
+                {mobileScan && primaryResult?.canManage !== false && <div className="mobile-report-share-dock">
+                  <button type="button" className="mobile-report-share-button" onClick={walkthrough ? () => toast.info('Sharing is disabled in the sample walkthrough.') : () => setShareOpen(true)}>
                     <Share2 size={18} aria-hidden="true" /> Share report
                   </button>
                 </div>}
@@ -1570,14 +1635,18 @@ export default function AnalysisPage({ startWithPhoto, phoneEntry, captureMode, 
         </AnimatePresence>}
       </section>
 
-      <ShareSheet
-        open={shareOpen}
-        result={primaryResult ?? null}
-        shareUrl={shareUrl}
-        loading={shareLoading}
-        onClose={() => setShareOpen(false)}
-        onCreate={createShare}
-      />
+      {mobileScan ? (step === 'results' && shareReport && !walkthrough && primaryResult?.canManage !== false ? (
+        <MobileShareComposer open={shareOpen} onClose={() => setShareOpen(false)} report={shareReport} />
+      ) : null) : (
+        <ShareSheet
+          open={shareOpen}
+          result={primaryResult ?? null}
+          shareUrl={shareUrl}
+          loading={shareLoading}
+          onClose={() => setShareOpen(false)}
+          onCreate={createShare}
+        />
+      )}
       {(mobileScan || cameraOpen) ? (
         <CameraSheet
           analyticsEnabled={!walkthrough}
@@ -1693,6 +1762,7 @@ function ProcessScreen({ children, wide = false }: { children: ReactNode; wide?:
 
 function ActualAnalysisScreen({
   preparingPreview = false,
+  goals,
   frontPhoto,
   sidePhoto,
   basicValues,
@@ -1720,6 +1790,7 @@ function ActualAnalysisScreen({
 }: {
   onboardingExperiment?: PaywallExposure | null
   preparingPreview?: boolean
+  goals?: string[]
   frontPhoto?: AnalysisDraftImage
   sidePhoto?: AnalysisDraftImage
   basicValues?: BasicReportData['values']
@@ -1767,7 +1838,9 @@ function ActualAnalysisScreen({
   return (
     <>
       {!isUnlocked ? mobileScan
-        ? <LockedReportPreview imageSrc={imageSrc ?? previewPhotoUrl} landmarks={landmarks} onUnlock={onPaymentRequired} onRetake={onRetake} />
+        ? <LockedReportPreview imageSrc={imageSrc ?? previewPhotoUrl} landmarks={landmarks} onUnlock={onPaymentRequired} onRetake={onRetake} goals={goals}
+          findingExperiment={onboardingExperiment?.focus === 'scan_value' && onboardingExperiment.arm === 'treatment' ? onboardingExperiment : undefined}
+          findingObscured={paymentDialogOpen} />
         : <DesktopAssessmentPreview imageSrc={imageSrc ?? previewPhotoUrl} landmarks={landmarks} front={frontPhoto} side={sidePhoto} basicValues={basicValues} onUnlock={onPaymentRequired} /> : (
         checkoutError ? <ProcessScreen>
           <div className="grid justify-items-center gap-4 text-center" role="alert">
@@ -1924,6 +1997,24 @@ function getReportCategoryScore(categoryId: string, result?: AnalysisResponse) {
 
   const fallbackScore = categoryId === 'overall' ? pslToOverallScore(overall) : scores[categoryId] ?? overall
   return Math.max(0, Math.min(10, fallbackScore))
+}
+
+function mobileShareReport(result: AnalysisResponse) {
+  const legacy = getAnalysisReport(result)
+  const webReport = result.analysis.metrics.webReportV2
+  const potential = legacy?.potential?.score
+  const categoryScores: Record<string, string> = {}
+  for (const category of webReport?.categories ?? legacy?.categories ?? []) {
+    if (typeof category.score === 'number' && Number.isFinite(category.score)) categoryScores[category.id] = category.score.toFixed(1)
+  }
+  return {
+    id: result.analysis.id,
+    photoUrl: result.photo.imageUrl,
+    landmarks: getReportLandmarks(result),
+    score: webReport?.overallScore ?? getReportOverallScore(result),
+    potential: typeof potential === 'number' && potential >= 1 && potential <= 8 ? pslToOverallScore(potential) : null,
+    categoryScores,
+  }
 }
 
 function ShareSheet({

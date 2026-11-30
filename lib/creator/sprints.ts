@@ -5,12 +5,15 @@ import { z } from 'zod'
 import { creatorRetainerSchema } from './retainer'
 import { creatorCampaignRule, creatorFormatElement } from './post-guidance'
 import type { CreatorSubmissionFormat } from './formats'
-import { CAMPAIGN_PUBLISHING_GRACE_RULE, publishingReviewItems } from './campaign-publishing-policy'
+import { CAMPAIGN_PUBLISHING_GRACE_RULE, publishingReviewItems, usesReplacementReviewPolicy } from './campaign-publishing-policy'
 
 const paragraph = z.string().trim().min(1).max(2000)
 export const sprintTermsSchema = z
   .object({
     retainer: creatorRetainerSchema.optional(),
+    preferredPayout: z.literal(true).optional(),
+    replacementPolicy: z.literal('nov14-2026').optional(),
+    budgetRollover: z.object({ sourceId: z.string().uuid(), activatedAt: z.iso.datetime().optional() }).optional(),
     submitOnPublish: z.boolean().optional(),
     publishingGraceEndsAt: z.iso.datetime().optional(),
     mgcSourceCampaignId: z.string().uuid().optional(),
@@ -135,6 +138,7 @@ export const sprintInputSchema = z
   })
 export type SprintTerms = z.infer<typeof sprintTermsSchema>
 export type CreatorSprint = {
+  bonusKinds?: readonly import('./campaign-bonuses').CampaignBonusKind[]
   budgetPoolId?: string | null
   budgetPoolName?: string
   sharedBudget?: boolean
@@ -197,10 +201,18 @@ export function creatorCampaignFormats(campaigns: CreatorSprint[], now = Date.no
 }
 
 // Milestones are total payouts, not cumulative awards. Tier-1 shares scale against the advertised maximum.
+export function rereviewRateCard(saved: SprintTerms, current: SprintTerms): SprintTerms {
+  const { milestones, minimumTier1Percent, maximumTier1Percent, preferredPayout } = current
+  return { ...saved, milestones, minimumTier1Percent, maximumTier1Percent, preferredPayout }
+}
+
+export type SprintPayoutEvidence = { viewerRatio: number; missingBio: boolean }
+
 export function sprintPayoutCents(
   terms: SprintTerms,
   views: number,
   audiencePercent: number | null,
+  evidence?: SprintPayoutEvidence,
 ) {
   if (
     !Number.isInteger(views) ||
@@ -213,11 +225,13 @@ export function sprintPayoutCents(
     return 0
   const milestone = terms.milestones.findLast((item) => views >= item.views)
   if (milestone?.audienceRates) {
-    return (
-      milestone.audienceRates.findLast(
-        (rate) => audiencePercent >= rate.audiencePercent,
-      )?.amountCents || 0
-    )
+    const rates = milestone.audienceRates
+    const adjusted = evidence && usesReplacementReviewPolicy(terms)
+    const payoutAudience = adjusted && evidence.viewerRatio < 0.45
+      ? audiencePercent >= 32 ? 22.5 : audiencePercent >= 22.5 ? 15 : -1
+      : audiencePercent
+    const cents = rates.findLast(rate => payoutAudience >= rate.audiencePercent)?.amountCents ?? 0
+    return adjusted && evidence.missingBio ? Math.round(cents * 0.85) : cents
   }
   return milestone
     ? Math.round(
@@ -261,7 +275,7 @@ const campaignReviewLabels: Record<string, readonly string[]> = {
 export function sprintReviewItems(terms: SprintTerms, id: string, includeRetired = false, submittedAt?: Date | string | null) {
   const format = sprintFormat(terms, id)
   if (!format) return []
-  return publishingReviewItems([
+  const items = publishingReviewItems([
     ...format.elements.map((item, i) => {
       const element = creatorFormatElement(item)
       return { id: `element-${i + 1}`, label: (terms.submitOnPublish ? undefined : campaignReviewLabels[id]?.[i]) ?? element.title, detail: element.detail }
@@ -287,6 +301,12 @@ export function sprintReviewItems(terms: SprintTerms, id: string, includeRetired
     const label = creatorCampaignRule(item.label)
     return label === null ? [] : [{ ...item, label }]
   }), submittedAt, terms.publishingGraceEndsAt)
+  if (!usesReplacementReviewPolicy(terms)) return items
+  return items.map(item => item.id === 'publishing-bio-link'
+    ? { ...item, detail: 'Required at 1,000 followers. Below 1,000, a missing bio link reduces the payout by 15%.', waived: true }
+    : item.id === 'publishing-anchor'
+      ? { ...item, detail: 'Required for TikTok posting accounts with at least 1,000 followers.', waived: true }
+      : item)
 }
 export function referralCode(
   link: { slug: string; publicUrl: string } | null | undefined,

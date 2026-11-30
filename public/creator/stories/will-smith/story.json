@@ -1,0 +1,33 @@
+{
+  "images": [
+    {
+      "id": "moglabs-will-smith-smile-frame-0",
+      "name": "moglabs will smith smile frame 0",
+      "dataUrl": "/creator/stories/will-smith/moglabs-will-smith-smile-frame-0.webp",
+      "width": 1440,
+      "height": 1988,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-will-smith-smile-frame",
+  "title": "Where Will Smith’s Smile Actually Starts",
+  "kind": "feature-story",
+  "recording": "/creator/stories/will-smith/moglabs-will-smith-smile-frame-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-will-smith-smile-frame-0"
+  ],
+  "portraitImageIds": [
+    "moglabs-will-smith-smile-frame-0"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-will-smith-smile-frame-0",
+    "comparisonId": "moglabs-will-smith-smile-frame-0",
+    "topic": "lips",
+    "revealLabel": "",
+    "photoComparison": false
+  }
+}

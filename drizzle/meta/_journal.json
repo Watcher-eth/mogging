@@ -610,6 +610,55 @@
       "when": 1794592800000,
       "tag": "0084_creator_submission_anchor_priority",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1794636000000,
+      "tag": "0085_creator_studio_open_exports",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1794686400000,
+      "tag": "0086_creator_submission_bio_link_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1794780000000,
+      "tag": "0087_creator_follower_refresh",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1794970800000,
+      "tag": "0088_member_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795470900000,
+      "tag": "0089_admin_unlock_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795651200000,
+      "tag": "0090_creator_signup",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795669900000,
+      "tag": "0092_creator_rereview_window",
+      "breakpoints": true
     }
   ]
 }

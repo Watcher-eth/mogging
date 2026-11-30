@@ -3,7 +3,7 @@ import {AnalyticsChart,chartColors} from './analytics-chart'
 import {Bars,DataDetails,Notice,Panel,Stat,Table,count} from './analytics-ui'
 import {operationalTime as time,operationalLabel as label} from './operational-format'
 const environments:Record<string,string>={production:'APNs production',sandbox:'APNs sandbox',fcm:'FCM · environment not classified'}
-const kinds:Record<string,string>={protocol:'Protocol reminder',invite:'Referral invitation reminder',referral_reward:'Referral reward notification'}
+const kinds:Record<string,string>={weekly_scan:'Weekly progress scan',protocol_resume:'Resume Protocol',first_report_next_step:'First report follow-up',protocol:'Protocol reminder',invite:'Referral invitation reminder',referral_reward:'Referral reward notification'}
 export function NotificationsDashboard({data,days}:{data:AnalyticsDashboard;days:number}){
  const report=data.notifications
  if(!report)return <Notice>Notification reporting is unavailable. Missing data is not shown as zero.</Notice>
@@ -13,6 +13,11 @@ export function NotificationsDashboard({data,days}:{data:AnalyticsDashboard;days
   <p className="mb-5 text-xs leading-5 text-zinc-500">{days===1?'Last 24 hours':`Last ${days} days`} · All registration environments · Known internal accounts excluded · Pacific time</p>
   <div className="admin-stats-grid"><Stat title="Registered accounts" value={count(summary?.accounts)} note={`${count(summary?.endpoints)} stored endpoints · current registrations, including sandbox`}/><Stat title="Accounts with current sessions" value={count(summary?.current_sessions)} note="Latest registration per account · session not expired · not confirmed reachable"/><Stat title="Reminder records retained" value={count(summary?.records)} note={`${count(summary?.record_accounts)} accounts · selected period · all environments`}/><Stat title="Devices opening notifications" value={count(summary?.openers)} note={`${count(summary?.opens)} observed production customer open events · selected period`}/></div>
   {days>35?<Notice>Reminder records are pruned after 35 days. This longer window cannot provide complete reminder history; registrations remain a current snapshot.</Notice>:null}
+  <Panel title="Retention reminders" description="Compare eligible accounts assigned to a reminder or the holdout. Completed actions use accounts with a full 24-hour follow-up."
+    note="An accepted send confirms provider acceptance. Push opens are linked by the reminder ID. In-app rows count clicks on the assigned action. The completed action counts a scan or a Protocol task within 24 hours of eligibility, including returns that did not start with a tap.">
+    <Table rows={(report.retention ?? []).map(row => ({ ...row, kind: kinds[String(row.kind)] ?? label(row.kind) }))}
+      columns={['kind','channel','variant','eligible','accepted_sends','opened','mature','completed_action']}/>
+  </Panel>
   <Panel title="Notification engagement" description={`${days===1?'Hourly':'Daily'} distinct devices with an observed notification open`}
    note="Source: production customer push_opened client events. Known internal identities and explicit sandbox activity are excluded. Opens are not linked to individual reminder records, so an open rate or delivery rate cannot be measured here. Daily device counts overlap and cannot be summed into period totals. Missing observations on older clients do not establish non-use. Empty buckets are omitted and boundary buckets are partial.">
    <AnalyticsChart key={days} title="Notification engagement" rows={report.daily} metrics={[{key:'openers',label:'Opening devices',color:chartColors.blue}]} days={days}/>

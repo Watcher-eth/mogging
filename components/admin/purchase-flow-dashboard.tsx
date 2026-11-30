@@ -15,6 +15,7 @@ const outcomes: Record<string,string> = {
   purchased_access_failed: 'Purchase with activation error', purchased_access_pending: 'Purchase · activation unconfirmed',
   account_required: 'Purchase · account required', cancelled: 'Store cancellation',
   preparation_failed: 'Error before store request', store_failed: 'Store or SDK error', pending: 'Awaiting payment approval',
+  checkout_expired: 'Stripe checkout expired', checkout_open: 'Stripe checkout · no terminal record', payment_failed: 'Stripe payment failed',
   in_progress: 'Recent attempt · no outcome yet', unresolved: 'Outcome not recorded',
 }
 const names: Record<string,string> = {
@@ -72,7 +73,7 @@ export function PurchaseFlowDashboard({ data, days }: { data: AnalyticsDashboard
     <Panel title="Tracked mobile attempts" description={`${days === 1 ? 'Hourly' : 'Daily'} outcomes grouped by when each tracked attempt began`}
       note="Each distinct device, platform and attempt identifier defines one attempt. These totals cover the entire selected period, without the former 2,000-attempt timeline cap. Outcomes are observed through the snapshot; recent attempts have shorter follow-up and can still complete. They are not fixed-maturity conversion cohorts. Purchases include SDK returns (including existing purchases), purchase reconciliation or a production billing match, including trials. Missing callbacks can be recovered only from a unique account, product and store-request time match. For Android direct downloads, the same attempt is matched to Stripe’s paid checkout and Mogging’s server-verified access confirmation. App Store and Play Store activation use client activation or successful reconciliation. Store requests do not prove the payment sheet appeared. Only recorded attempt buckets are shown; absence does not establish zero usage or an outage. Boundary buckets are partial. Each series has separate bars, even when outcomes match.">
       {report.daily.length ? <TimeBars key={`${days}:${data.filters.platform}`} title="Mobile purchase attempts" rows={report.daily} metrics={chartMetrics} days={days} /> : <p className="admin-empty">No linked purchase attempts were recorded for this period and platform.</p>}
-      <p className="mt-4 text-xs leading-5 text-zinc-500">{count(summary?.requested)} tracked attempts reached a store request. Purchase and activation rates use the same linked attempt population; they do not measure paywall-to-paying-customer conversion or revenue.</p>
+      <p className="mt-4 text-xs leading-5 text-zinc-500">{count(summary?.requested)} tracked attempts reached a store request or a Stripe checkout. Purchase and activation rates use the same linked attempt population; they do not measure paywall-to-paying-customer conversion or revenue.</p>
       <DataDetails><Table rows={report.daily.map(row => ({ period: time(row.day), attempts: row.attempts, observed_purchases: row.purchased, access_activated: row.activated }))} columns={['period','attempts','observed_purchases','access_activated']} /></DataDetails>
     </Panel>
     <Panel title="Purchase follow-up" description="Recorded errors and missing evidence are separate problems">
@@ -84,8 +85,17 @@ export function PurchaseFlowDashboard({ data, days }: { data: AnalyticsDashboard
       </div>
       <p className="text-sm leading-6 text-zinc-500">Unknown outcomes are not counted as failed payments or successful sales. Leaving the app during the native payment sheet does not establish cancellation. Pending approval is also separate.</p>
       {(report.interruptions?.length ?? 0)>0 ? <div className="mt-6"><h3 className="mb-3 text-sm font-medium">Where outcome tracking stops</h3><Table rows={report.interruptions!.map(row=>({build:row.release,platform:name(row.platform),last_stage:name(row.stage),last_evidence:name(row.evidence),attempts:row.attempts,devices:row.devices,oldest_attempt:time(row.oldest_attempt),latest_observation:time(row.latest_observation)}))} columns={['build','platform','last_stage','last_evidence','attempts','devices','oldest_attempt','latest_observation']}/></div>:null}
-      {(report.builds?.length ?? 0)>0 ? <DataDetails><Table rows={report.builds!} columns={['release','platform','attempts','purchased','activated','cancellations','errors','unresolved','pending']}/></DataDetails>:null}
+      {(report.builds?.length ?? 0)>0 ? <DataDetails><Table rows={report.builds!} columns={['release','platform','attempts','purchased','activated','cancellations','errors','unresolved','pending','expired','open_checkouts']}/></DataDetails>:null}
     </Panel>
+    {report.acquisition ? <Panel title="Where verified purchases came from" description="New paid purchases across all platforms, grouped by the earliest recorded acquisition source within 30 days."
+      note="Creator credit comes from the billing ledger. A post appears only when the conversion click identifies that post. Account and install history can recover earlier visits, and generic organic store labels leave the original source unresolved. Gross USD sums receipts with a USD value.">
+      <Table rows={report.acquisition.map(row => ({
+        platform: analyticsChannelLabel(row.purchase_platform), channel: row.channel,
+        creator: row.creator ?? '—', post: typeof row.post === 'string' ? row.post.slice(0, 90) : '—',
+        evidence: row.evidence, install_age: row.install_age, purchases: row.purchases,
+        gross_usd: row.gross_usd == null ? '—' : `$${Number(row.gross_usd).toFixed(2)}`,
+      }))} columns={['platform','channel','creator','post','evidence','install_age','purchases','gross_usd']} />
+    </Panel> : null}
     <Panel title="Purchase outcomes" description="The latest observed status of each tracked attempt. Every attempt appears once. These are mobile attempts, not all paid sales."
       note="An exact transaction from before the attempt is shown as restored access, not a new purchase. A later purchase or successful activation takes precedence over earlier cancellations or errors. Pending approval is separate from failure. A missing final result is recent for the first two minutes, then unresolved; neither classification establishes abandonment. Activation without a purchase signal remains separate. Billing confirmation establishes a matching recorded provider outcome, not necessarily a positive charge or net revenue.">
       <Bars animated labelWidth={230} rows={report.outcomes.map(row => ({ label: name(row.outcome), value: Number(row.attempts), detail: `${count(row.devices)} devices · ${percent(Number(row.attempts),Number(summary?.attempts))} of tracked attempts` }))} />

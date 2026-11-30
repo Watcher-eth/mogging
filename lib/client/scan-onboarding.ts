@@ -8,9 +8,10 @@ export type MobileOnboardingProgress = {
 
 export const initialMobileOnboarding: MobileOnboardingProgress = { step: 'dating', answers: {} }
 
-export function getOnboardingProfileSteps(experience: unknown, variant: "full" | "short" = "full"): OnboardingProfileStepId[] {
+export function getOnboardingProfileSteps(experience: unknown, variant: "full" | "short" | "short_story" = "full"): OnboardingProfileStepId[] {
   const hasExperience = experience === "tried" || experience === "active";
   const steps: OnboardingProfileStepId[] = ["dating", "motivation", "relevance", "agency", "transformation", "goals", "obstacle", "experience", ...(hasExperience ? ["methods" as const] : []), "evidence", "age", "gender", "time", "commit"];
+  if (variant === "short_story") return steps.filter(step => !["dating", "relevance", "agency", "transformation"].includes(step));
   return variant === "short" ? steps.filter(step => !["obstacle", "experience", "methods", "time"].includes(step)) : steps;
 }
 

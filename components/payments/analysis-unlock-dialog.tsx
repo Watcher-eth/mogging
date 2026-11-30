@@ -145,6 +145,7 @@ export function AnalysisUnlockDialog({ fullscreen, desktopAnalysis, webCatalog, 
     ? { currency: webPrices.currency, first: webPrices.starterIntro, renewal: webPrices.amounts[webStarterIntro.product] } : null
   const { data: fetchedReportQuote, error: reportError, isValidating: loadingReportPrice, mutate: retryReport } = useSWR<ReportPrice>(loadPrices && reportChoice ? `/api/payments/report-price?product=${reportProduct}` : null, apiGet, { revalidateOnFocus: false, shouldRetryOnError: false, keepPreviousData: true })
   const experiment = !walkthrough ? onboardingExperiment ?? (webCatalog ? fetchedWebPrices?.experiment : fetchedSubscriptions?.experiment) : undefined
+  const showValueExample = webCatalog && experiment?.kind === 'value' && experiment.arm === 'treatment'
   const shortPaywall = experiment?.kind === 'length' && experiment.arm === 'treatment'
   const offerKey = experiment?.kind !== 'price' && open && !webCatalog && !walkthrough && status === 'authenticated' && returnOfferSessionId && imageCount <= 2 ? returnOfferSessionId : null
   const { data: returnOffer, error: returnOfferError } = useSWR(offerKey ? ['web-return-offer', offerKey] : null,
@@ -372,7 +373,9 @@ export function AnalysisUnlockDialog({ fullscreen, desktopAnalysis, webCatalog, 
       {mobileWeb && creatorForm}
       {fullscreen && modes}
       <header><DialogTitle ref={titleRef} tabIndex={-1} className={styles.title}>{morph(title)}</DialogTitle>
-        {(desktopAnalysis || fullscreen) && <p className={styles.subtitle}>{webCatalog && pro ? planHook : t('paywall.description')}</p>}
+        {(desktopAnalysis || fullscreen) && <p className={styles.subtitle}>{webCatalog && pro ? showValueExample && !showIntro
+          ? 'Pro example: A report finding about skin texture can become a gentle evening cleanse in your daily Protocol.'
+          : planHook : t('paywall.description')}</p>}
       </header>
       {!fullscreen && modes}
       {showReturnOffer && subscriptions && monthly != null && offerKey && <section className={styles.returnOffer} aria-label="Return offer">

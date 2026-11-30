@@ -13,7 +13,8 @@ import { hasLaunchCampaignBonuses, launchCampaign } from '@/lib/creator/campaign
 import dynamic from 'next/dynamic'
 import { canReceiveCreatorPayout, creatorContentBalances, creatorPaymentLabel, creatorPayoutDestination, remainingCreatorPaymentCents } from '@/lib/creator/money'
 import { SubmissionPayoutSummary } from '@/components/admin/submission-payout-summary'
-import { withCreatorSubmittedViews } from '@/lib/admin/reach-views'
+import { reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
+import { reviewReachViewCounts, withCreatorSubmittedViews } from '@/lib/admin/reach-views'
 import { ReachViewGuide, ReachViewTag, SubmissionReachViews } from './submission-reach-views'
 import { CreatorWarningPanel } from '@/components/admin/creator-warning-panel'
 import { CreatorReviewScore } from '@/components/admin/creator-score-detail'
@@ -634,20 +635,34 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     approximate: !currentOcrMetrics.totalViewsExact || !audienceCheck?.metricsVerified?.totalViewsExact,
     unverified: !audienceCheck?.metricsVerified?.totalViewers || !audienceCheck.metricsVerified.totalViews,
   } : storedReachCounts
+  const replacementPolicy = target.resource === 'submission' && usesReplacementReviewPolicy(target.item.sprintTerms)
+  const reviewCounts = target.resource === 'submission' && replacementPolicy && audienceData?.storageKey === target.item.analyticsStorageKey
+    ? reviewReachViewCounts(audienceCheck, target.item.analyticsStorageKey,
+        storedReachCounts?.source === 'manual' && storedReachCounts.reach !== null && storedReachCounts.views !== null
+          ? { reach: storedReachCounts.reach, views: storedReachCounts.views, storageKey: target.item.analyticsStorageKey ?? null }
+          : null)
+    : null
+  const viewerRatio = reviewCounts?.viewerRatio ?? null
+  const needsVerifiedReach = replacementPolicy && viewerRatio === null
   const reachPanel = target.resource === 'submission' ? <SubmissionReachViews
     key={target.item.analyticsStorageKey ?? target.item.id}
     id={target.item.id}
     storageKey={target.item.analyticsStorageKey ?? null}
     counts={withCreatorSubmittedViews(reachCounts, target.item.viewCountThreshold)}
+    usedForPayout={replacementPolicy}
     onSaved={onRefresh}
   /> : null
   const automaticViews = target.resource === 'submission' && audienceData?.storageKey === target.item.analyticsStorageKey
-    ? verifiedRecordingViews(audienceCheck, target.item.analyticsStorageKey) : null
+    ? reviewCounts?.views ?? verifiedRecordingViews(audienceCheck, target.item.analyticsStorageKey)
+    : null
+  const recordedViews = target.resource === 'submission' && !target.item.reviewRequestedAt ? target.item.adminViewCountThreshold : null
+  const finalizedSubmission = target.resource === 'submission' && !target.item.reviewRequestedAt && ['approved', 'paid', 'rejected'].includes(initialStatus)
   const adminViewCountThreshold = manualViewCountThreshold ?? (target.resource === 'submission'
-    ? String((!target.item.reviewRequestedAt ? target.item.adminViewCountThreshold : null) ?? automaticViews ?? target.item.viewCountThreshold ?? '') : '')
+    ? String((replacementPolicy && !finalizedSubmission ? automaticViews : recordedViews)
+      ?? recordedViews ?? automaticViews ?? target.item.viewCountThreshold ?? '') : '')
   const automaticAudience = audienceCheck?.status === 'verified' && typeof audienceCheck.percent === 'number'
     && audienceCheck.storageKey === audienceData?.storageKey && target.resource === 'submission' && audienceData.storageKey === target.item.analyticsStorageKey
-  const adminUsAudiencePercent = target.resource === 'submission' && target.item.sprintTerms && !manualAudience && automaticAudience
+  const adminUsAudiencePercent = target.resource === 'submission' && target.item.sprintTerms && !finalizedSubmission && !manualAudience && automaticAudience
     ? String(audienceCheck.percent) : manualAudiencePercent
   const pendingSubmission = target.resource === 'submission' && ['pending', 'in_review'].includes(initialStatus)
   const audienceBelowMinimum = pendingSubmission && Boolean(target.item.sprintTerms)
@@ -663,9 +678,30 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     : { approval: [], rejection: [] })
   const [audienceReasonEdited, setAudienceReasonEdited] = useState(false)
   const reviewMode = status === 'rejected' ? 'rejection' : 'approval'
-  const reviewChecklist = reviewDrafts[reviewMode].map(item => pendingSubmission && reviewMode === 'rejection'
-    && !audienceReasonEdited && item.id === AUDIENCE_MINIMUM_REJECTION.id ? { ...item, met: !audienceBelowMinimum } : item)
+  const bioLinkPath = target.resource === 'submission' ? `/api/admin/creator/submissions/${encodeURIComponent(target.item.id)}/bio-link` : null
+  const { data: bioLink, error: bioLinkError, isValidating: checkingBioLink, mutate: refreshBioLink } = useSWR<BioResult>(
+    bioLinkPath, url => apiPost<BioResult>(url), {
+      fallbackData: target.resource === 'submission' && target.item.bioLinkCheck ? { check: target.item.bioLinkCheck } : undefined,
+      revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false,
+    })
+  const [bioOverride, setBioOverride] = useState<boolean | null>(null)
+  const reviewChecklist = reviewDrafts[reviewMode].map(item => {
+    if (reviewMode === 'approval' && item.id === 'publishing-bio-link') {
+      const detected = bioLink?.check?.status
+      return { ...item, met: bioOverride ?? (pendingSubmission && (detected === 'verified' || detected === 'missing')
+        ? detected === 'verified' : item.met) }
+    }
+    if (pendingSubmission && reviewMode === 'rejection' && !audienceReasonEdited && item.id === AUDIENCE_MINIMUM_REJECTION.id) {
+      return { ...item, met: !audienceBelowMinimum }
+    }
+    return item
+  })
   function setReviewChecklist(items: typeof reviewChecklist) {
+    if (reviewMode === 'approval') {
+      const previousBio = reviewChecklist.find(item => item.id === 'publishing-bio-link')
+      const nextBio = items.find(item => item.id === 'publishing-bio-link')
+      if (nextBio && nextBio.met !== previousBio?.met) setBioOverride(nextBio.met)
+    }
     const previousAudience = reviewChecklist.find(item => item.id === AUDIENCE_MINIMUM_REJECTION.id)
     const nextAudience = items.find(item => item.id === AUDIENCE_MINIMUM_REJECTION.id)
     if (previousAudience?.met !== nextAudience?.met || previousAudience?.note !== nextAudience?.note) setAudienceReasonEdited(true)
@@ -675,7 +711,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     if (manual) setAdminUsAudiencePercent(adminUsAudiencePercent)
     setManualAudience(manual)
     setManualAudienceConfirmed(false)
-    setAmount(null)
+    setAmount(draft => typeof draft === 'number' ? draft : null)
   }
   const audiencePanel = <SubmissionAudienceCheck check={audienceCheck} manual={manualAudience} confirmed={manualAudienceConfirmed}
     onManualChange={changeAudienceMode} onConfirmedChange={setManualAudienceConfirmed} />
@@ -688,11 +724,23 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     usAudiencePercent: adminUsAudiencePercent === 'base' || !adminUsAudiencePercent.trim() ? null : Number(adminUsAudiencePercent),
   }
   const submissionPayments = target.resource === 'submission' ? payments.filter(payment => payment.submissionId === target.item.id) : []
-  const payoutEstimate = target.resource === 'submission' ? getSubmissionPayoutEstimate(adminPayoutSelection, target.item) : null
-  const calculatedTotalCents = payoutEstimate ? Math.max(
+  const bioStatus = reviewBioLinkStatus(reviewChecklist, bioLink?.check?.status ?? (target.resource === 'submission' ? target.item.bioLinkCheck?.status : undefined), bioOverride === false)
+  const needsBioConfirmation = replacementPolicy && bioStatus === 'needs_review'
+  const payoutEstimate = target.resource === 'submission'
+    ? getSubmissionPayoutEstimate(adminPayoutSelection, target.item, viewerRatio === null ? undefined : { viewerRatio, missingBio: bioStatus === 'missing' })
+    : null
+  const estimatedTotalCents = payoutEstimate ? Math.max(
     target.resource === 'submission' && target.item.sprintId && (target.item.campaignPayoutCorrected || target.item.reviewRequestedAt || submissionPayments.some(payment => payment.status === 'paid')) ? target.item.approvedAmountCents || 0 : 0,
     Math.round(payoutEstimate.payout * 100),
   ) : null
+  const needsPayoutEvidence = needsVerifiedReach
+  const awaitingPayoutEvidence = needsPayoutEvidence && !finalizedSubmission
+  const useRecordedPayout = finalizedSubmission && target.resource === 'submission'
+    && selectedStatus === null && adminPayoutSelection.viewCountThreshold === target.item.adminViewCountThreshold
+    && adminPayoutSelection.usAudiencePercent === target.item.adminUsAudiencePercent && bioOverride === null
+  const calculatedTotalCents = target.resource === 'submission' && (useRecordedPayout || (needsPayoutEvidence && finalizedSubmission))
+    ? target.item.approvedAmountCents ?? null
+    : needsPayoutEvidence ? null : estimatedTotalCents
   const paidCents = submissionPayments.filter(payment => payment.status === 'paid').reduce((sum, payment) => sum + payment.amountCents, 0)
   const previouslyApprovedCents = target.resource === 'submission' ? target.item.approvedAmountCents || 0 : 0
   const minimumApproval = target.resource === 'submission' && target.item.campaignPayoutCorrected ? previouslyApprovedCents : paidCents
@@ -702,22 +750,19 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
   const canApproveWithoutPayment = target.resource === 'submission' && Boolean(target.item.reviewRequestedAt) && previouslyApprovedCents > 0 && paidCents >= previouslyApprovedCents
   const presetFloor = target.resource === 'submission' && target.item.reviewRequestedAt
     ? Math.max(minimumApproval, previouslyApprovedCents) : minimumApproval
-  const adjustableCents = Math.max(0, (calculatedTotalCents ?? 0) - presetFloor)
+  const draftBaseCents = calculatedTotalCents ?? estimatedTotalCents
+  const adjustableCents = Math.max(0, (draftBaseCents ?? 0) - presetFloor)
   const preset = typeof payoutDraft === 'number' ? payoutDraft : null
   const presetDeductionCents = preset === null ? 0 : Math.round(adjustableCents * preset / 100)
   const amount = typeof payoutDraft === 'string' ? payoutDraft
-    : calculatedTotalCents !== null && presetDeductionCents > 0 ? ((calculatedTotalCents - presetDeductionCents) / 100).toFixed(2) : null
-  const payoutTotalCents = approveWithoutPayment ? previouslyApprovedCents : amount !== null ? amount.trim() ? Math.round(Number(amount) * 100) : null : calculatedTotalCents
+    : draftBaseCents !== null && presetDeductionCents > 0 ? ((draftBaseCents - presetDeductionCents) / 100).toFixed(2) : null
+  const payoutTotalCents = approveWithoutPayment ? previouslyApprovedCents : awaitingPayoutEvidence ? null : amount !== null ? amount.trim() ? Math.round(Number(amount) * 100) : null : calculatedTotalCents
   const payoutReduction = status !== 'rejected' && !approveWithoutPayment && calculatedTotalCents !== null
     && payoutTotalCents !== null && payoutTotalCents >= minimumApproval && payoutTotalCents < calculatedTotalCents
     ? { cents: calculatedTotalCents - payoutTotalCents, percent: preset } : undefined
   const approvedPayoutInput = approveWithoutPayment
     ? (previouslyApprovedCents / 100).toFixed(2)
-    : amount !== null
-      ? amount
-      : calculatedTotalCents === null
-        ? ''
-        : (calculatedTotalCents / 100).toFixed(2)
+    : amount ?? (draftBaseCents === null ? '' : (draftBaseCents / 100).toFixed(2))
   const estimatedTierCents = payoutEstimate ? Math.round(payoutEstimate.payout * 100) : null
   const adjustmentError = target.resource === 'submission' && status === 'approved'
     ? approveWithoutPayment
@@ -726,7 +771,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
         : estimatedTierCents !== null && estimatedTierCents > previouslyApprovedCents
           ? 'This rereview has additional eligible earnings. Use the calculated payout instead.'
           : null
-      : payoutTotalCents === 0 && !reviewNote.trim()
+      : payoutTotalCents === 0 && !replacementPolicy && !reviewNote.trim()
         ? 'Explain why this video receives no payment.'
         : amount !== null
         ? !/^\d+(\.\d{1,2})?$/.test(amount) || !Number.isSafeInteger(payoutTotalCents) || payoutTotalCents! > 2_000_000_000
@@ -743,13 +788,13 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
 
   function changeAdminViewCount(value: string) {
     setAdminViewCountThreshold(value)
-    setAmount(null)
+    setAmount(draft => typeof draft === 'number' ? draft : null)
   }
 
   function changeAdminAudience(value: string) {
     setAdminUsAudiencePercent(value)
     setManualAudienceConfirmed(false)
-    setAmount(null)
+    setAmount(draft => typeof draft === 'number' ? draft : null)
   }
 
   const reducedApproval = status === 'approved' && (approveWithoutPayment || Boolean(amount?.trim() && reviewNote.trim())) && payoutTotalCents !== null && calculatedTotalCents !== null && Boolean(payoutEstimate && payoutTotalCents < Math.round(payoutEstimate.payout * 100))
@@ -761,9 +806,12 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
   const audienceError = target.resource === 'submission' && target.item.sprintTerms && status === 'approved'
     ? audienceReviewError(audienceCheck, audienceData?.storageKey, target.item.analyticsStorageKey, adminPayoutSelection.usAudiencePercent,
       manualAudience && manualAudienceConfirmed, target.item.sprintTerms) : null
-  const reviewError = target.resource === 'submission' ? submissionReviewError(status, reviewChecklist) || audienceError || metricsError || adjustmentError : null
+  const reachError = needsVerifiedReach && status === 'approved'
+    ? 'The recording did not yield usable Total Viewers and Views. Enter them under Reach / views ratio.'
+    : null
+  const reviewError = target.resource === 'submission' ? submissionReviewError(status, reviewChecklist) || audienceError || metricsError || reachError || adjustmentError : null
 
-  const projectedBonuses = target.resource === 'submission' && status !== 'rejected' && !metricsError ? reviewAudienceBonuses({ ...target.item, status, approvedAmountCents: payoutTotalCents, adminViewCountThreshold: adminPayoutSelection.viewCountThreshold, adminUsAudiencePercent: adminPayoutSelection.usAudiencePercent }, payments) : []
+  const projectedBonuses = target.resource === 'submission' && status !== 'rejected' && !metricsError ? reviewAudienceBonuses({ ...target.item, status, approvedAmountCents: payoutTotalCents, adminViewCountThreshold: adminPayoutSelection.viewCountThreshold, adminUsAudiencePercent: adminPayoutSelection.usAudiencePercent }, payments, { viewerRatio, bioVerified: bioStatus === 'verified' }) : []
 
   async function requestAnalyticsVideo(event: React.FormEvent) {
     event.preventDefault()
@@ -799,13 +847,15 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
         ...(target.resource === 'creator' ? { videoStudioAccess } : {}),
         ...(['account', 'submission'].includes(target.resource) ? { reviewNote: reviewNote || null } : null),
         ...(target.resource === 'submission' ? {
-          approvedAmountCents: status === 'approved' && amount !== null && !approveWithoutPayment ? payoutTotalCents : null,
+          approvedAmountCents: status === 'approved' && amount !== null && !approveWithoutPayment && (preset === null || !target.item.sprintId) ? payoutTotalCents : null,
+          payoutReductionPercent: status === 'approved' && !approveWithoutPayment && target.item.sprintId ? preset ?? undefined : undefined,
           approveWithoutPayment,
           reviewChecklist: reviewChecklist.map(({ id, met, note }) => ({ id, met, note: note || null })),
           adminViewCountThreshold: adminPayoutSelection.viewCountThreshold,
           adminUsAudiencePercent: adminPayoutSelection.usAudiencePercent,
           audienceEvidenceKey: target.item.analyticsStorageKey,
           manualAudienceConfirmed: manualAudience && manualAudienceConfirmed,
+          bioLinkConfirmedMissing: bioOverride === false,
         } : null),
         ...(target.resource === 'payment' ? { amountCents: Math.round(Number(amount) * 100), providerReference: providerReference || null } : null),
       })
@@ -830,6 +880,8 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
           {target.resource === 'submission' || target.resource === 'creator' ? <CreatorFixedRateNotice agreement={target.resource === 'creator' ? target.item.retainerTerms : creator?.retainerTerms} submission={target.resource === 'submission' ? target.item : undefined} /> : null}
           {warningCreator ? <CreatorReviewScore creatorId={warningCreator.id} /> : null}
           {target.resource === 'submission' ? <Tabs.Root value={tab} onValueChange={setTab} className="mt-4 flex min-h-0 flex-1 flex-col">
+            <SubmissionBioLinkStatus submission={target.item} data={bioLink} error={Boolean(bioLinkError)} checking={checkingBioLink}
+              onRecheck={async () => { await refreshBioLink(apiPost<BioResult>(bioLinkPath!, { refresh: true }), { revalidate: false }) }} />
             <Tabs.List aria-label="Submission review" className="flex shrink-0 gap-1 overflow-x-auto rounded-full bg-zinc-100 p-1">{['video', 'review', 'earnings', 'warnings', 'attribution', 'messages', 'history'].map(value => <Tabs.Trigger key={value} value={value} className="min-h-11 min-w-[84px] flex-1 rounded-full px-2 text-[11px] font-medium capitalize text-zinc-500 data-[state=active]:bg-white data-[state=active]:text-zinc-900 data-[state=active]:shadow-sm sm:text-sm">{capitalize(value)}{value === 'warnings' && activeWarningCount ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{activeWarningCount}</span> : null}{value === 'messages' && target.item.unreadMessages ? <span className="ml-1 rounded-full bg-[#007aff] px-1.5 py-0.5 text-[10px] text-white">{target.item.unreadMessages}</span> : null}</Tabs.Trigger>)}</Tabs.List>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <Tabs.Content value="video" className="outline-none">
@@ -882,18 +934,34 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
                 </label> : null}
                 {status === 'rejected' ? <section aria-label="Rejected submission payout" className="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-red-200 bg-red-50/70 p-4"><div><h3 className="text-sm font-semibold text-red-950">Rejected submission</h3><p className="mt-1 text-xs leading-5 text-red-900/70">This review creates no new earnings or payment.</p></div><div className="text-right"><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-red-700">Additional to pay</p><p className="mt-1 text-2xl font-semibold tabular-nums text-red-950">$0.00</p></div></section> : <section className="mt-5 rounded-2xl border border-zinc-200 p-4">
                   <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">Post earnings · USD</p><button type="button" className="min-h-10 text-xs font-medium text-[#007aff] disabled:text-zinc-400" onClick={() => setAmount(null)} disabled={approveWithoutPayment}>Use calculated amount</button></div>
-                  {!target.item.sprintTerms?.retainer ? <fieldset className="mt-2 flex flex-wrap items-center gap-2" disabled={Boolean(existingPayment) || approveWithoutPayment || adjustableCents <= 0}>
+                  {!target.item.sprintTerms?.retainer ? <fieldset className="mt-2 flex flex-wrap items-center gap-2" disabled={Boolean(existingPayment) || approveWithoutPayment}>
                     <legend className="mb-2 text-xs font-semibold text-zinc-700">Reduce post payout{presetFloor > 0 ? ' on new earnings' : ''}</legend>
-                    {payoutReductions.map(percent => <Button key={percent} type="button" size="sm" variant={preset === percent ? 'default' : 'outline'} aria-pressed={preset === percent} onClick={() => setAmount(preset === percent ? null : percent)} disabled={Math.round(adjustableCents * percent / 100) === 0}>Reduce {percent}%</Button>)}
+                    {payoutReductions.map(percent => <Button key={percent} type="button" size="sm" variant={preset === percent ? 'default' : 'outline'} aria-pressed={preset === percent} onClick={() => setAmount(preset === percent ? null : percent)}>Reduce {percent}%</Button>)}
+                    {preset !== null && presetDeductionCents === 0 ? <p role="status" className="text-xs text-zinc-500">{draftBaseCents === null ? 'Reduction will apply once earnings are calculated.' : 'There are no adjustable earnings at this amount.'}</p> : null}
                     {preset !== null && payoutReduction ? <p role="status" className="text-xs font-medium tabular-nums text-amber-800">−{formatMoney(payoutReduction.cents, 'USD')} · {formatMoney(payoutTotalCents!, 'USD')} after reduction</p> : null}
                   </fieldset> : null}
-                  <label className="mt-4 grid gap-2 text-xs text-zinc-500">Post earnings before bonuses, including prior content payments<input aria-label="Approved payout in USD" type="number" min={minimumApproval / 100} step="0.01" inputMode="decimal" value={approvedPayoutInput} placeholder="Choose views and audience first" onChange={event => setAmount(event.target.value)} className="creator-field text-lg font-semibold tabular-nums" disabled={Boolean(existingPayment) || approveWithoutPayment} /></label>
-                  <p className="mt-2 text-xs leading-5 text-zinc-500">Calculated payout: {calculatedTotalCents === null ? '—' : formatMoney(calculatedTotalCents, 'USD')}. Save the approved review before scheduling payment.</p>
+                  <label className="mt-4 grid gap-2 text-xs text-zinc-500">Post earnings before bonuses, including prior content payments<input aria-label="Approved payout in USD" aria-describedby="review-payout-calculation" type="number" min={minimumApproval / 100} step="0.01" inputMode="decimal" value={approvedPayoutInput} placeholder="Choose views and audience first" onChange={event => setAmount(event.target.value)} className="creator-field text-lg font-semibold tabular-nums" disabled={Boolean(existingPayment) || approveWithoutPayment} /></label>
+                  <p id="review-payout-calculation" className="mt-2 text-xs leading-5 text-zinc-500">{awaitingPayoutEvidence
+                    ? `${estimatedTotalCents === null ? '' : `Estimated post earnings ${formatMoney(estimatedTotalCents, 'USD')}. `}Complete the missing reach and view counts before saving. Percentage reductions update when the final amount is calculated.`
+                    : `Calculated payout: ${calculatedTotalCents === null ? '—' : formatMoney(calculatedTotalCents, 'USD')}. Save the approved review before scheduling payment.`}</p>
+                  {needsBioConfirmation && !finalizedSubmission ? <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={() => setBioOverride(true)}>Verify bio link</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setBioOverride(false)}>Confirm link missing</Button>
+                  </div> : null}
+                  {replacementPolicy && bioStatus === 'missing' && viewerRatio !== null && !finalizedSubmission ? <p className="mt-2 text-xs text-zinc-500">Includes the 15% missing bio link reduction for an eligible account under 1,000 followers.</p> : null}
                   <label className="mt-4 grid gap-2 text-xs font-semibold text-zinc-700">{approveWithoutPayment || payoutTotalCents === 0 ? 'No-payment explanation · required and shown to creator' : 'Adjustment reason · shown to creator'}<textarea value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={1000} placeholder={approveWithoutPayment || payoutTotalCents === 0 ? 'Explain why no payment is due, for example the verified audience is below the campaign minimum…' : 'Explain the rule violation and payout adjustment…'} className="creator-field min-h-20 resize-y py-3 font-normal" /></label>
                 </section>}
                 {status !== 'rejected' && hasLaunchCampaignBonuses(target.item) ? <p className="mt-4 text-xs leading-5 text-zinc-500">Qualifying bonuses are added automatically after approval and included in the creator’s balance and payouts.</p> : null}
-                {status === 'rejected' ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No payment can be scheduled from a rejected review. Prior payment history remains visible below.</p> : approveWithoutPayment ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No new payment will be scheduled. Saving closes this rereview while keeping the creator’s prior approved earnings and future rereview access.</p> : existingPayment ? <div className="mt-5 border-t border-zinc-100 pt-5"><p className="text-sm font-semibold">{existingPayment.payoutRequestId ? 'Included in requested bundle' : 'Payment scheduled'}</p><p className="mt-1 text-sm text-zinc-500">{formatMoney(existingPayment.amountCents, existingPayment.currency)} · {statusLabel(existingPayment.status)}</p>{existingPayment.payoutRequestId ? <Link href="/admin/payments" className="mt-2 inline-block text-xs text-[#007aff]">Review and record the complete bundle in Payments →</Link> : null}</div> : creator?.bundledPayouts ? <p className="mt-5 text-xs text-zinc-500">Save the review as usual. The creator can request these earnings from Money when ready.</p> : <CreatePayment submission={target.item} payments={submissionPayments} totalCents={payoutTotalCents} availableCents={availableContentCents} unsavedAdjustment={Boolean(adjustmentError) || (amount?.trim() ? payoutTotalCents !== target.item.approvedAmountCents : target.item.approvedAmountCents != null && target.item.approvedAmountCents !== calculatedTotalCents)} selection={adminPayoutSelection} onCreated={onSaved} />}
-                <SubmissionPayoutSummary totalCents={Number.isFinite(payoutTotalCents) ? payoutTotalCents : null} reduction={payoutReduction} payments={submissionPayments} bonuses={submissionBonusPayments(target.item, payments)} projectedBonuses={projectedBonuses} additionalToPayOverrideCents={status === 'rejected' ? 0 : payoutTotalCents === previouslyApprovedCents ? availableContentCents : undefined} />
+                {status === 'rejected' ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No payment can be scheduled from a rejected review. Prior payment history remains visible below.</p> : approveWithoutPayment ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No new payment will be scheduled. Saving closes this rereview while keeping the creator’s prior approved earnings and future rereview access.</p> : existingPayment ? <div className="mt-5 border-t border-zinc-100 pt-5"><p className="text-sm font-semibold">{existingPayment.payoutRequestId ? 'Included in requested bundle' : 'Payment scheduled'}</p><p className="mt-1 text-sm text-zinc-500">{formatMoney(existingPayment.amountCents, existingPayment.currency)} · {statusLabel(existingPayment.status)}</p>{existingPayment.payoutRequestId ? <Link href="/admin/payments" className="mt-2 inline-block text-xs text-[#007aff]">Review and record the complete bundle in Payments →</Link> : null}</div> : creator?.bundledPayouts ? <p className="mt-5 text-xs text-zinc-500">Save the review as usual. The creator can request these earnings from Money when ready.</p> : <CreatePayment submission={target.item} payments={submissionPayments} totalCents={payoutTotalCents} awaitingReachVerification={awaitingPayoutEvidence} availableCents={availableContentCents} unsavedAdjustment={Boolean(adjustmentError) || (amount?.trim() ? payoutTotalCents !== target.item.approvedAmountCents : target.item.approvedAmountCents != null && target.item.approvedAmountCents !== calculatedTotalCents)} selection={adminPayoutSelection} onCreated={onSaved} />}
+                <SubmissionPayoutSummary
+                  totalCents={Number.isFinite(payoutTotalCents) ? payoutTotalCents : null}
+                  reduction={payoutReduction}
+                  payments={submissionPayments}
+                  bonuses={submissionBonusPayments(target.item, payments)}
+                  projectedBonuses={projectedBonuses}
+                  pendingReach={awaitingPayoutEvidence && status !== 'rejected' ? { estimateCents: estimatedTotalCents } : undefined}
+                  additionalToPayOverrideCents={status === 'rejected' ? 0 : payoutTotalCents === previouslyApprovedCents ? availableContentCents : undefined}
+                />
               </Tabs.Content>
               <Tabs.Content value="warnings" className="outline-none">{creator ? <CreatorWarningPanel creator={creator} submissionId={target.item.id} onRefresh={onRefresh} /> : <p className="mt-5 text-sm text-zinc-500">Creator details unavailable.</p>}</Tabs.Content>
               <Tabs.Content forceMount value="attribution" className="outline-none data-[state=inactive]:hidden"><AttributionEvidence submission={target.item} metrics={metrics.find(item => item.submissionId === target.item.id)} /></Tabs.Content>
@@ -986,7 +1054,7 @@ export function AdminPayoutDecision({
   </section>
 }
 
-function CreatePayment({ submission, payments, totalCents, availableCents, selection, unsavedAdjustment, onCreated }: { availableCents?: number; unsavedAdjustment: boolean; submission: AdminSubmission; payments: AdminDashboard['payments']; totalCents: number | null; selection: AdminPayoutSelection; onCreated: () => Promise<void> }) {
+function CreatePayment({ submission, payments, totalCents, availableCents, selection, unsavedAdjustment, awaitingReachVerification, onCreated }: { availableCents?: number; awaitingReachVerification: boolean; unsavedAdjustment: boolean; submission: AdminSubmission; payments: AdminDashboard['payments']; totalCents: number | null; selection: AdminPayoutSelection; onCreated: () => Promise<void> }) {
   const amountCents = availableCents ?? remainingCreatorPaymentCents(totalCents || 0, payments)
   const needsApproval = unsavedAdjustment || (submission.status !== 'approved' || selection.viewCountThreshold !== submission.adminViewCountThreshold || selection.usAudiencePercent !== submission.adminUsAudiencePercent)
   const [creating, setCreating] = useState(false)
@@ -1009,7 +1077,7 @@ function CreatePayment({ submission, payments, totalCents, availableCents, selec
       setCreating(false)
     }
   }
-  return <div className="mt-5 border-t border-zinc-100 pt-5"><p className="text-xs leading-5 text-zinc-500">{totalCents === null ? 'Choose the final views and audience tier above before creating payment.' : needsApproval ? 'Approve and save this review first. Post earnings and automatic bonus awards are recorded separately in Payments.' : amountCents ? 'This schedules post earnings only. Automatic bonus awards appear separately in Payments.' : 'No additional post payment is due for this milestone.'}</p><Button variant="outline" className="mt-4 h-10 w-full rounded-xl bg-white" onClick={() => void create()} disabled={creating || totalCents === null || !amountCents || needsApproval}>{creating ? <Loader2 className="animate-spin" /> : <CircleDollarSign />}{creating ? 'Creating…' : 'Schedule additional payment'}</Button></div>
+  return <div className="mt-5 border-t border-zinc-100 pt-5"><p className="text-xs leading-5 text-zinc-500">{totalCents === null ? (awaitingReachVerification ? 'Complete the missing Total Viewers and Views above before scheduling payment.' : 'Choose the final views and audience tier above before creating payment.') : needsApproval ? 'Approve and save this review first. Post earnings and automatic bonus awards are recorded separately in Payments.' : amountCents ? 'This schedules post earnings only. Automatic bonus awards appear separately in Payments.' : 'No additional post payment is due for this milestone.'}</p><Button variant="outline" className="mt-4 h-10 w-full rounded-xl bg-white" onClick={() => void create()} disabled={creating || totalCents === null || !amountCents || needsApproval}>{creating ? <Loader2 className="animate-spin" /> : <CircleDollarSign />}{creating ? 'Creating…' : 'Schedule additional payment'}</Button></div>
 }
 
 function SubmissionVideo({ submission }: { submission: AdminSubmission }) {
@@ -1134,4 +1202,55 @@ function normalizeAttributionReport(report?: Partial<AdminAttributionReport>): A
     recentPaidCustomers: report?.recentPaidCustomers || 0,
     recentRevenueCents: report?.recentRevenueCents || 0,
   }
+}
+
+const bioCheckDate = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Los_Angeles',
+})
+
+type BioResult = { check: AdminSubmission['bioLinkCheck']; unavailable?: string }
+
+function SubmissionBioLinkStatus({ submission, data, error, checking: isValidating, onRecheck }: {
+  submission: AdminSubmission; data?: BioResult; error: boolean; checking: boolean; onRecheck: () => Promise<void>
+}) {
+  const [checking, setChecking] = useState(false)
+  const check = data?.check
+  const handle = check?.handle ?? submission.socialHandle
+  const busy = checking || isValidating
+  const status = check?.status === 'verified' ? 'Verified'
+    : check?.status === 'missing' ? 'Mogging link missing'
+    : check?.reason === 'no_tracking_link' ? 'No active Mogging tracking link'
+    : check ? 'Could not verify'
+    : data?.unavailable ?? (error ? 'Check failed' : 'Checking…')
+
+  async function recheck() {
+    setChecking(true)
+    try {
+      await onRecheck()
+    } catch {
+      toast.error('Could not recheck the bio link')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return <section aria-label="Link in bio" className="my-2 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm">
+    <div className="min-w-0" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="font-semibold">Link in bio</h3>
+        <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+          check?.status === 'verified' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')}>
+          {check?.status === 'verified' ? <BadgeCheck className="size-3.5" aria-hidden="true" /> : <AlertTriangle className="size-3.5" aria-hidden="true" />}
+          {status}
+        </span>
+      </div>
+      <p className="mt-1 break-words text-xs text-zinc-600">
+        {handle ? `@${handle} · ` : ''}{submission.platform}
+        {check ? <> · Checked <time dateTime={check.checkedAt}>{bioCheckDate.format(new Date(check.checkedAt))} PT</time></> : null}
+      </p>
+    </div>
+    {!data?.unavailable && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void recheck()}>
+      {busy ? 'Checking…' : 'Check again'}
+    </Button>}
+  </section>
 }

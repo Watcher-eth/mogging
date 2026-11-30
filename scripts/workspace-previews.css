@@ -1,0 +1,178 @@
+* { box-sizing: border-box; }
+body { margin: 0; }
+.card {
+  --ink: #17191c;
+  --muted: #505963;
+  --accent: #008ecc;
+  --rule: #182b441a;
+  --paper: #fff;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 1200px;
+  height: 630px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Allo, sans-serif;
+}
+header, footer {
+  position: absolute;
+  left: 68px;
+  right: 68px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+header { top: 47px; font-size: 24px; }
+header span { display: flex; align-items: center; gap: 12px; }
+header span:last-child { color: var(--muted); }
+header img { width: 38px; height: 38px; border-radius: 10px; }
+footer { bottom: 35px; border-top: 1px solid var(--rule); padding-top: 15px; font-size: 20px; color: var(--muted); }
+.copy {
+  position: absolute;
+  left: 68px;
+  top: 50%;
+  z-index: 2;
+  width: 570px;
+  transform: translateY(-50%);
+}
+.copy h1 { margin: 0; font-size: 76px; font-weight: 570; line-height: .99; letter-spacing: -.05em; text-wrap: balance; }
+.copy p { max-width: 480px; margin: 19px 0 0; color: var(--muted); font-size: 27px; letter-spacing: -.023em; line-height: 1.22; text-wrap: pretty; }
+.art { position: absolute; inset: 0; z-index: 1; }
+
+.creator-portal { background: radial-gradient(ellipse at 66% 24%, #e9f1f6, #fff 64%); }
+.creator-portal .copy { top: auto; bottom: 116px; transform: none; }
+.creator-portal h1 { font-size: 91px; }
+.portrait-cluster { position: absolute; left: 382px; top: 83px; width: 730px; height: 371px; }
+.portrait {
+  position: absolute;
+  border-radius: 50%;
+  border: 5px solid #fff;
+  box-shadow: 0 16px 28px #23334332;
+  object-fit: cover;
+  object-position: 50% 29%;
+}
+.portrait-left { width: 188px; height: 188px; left: 2px; top: 14px; }
+.portrait-main { width: 303px; height: 303px; left: 184px; top: 32px; background: #dddce0; }
+.portrait-right { width: 245px; height: 245px; left: 447px; top: 86px; }
+.portrait-mark {
+  position: absolute; left: 430px; top: 266px;
+  display: grid; place-items: center;
+  width: 69px; height: 69px; border-radius: 50%;
+  background: #fff; color: #063648; box-shadow: 0 7px 20px #182b4433;
+}
+
+.creator-studio, .reliability {
+  --ink: #f7f9fb; --muted: #b3c1ce; --rule: #d4e8ff2b;
+  background: radial-gradient(ellipse at 91% 60%, #1d3b4d 0%, #101d27 44%, #080e15 83%);
+}
+.creator-studio .copy { width: 470px; }
+.creator-studio h1 { font-size: 94px; text-wrap: initial; }
+.creator-studio p { width: 345px; }
+.frames { position: absolute; left: 602px; top: 110px; width: 535px; height: 386px; }
+.frame {
+  position: absolute; width: 193px; height: 343px; object-fit: cover;
+  border: 5px solid #fff; border-radius: 23px; background: #fff;
+  box-shadow: 0 20px 36px #17233745;
+}
+.frame:nth-child(1) { left: 4px; top: 57px; transform: rotate(-13deg); }
+.frame:nth-child(2) { left: 160px; top: 0; z-index: 1; transform: rotate(1deg); }
+.frame:nth-child(3) { left: 322px; top: 33px; transform: rotate(13deg); }
+.creator-studio .frame { border-color: #ffffffda; box-shadow: 0 22px 48px #0007; }
+
+.creator-video-studio { background: radial-gradient(ellipse at 78% 46%, #dbeaf5, #f4f8fa 39%, #fff 73%); }
+.creator-video-studio .copy { top: 172px; transform: none; }
+.creator-video-studio h1 { font-size: 86px; }
+
+.creator-video-studio .frames { top: 121px; left: 667px; width: 460px; }
+.creator-video-studio .frame { transform: none; border-width: 4px; box-shadow: 0 12px 26px #25364b33; }
+.creator-video-studio .frame:nth-child(1), .creator-video-studio .frame:nth-child(3) { left: 261px; width: 158px; height: 173px; border-radius: 17px; object-position: center 35%; }
+.creator-video-studio .frame:nth-child(1) { top: 6px; }
+.creator-video-studio .frame:nth-child(2) { left: 29px; top: 0; width: 211px; height: 376px; border-color: #121923; }
+.creator-video-studio .frame:nth-child(3) { top: 197px; }
+
+.creator-cta-studio { background: linear-gradient(103deg, #fff 46%, #f3f7f8 74%, #e8f2f9); }
+.cta-art { position: absolute; inset: 0; }
+.cta-face {
+  position: absolute; right: 75px; top: 85px; width: 494px; height: 475px;
+  object-fit: contain; mask-image: linear-gradient(black 71%, transparent 99%);
+}
+.cta-notification {
+  position: absolute; top: 418px; right: 120px; width: 350px; padding: 15px 18px;
+  border-radius: 25px; border: 1px solid #fff;
+  background: #f7fafbe8; box-shadow: 0 14px 36px #1a354540;
+  display: flex; align-items: center; gap: 13px;
+}
+.cta-notification img { width: 45px; height: 45px; border-radius: 12px; }
+.cta-notification strong, .cta-notification span { display: block; }
+.cta-notification strong { font-size: 22px; font-weight: 650; }
+.cta-notification span { color: #424b55; font-size: 21px; }
+
+.creator-campaigns .copy { top: 154px; width: 100%; left: 0; text-align: center; transform: none; }
+.creator-campaigns p { max-width: none; }
+.milestones { position: absolute; inset: 0; }
+.milestone-texture {
+  position: absolute; top: -278px; left: 0; width: 1200px; height: 910px; object-fit: cover;
+  opacity: .17; mask-image: linear-gradient(black 23%, transparent 66%);
+}
+.milestone-track {
+  position: absolute; left: 260px; right: 260px; top: 358px; height: 92px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.milestone-track::before { content: ""; position: absolute; inset: 45px 25px auto; height: 2px; background: linear-gradient(90deg, #d0e4ee, #68cff6, #00a8ef); }
+.milestone-track div {
+  position: relative; display: grid; place-items: center; width: 85px; height: 85px; border-radius: 50%;
+  border: 1px solid #d6eaf4; color: #087bad; background: #f0faff;
+}
+.milestone-track div:last-child { background: #007cb4; color: white; border-color: #007cb4; }
+
+.creator-submissions { background: radial-gradient(ellipse at 78% 51%, #f3f0eb, #fff 64%); }
+.creator-submissions .frames { left: 654px; top: 117px; }
+.creator-submissions .frame:nth-child(1) { left: 7px; top: 40px; transform: rotate(-14deg); }
+.creator-submissions .frame:nth-child(2) { left: 94px; transform: rotate(-1deg); }
+.creator-submissions .frame:nth-child(3) { left: 181px; top: 39px; transform: rotate(13deg); }
+.status {
+  position: absolute; top: 407px; right: 151px; z-index: 2; background: #1794c8; color: white;
+  border: 5px solid #fff; border-radius: 50%; width: 69px; height: 69px; display: grid; place-items: center;
+}
+.creator-earnings { background: radial-gradient(ellipse at 79% 59%, #fff0c9, #fff8e9 34%, #fff 75%); }
+.creator-earnings h1 { font-size: 83px; }
+.wallet { position: absolute; right: 93px; top: 106px; width: 405px; height: 405px; object-fit: contain; mix-blend-mode: multiply; }
+.creator-progress { background: linear-gradient(125deg, #fff 38%, #ecf6fb); }
+.creator-progress .chart { top: 159px; }
+
+.chart {
+  position: absolute; left: 649px; right: 68px; top: 154px; height: 320px;
+  color: var(--accent);
+}
+.chart-icon {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  width: 68px; height: 68px; border-radius: 19px;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.plot {
+  position: absolute; width: 100%; height: 255px; left: 0; bottom: 0; overflow: visible;
+  border-radius: 9px;
+  background: repeating-linear-gradient(to bottom, transparent 0 49px, var(--rule) 49px 50px);
+}
+.trace { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+.trace.muted { opacity: .35; stroke-dasharray: 8 9; }
+.node { fill: var(--paper); stroke: currentColor; stroke-width: 4.5; }
+.analytics .copy { width: 550px; }
+.analytics .copy h1 { font-size: 82px; }
+.analytics .copy p { max-width: 460px; }
+.analytics:not(.reliability) { background: radial-gradient(ellipse at 88% 45%, color-mix(in srgb, var(--accent) 12%, white) 0%, #fff 69%); }
+.analytics.overview .copy { top: 125px; width: 850px; transform: none; }
+.analytics.overview .copy h1 { font-size: 91px; }
+.analytics.overview .copy p { max-width: 560px; }
+.overview .chart { left: 67px; right: 70px; top: 309px; height: 216px; }
+.overview .chart-icon { left: auto; right: 0; top: -125px; width: 76px; height: 76px; }
+.overview .plot { height: 216px; }
+.reliability .chart { color: #83defb; }
+.reliability .chart-icon { color: #b8edff; }
+.attribution .copy h1 { font-size: 68px; }
+.attribution .chart { top: 160px; }
+.chart-bars .plot, .chart-receipt .plot, .chart-checks .plot, .chart-cohorts .plot,
+.chart-funnel .plot, .chart-rings .plot, .chart-balance .plot { background: none; }

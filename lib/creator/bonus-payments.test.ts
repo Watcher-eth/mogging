@@ -57,3 +57,21 @@ test('campaign transfers retain existing post awards without a second award or c
  expect(bonusTargetPayments([{ ...prior, bonusKey: 'million:1500' }], 'million', 'campaign')).toEqual([])
  for (const status of ['paid', 'cancelled'] as const) expect(reviewAudienceBonuses(reviewPost, [{ ...prior, status }])).toEqual([])
 })
+
+
+test('Xeyynn audience awards are excluded from admin review estimates', () => {
+ expect(reviewAudienceBonuses({ ...reviewPost, creatorProfileId: 'a4ebf114-15a8-42b2-ac61-134690ef1db0' }, [])).toEqual([])
+})
+
+test('replacement reviews need all verified evidence and show a single $5 award', () => {
+  const sprintTerms = { ...reviewPost.sprintTerms, replacementPolicy: 'nov14-2026' as const }
+  const post = { ...reviewPost, sprintTerms, adminViewCountThreshold: 100_001, adminUsAudiencePercent: 50 }
+  const evidence = { viewerRatio: 0.65, bioVerified: true }
+  expect(reviewAudienceBonuses(post, [], evidence)).toEqual([{ subject: 'audience:new-post', cents: 500, label: 'Audience excellence' }])
+  expect(reviewAudienceBonuses(post, [])).toEqual([])
+  expect(reviewAudienceBonuses({ ...post, adminViewCountThreshold: 100_000 }, [], evidence)).toEqual([])
+  expect(reviewAudienceBonuses({ ...post, adminUsAudiencePercent: 49.99 }, [], evidence)).toEqual([])
+  expect(reviewAudienceBonuses(post, [], { ...evidence, viewerRatio: 0.649 })).toEqual([])
+  expect(reviewAudienceBonuses(post, [], { ...evidence, bioVerified: false })).toEqual([])
+  expect(reviewAudienceBonuses(post, [{ ...ownedAward, bonusKey: 'audience:new-post:1000', status: 'paid' }], evidence)).toEqual([])
+})

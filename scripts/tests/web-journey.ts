@@ -101,15 +101,37 @@ try{
  await event('onboard-a', 'onboarding_step_completed', 3, { ...onboard, step: 'upload' })
  await event('onboard-a', 'paywall_viewed', 4, onboard)
  await event('onboard-a', 'checkout_completed', 5, { ...onboard, ...payment }, 'server', 'cs_test_onboard', null, 'stripe_verified')
+ const finding = { ...experiment('f', 'treatment'), paywall_experiment_id: 'fixture_finding', paywall_experiment_kind: 'onboarding', paywall_experiment_focus: 'scan_value' }
+ await event('find-a', 'onboarding_interaction', 1, { ...finding, action: 'experiment_entered' })
+ await event('find-b', 'onboarding_interaction', 1, { ...finding, paywall_experiment_unit: '9'.repeat(32), action: 'experiment_entered' })
+ await event('find-a', 'photo_preparation_completed', 2, { ...finding, step: 'capture.front' })
+ await event('find-a', 'onboarding_interaction', 3, { ...finding, action: 'finding_ready' })
+ await event('find-a', 'onboarding_interaction', 3.5, { ...finding, action: 'finding_visible' })
+ await event('find-a', 'onboarding_interaction', 4, { ...finding, action: 'unlock_tapped' })
+ await event('find-a', 'paywall_viewed', 4, { ...finding, placement: 'manual' })
+ await event('find-a', 'checkout_completed', 5, { ...finding, ...payment, mode: 'payment' }, 'server', 'cs_test_finding', null, 'stripe_verified')
  const experimentSql = new PgDialect().sqlToQuery(paywallExperimentCTEs('2026-10-02T02:00:00Z'))
  const rows = await db.unsafe(`with ${experimentSql.sql} select * from paywall_experiments`, experimentSql.params as any[])
  const a = rows.find(row => row.kind === 'length' && row.arm === 'control' && row.browser === 'all')!
- const b = rows.find(row => row.arm === 'treatment' && row.browser === 'all')!
+ const b = rows.find(row => row.kind === 'length' && row.arm === 'treatment' && row.browser === 'all')!
  assert.deepEqual([a.exposed, a.mature, a.tapped, a.checkouts, a.paid, a.first_charge_usd_cents].map(Number), [1, 1, 1, 1, 1, 1799])
  assert.deepEqual([b.exposed, b.mature, b.checkout_failures, b.paid].map(Number), [2, 1, 1, 0])
  assert(rows.some(row => row.arm === 'treatment' && row.browser === 'tiktok' && Number(row.mature) === 1))
- const onboarding = rows.find(row => row.kind === 'onboarding' && row.browser === 'all')!
+ const onboarding = rows.find(row => row.focus === 'entry' && row.browser === 'all')!
  assert.equal(onboarding.focus, 'entry')
  assert.deepEqual([onboarding.exposed, onboarding.capture_reached, onboarding.photo_ready, onboarding.paywall_reached, onboarding.paid].map(Number), [2, 1, 1, 1, 1])
+ const preview = rows.find(row => row.focus === 'scan_value' && row.browser === 'all')!
+ assert.deepEqual([preview.mature, preview.photo_ready, preview.finding_ready, preview.finding_visible, preview.voluntary_unlock,
+   preview.automatic_paywall, preview.paid].map(Number), [2, 1, 1, 1, 1, 0, 1])
+ const value = { ...experiment('f', 'treatment'), paywall_experiment_id: 'fixture_value', paywall_experiment_kind: 'value' }
+ await event('value-a', 'paywall_plan_viewed', 10, value, 'web', 'first')
+ await event('value-a', 'protocol_task_completed', 40, {}, 'web', 'first')
+ await event('value-a', 'course_lesson_completed', 120, {}, 'web', 'return')
+ await event('value-a', 'report_viewed', 3000, {}, 'web', 'later')
+ await event('other-browser', 'protocol_task_completed', 20, {}, 'web', 'first')
+ const valueSql = new PgDialect().sqlToQuery(paywallExperimentCTEs('2026-10-10T00:00:00Z'))
+ const [valueRow] = await db.unsafe(`with ${valueSql.sql} select * from paywall_experiments where kind='value' and browser='all'`, valueSql.params as any[])
+ assert.deepEqual([valueRow.mature, valueRow.first_session_tasks, valueRow.returned_24h,
+   valueRow.mature_days_1_to_7, valueRow.returned_days_1_to_7].map(Number), [1, 1, 1, 1, 1])
  console.log('PASS: browser-level paywall experiments, verified positive payments only, duplicate receipts, 24-hour maturity and browser diagnostics')
 }finally{await db.end()}

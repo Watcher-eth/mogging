@@ -363,3 +363,25 @@ test('invalid or inconsistent retainer agreements cannot silently create an unre
   const valid = creatorRetainerTerms(original,retainerAgreement,retainerStart)
   expect(sprintTermsSchema.safeParse({...valid,milestones:[{views:0,amountCents:5000}]}).success).toBe(false)
 })
+
+test('saved replacement rules drop one audience tier, then apply the missing-bio reduction', () => {
+  const base = {
+    ...terms, minimumTier1Percent: 15,
+    milestones: [{ views: 100_000, amountCents: 2000, audienceRates: [
+      { audiencePercent: 15, amountCents: 900 }, { audiencePercent: 22.5, amountCents: 1300 },
+      { audiencePercent: 32, amountCents: 2000 }, { audiencePercent: 40, amountCents: 2000 },
+    ] }],
+  }
+  const rules = [
+    'If Total Viewers are under 45% of Views, drop one tier. Tier C drops to $0.',
+    'A missing bio link reduces the milestone payout by 15%.',
+  ]
+  const policy = sprintTermsSchema.parse({ ...base, rules })
+  const evidence = { viewerRatio: 0.449, missingBio: true }
+  expect(sprintPayoutCents(policy, 100_000, 50, evidence)).toBe(1105)
+  expect(sprintPayoutCents(policy, 100_000, 30, evidence)).toBe(765)
+  expect(sprintPayoutCents(policy, 100_000, 15, evidence)).toBe(0)
+  expect(sprintPayoutCents(policy, 100_000, 50, { ...evidence, viewerRatio: 0.45 })).toBe(1700)
+  expect(sprintPayoutCents(policy, 100_000, 50)).toBe(2000)
+  expect(sprintPayoutCents(base, 100_000, 50, evidence)).toBe(2000)
+})

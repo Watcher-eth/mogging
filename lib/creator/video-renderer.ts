@@ -256,7 +256,7 @@ export async function prepareVideo(compositionValue: VideoComposition, images: G
       mockReport: { category: scene.source.report ? { ...scene.source.report, score: scene.source.metricScore, features: scene.source.report.features.map(feature => ({ ...feature })) } : buildMockOverallCategory(String(scene.source.currentScore), {}), scroll: 0 },
     }
     const original = source && decoded.get(source.id)
-    const useOriginal = source?.purpose === 'reference' || options.keepPortraitBackground || (scene.source.overlay === 'face-map' && !scene.editorial && !scene.study && !scene.photoStudy)
+    const useOriginal = source?.purpose === 'reference' || scene.presentation?.kind === 'story-photos' || options.keepPortraitBackground || (scene.source.overlay === 'face-map' && !scene.editorial && !scene.study && !scene.photoStudy)
     // The optional cutout can depend on model assets. Keep the portrait
     // and continue the guide if the model is unavailable or slow to start.
     const cutout = composition.privateStudy && scene.studyCutout && source && source.purpose !== 'reference' && original
@@ -297,10 +297,13 @@ export async function prepareVideo(compositionValue: VideoComposition, images: G
       asset.metricStartMs = scenes.get(previousScene.id)?.metricStartMs ?? previousScene.startMs
     }
     if (scene.presentation && source) {
-      asset.presentationPhotos = [await featurePhoto(source.id), ...await Promise.all(scene.presentation.imageIds.map(async id => {
+      const editorialPhoto = (id: string) => scene.presentation?.kind === 'story-photos'
+        ? Promise.resolve({ image: decoded.get(id)!, landmarks: imageById.get(id)?.landmarks })
+        : featurePhoto(id)
+      asset.presentationPhotos = [await editorialPhoto(source.id), ...await Promise.all(scene.presentation.imageIds.map(async id => {
         if (['device', 'document-lift', 'reference-hinge'].includes(scene.presentation!.kind)) return { image: decoded.get(id)!, landmarks: null }
         const label = /three-quarter/.test(id) ? 'Three-quarter' : /profile/.test(id) ? 'Profile' : undefined
-        return { ...await featurePhoto(id), label }
+        return { ...await editorialPhoto(id), label }
       }))]
     }
     scenes.set(scene.id, asset)
@@ -1183,7 +1186,7 @@ function drawSceneChrome(ctx: CanvasRenderingContext2D, prepared: PreparedVideo,
   const reportCaption = scene.source.kind === 'report' || scene.source.kind === 'screen'
   const photoCaption = scene.source.kind === 'portrait' && !scene.editorial && !scene.study && !scene.photoStudy && scene.source.overlay === 'face-map'
   if (hasCaption(scene) || scene.source.kind === 'explainer' || reportCaption) {
-    const captionOnImage = Boolean(asset.anatomyRegistration) || scene.source.kind === 'screen' || photoCaption || scene.source.kind === 'report' && (mockReportHeroHeight - reportMotion(scene, asset, localMs, reduced).scroll) * W / mockReportSize.width > 220
+    const captionOnImage = Boolean(asset.anatomyRegistration) || scene.source.kind === 'screen' || photoCaption || scene.presentation?.kind === 'story-photos' || scene.source.kind === 'report' && (mockReportHeroHeight - reportMotion(scene, asset, localMs, reduced).scroll) * W / mockReportSize.width > 220
     const ink = reportCaption ? '#171a20' : captionOnImage ? '#fff' : scene.source.kind === 'explainer' ? explainerPalette(explainerTone(scene.graphic!)).ink : '#000'
     if (!measuring) {
       if (reportCaption) drawCaptionBackdrop(ctx, { edge: 'bottom', role: 'report', tint: 'light', height: H-reportCaptionFrame.y+64, theme: prepared.composition.theme })

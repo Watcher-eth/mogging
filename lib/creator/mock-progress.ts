@@ -32,7 +32,7 @@ export function progressHistory(metric: Pick<ProgressMetric, 'score' | 'maximum'
     return [0.9, 0.94, 0.93, 0.98, 1].map(factor => Math.round(clamp(metric.score * factor, metric.maximum) * 10) / 10);
 }
 export const mockProgressScrollMax = 890;
-export function drawMockProgress(ctx: CanvasRenderingContext2D, data: MockProgress, width: number, height: number, time: number, entryTime: (id: string, top: number, height: number) => number = () => time) {
+export function drawMockProgress(ctx: CanvasRenderingContext2D, data: MockProgress, width: number, height: number, time: number, entryTime: (id: string, top: number, height: number) => number = () => time, hideGauge = false) {
     const w = 390, h = 844;
     const revealAt = (id: string, top: number, height: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, entryTime(id, top, height)) / 1200), 3);
     ctx.save();
@@ -51,7 +51,7 @@ export function drawMockProgress(ctx: CanvasRenderingContext2D, data: MockProgre
     text(ctx, 'New', 324, 75, 14, 700);
     stroke(ctx, [[305, 82], [315, 82]], ink);
     stroke(ctx, [[310, 77], [310, 87]], ink);
-    drawProgressGauge(ctx, clamp(data.score) * revealAt('overall', 126, 270), 22, 126, 346);
+    if (!hideGauge) drawProgressGauge(ctx, clamp(data.score) * revealAt('overall', 126, 270), 22, 126, 346);
     text(ctx, `Last Evaluation: ${data.date}`, 24, 408, 12, 400, '#767f8b');
     text(ctx, '↗', 352, 408, 14, 500, '#737b85');
     ctx.strokeStyle = '#ffffff1d';
@@ -166,6 +166,70 @@ export function drawProgressGauge(ctx: CanvasRenderingContext2D, score: number, 
     text(ctx, 'Overall score', size / 2, size * .34 + size * 75 / 365 + 4, size * 15 / 365, 400, '#9ba5b2', true);
     ctx.restore();
 }
+const spotlightDuration = 9400;
+const spotlightEase = (value: number) => {
+    const t = Math.min(1, Math.max(0, value));
+    return t * t * (3 - 2 * t);
+};
+
+export function drawProgressSpotlight(ctx: CanvasRenderingContext2D, score: number, elapsed: number) {
+    const phase = elapsed % spotlightDuration;
+    const lift = spotlightEase((phase - 1450) / 1050) * (1 - spotlightEase((phase - 7550) / 1100));
+    if (!lift) return false;
+    const chart = spotlightEase((phase - 2880) / 600) * (1 - spotlightEase((phase - 6650) / 650));
+    const trend = spotlightEase((phase - 3700) / 1650);
+    ctx.save();
+    ctx.textBaseline = 'top';
+    ctx.translate(195, 126 - lift * 180);
+    ctx.scale(1 + lift * .6, 1 + lift * .6);
+    ctx.translate(-173, 0);
+    ctx.globalAlpha = lift;
+    box(ctx, 16 - 6 * chart, 5 + 36 * chart, 314 + 12 * chart, 314 - 83 * chart,
+        157 - 131 * chart, '#111316', '#ffffff1c');
+
+    ctx.globalAlpha = Math.max(0, 1 - chart * 2.4);
+    if (ctx.globalAlpha > 0) drawProgressGauge(ctx, score, 0, 0, 346);
+    ctx.globalAlpha = Math.max(0, (chart - .45) / .55);
+    if (ctx.globalAlpha > 0) drawSpotlightHistory(ctx, score, trend);
+    ctx.restore();
+    return true;
+}
+
+function drawSpotlightHistory(ctx: CanvasRenderingContext2D, score: number, trend: number) {
+    const history = progressHistory({ score, maximum: 10 });
+    const baseline = history[0];
+    const latest = history.at(-1)!;
+    const previous = history.at(-2)!;
+    const domain = Math.max(.8, latest - baseline + .25);
+    const relative = (value: number) => value - baseline + .08;
+    const left = 45, right = 301, top = 143, height = 66;
+    const step = (right - left) / (history.length - 1);
+    const previousX = right - step;
+    const y = (value: number) => top + height - relative(value) / domain * height;
+    const current = previous + (latest - previous) * trend;
+
+    text(ctx, 'Overall progress', left, 65, 13, 600, '#9daab5');
+    text(ctx, `${current.toFixed(1)} / 10`, left, 84, 29, 600);
+    text(ctx, `+${(current - baseline).toFixed(1)} since first scan`, 206, 94, 11, 600, '#e2c39c');
+    for (const guide of [top, top + height / 2, top + height]) {
+        stroke(ctx, [[left, guide], [right, guide]], '#ffffff16');
+    }
+    drawTrend(ctx, history.slice(0, -1).map(relative), left, top, previousX - left, height, '#8b929d', 1, domain);
+    const dotX = previousX + step * trend;
+    const dotY = y(current);
+    stroke(ctx, [[previousX, y(previous)], [dotX, dotY]], '#e2c39c');
+    ctx.fillStyle = '#e2c39c33';
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2c39c';
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 3, 0, Math.PI * 2);
+    ctx.fill();
+    text(ctx, 'First scan', left, 229, 11, 500, muted);
+    text(ctx, 'Latest scan', right - 57, 229, 11, 500, muted);
+}
+
 function drawTrend(ctx: CanvasRenderingContext2D, points: number[], x: number, y: number, w: number, h: number, color: string, reveal: number, max: number) {
     ctx.save();
     ctx.beginPath();

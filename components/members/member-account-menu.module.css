@@ -47,3 +47,10 @@
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: #f9fafb; backdrop-filter: none; }
 }
+
+.accountSection { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid #eceef1; }
+.accountSection h3 { color: #191c21; font-size: 13px; font-weight: 650; }
+.accountSection p { color: #606570; font-size: 12px; line-height: 1.45; }
+.accountSection .error { color: #b12930; }
+.billingItem { display: grid; gap: 7px; }
+.secondary[data-danger] { color: #b12930; }

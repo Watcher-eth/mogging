@@ -1,0 +1,55 @@
+{
+  "images": [
+    {
+      "id": "moglabs-alexa-eyeliner-wing-0",
+      "name": "moglabs alexa eyeliner wing 0",
+      "dataUrl": "/creator/stories/alexa-demie/moglabs-alexa-eyeliner-wing-0.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-alexa-eyeliner-wing-1",
+      "name": "moglabs alexa eyeliner wing 1",
+      "dataUrl": "/creator/stories/alexa-demie/moglabs-alexa-eyeliner-wing-1.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-alexa-eyeliner-wing-2",
+      "name": "moglabs alexa eyeliner wing 2",
+      "dataUrl": "/creator/stories/alexa-demie/moglabs-alexa-eyeliner-wing-2.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-alexa-eyeliner-wing",
+  "title": "Where Alexa Demie’s Eyeliner Wing Takes Over",
+  "kind": "feature-story",
+  "recording": "/creator/stories/alexa-demie/moglabs-alexa-eyeliner-wing-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-alexa-eyeliner-wing-0",
+    "moglabs-alexa-eyeliner-wing-1",
+    "moglabs-alexa-eyeliner-wing-2"
+  ],
+  "portraitImageIds": [
+    "moglabs-alexa-eyeliner-wing-0",
+    "moglabs-alexa-eyeliner-wing-1",
+    "moglabs-alexa-eyeliner-wing-2"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-alexa-eyeliner-wing-0",
+    "comparisonId": "moglabs-alexa-eyeliner-wing-1",
+    "topic": "eyes",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

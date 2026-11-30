@@ -132,6 +132,7 @@ export function applyNarratedEvidence(composition: VideoComposition, images: Gen
     if ((qoves && index === composition.scenes.length - 1 && scene.source.kind === 'report') || scene.sculpture || scene.documentary?.kind === 'media' || isVideoInvitation(cue) || ['cta', 'product'].includes(cue?.section?.role ?? '')) {
       return scene
     }
+    if (scene.presentation?.kind === 'story-photos') return scene
     const text = scene.narration
     const scoreEvidence = Boolean(scene.scoreCallouts?.length)
     const returning = !scoreEvidence && active && returnPair.exec(text)

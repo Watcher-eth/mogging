@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter } from 'next/router'
+import { MoggingIcon } from '@/components/ui/mogging-icon'
 import { ChevronDown, FileText, Loader2, LogOut, Pencil, Plus } from '@/components/ui/mogging-glyphs'
 import useSWR from 'swr'
 import useSWRImmutable from 'swr/immutable'
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { apiGet, ApiClientError } from '@/lib/api/client'
 import type { HairColor, SkinColor } from '@/lib/appearance/types'
 import { toast } from 'sonner'
+const MemberSettingsDialog = dynamic(() => import('@/components/members/member-account-menu').then(module => module.MemberSettingsDialog))
 const SidebarProvider = dynamic(() => import('@/components/ui/sidebar').then(module => module.SidebarProvider))
 const EditProfileDialog = dynamic(() => import('./profile-dialogs').then(module => module.EditProfileDialog))
 const ProfileSetupDialog = dynamic(() => import('./profile-dialogs').then(module => module.ProfileSetupDialog))
@@ -73,22 +75,23 @@ export function AppShell({ children }: AppShellProps) {
   const { data: session, status } = useSession()
   const router = useRouter()
   const desktop = useDesktop()
-  const desktopLanding = router.pathname === "/" && desktop
+  const desktopLanding = router.pathname === "/" && desktop && process.env.NODE_ENV !== "production" && Boolean(router.query.landing_preview)
   const homepage = router.pathname === '/'
-  const Content = homepage ? 'div' : 'main'
   const pendingAuthRedirect = getSafeAuthRedirect(router.query.next)
   const memberPreview = process.env.NODE_ENV === 'development' && router.pathname === '/__member-preview'
   const creatorRoute = router.pathname === '/creator' || router.pathname.startsWith('/creator/')
   const creatorSetup = router.pathname === '/creator/setup'
   const creatorSupport = router.pathname === '/creator/support' || router.pathname === '/creator/__support-demo'
   const creatorReferral = router.pathname === '/r/[slug]'
-  const creatorSignIn = router.pathname.startsWith('/creator') && status === 'unauthenticated'
+  const creatorSignIn = creatorRoute && status === 'unauthenticated'
+  const Content = homepage || (creatorRoute && !creatorSignIn) ? 'div' : 'main'
   const pwaHome = router.pathname === '/app/home'
   const pwaScan = router.pathname === '/analysis' && router.query.from === 'app'
   const paidAnalysis = router.pathname === '/analysis' && (router.query.checkout === 'success' || Boolean(router.query.analysisId))
   const immersive = pwaHome || router.pathname === '/__analysis-v2-report-preview' || router.pathname === '/' || router.pathname === '/analysis' || router.pathname === '/leaderboard' || router.pathname === '/battle' || router.pathname === '/app' || router.pathname === '/app/handoff'
   const [loginOpen, setLoginOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [anonymousProfileOpen, setAnonymousProfileOpen] = useState(false)
   const [profileSetupOpen, setProfileSetupOpen] = useState(false)
@@ -228,6 +231,10 @@ export function AppShell({ children }: AppShellProps) {
                     >
                       Your Analysis
                     </AccountMenuButton>
+                    {(membership?.active || memberPreview) && <AccountMenuButton
+                      icon={<MoggingIcon name="settings" size={16} />}
+                      onClick={() => { setAccountOpen(false); setSettingsOpen(true) }}
+                    >Settings</AccountMenuButton>}
                     <AccountMenuButton
                       icon={<LogOut className="size-4" aria-hidden="true" />}
                       onClick={() => signOut({ callbackUrl: '/' })}
@@ -262,12 +269,13 @@ export function AppShell({ children }: AppShellProps) {
             )}
       </AppHeader> : null}
 
-      <Content className={creatorSignIn || creatorSetup || creatorReferral ? 'flex w-full flex-1 flex-col' : creatorRoute ? 'mx-auto flex w-full max-w-[var(--workspace-max)] flex-1 flex-col' : immersive ? 'w-full' : 'public-frame public-gutters py-8'}>
+      <Content className={creatorRoute || creatorReferral ? 'flex w-full flex-1 flex-col' : immersive ? 'w-full' : 'public-frame public-gutters py-8'}>
         {creatorRoute && !creatorSignIn && !creatorSetup ? <SidebarProvider className="min-h-0 flex-1 flex-col">{children}</SidebarProvider> : children}
       </Content>
 
-      {!homepage && !creatorSetup && !creatorReferral && !creatorSupport && !pwaHome ? <PublicFooter /> : null}
+      {!homepage && router.pathname !== '/creator/messages' && !creatorSetup && !creatorReferral && !creatorSupport && !pwaHome ? <PublicFooter /> : null}
 
+      {settingsOpen && <MemberSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />}
       <LoginDialog
         open={loginOpen}
         onOpenChange={setLoginOpen}

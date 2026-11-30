@@ -55,7 +55,8 @@ export function validateProductionScript(value: unknown): VideoScript {
   const mentions = script.cues.filter(cue => mentionsBrand(cue.text)).length
   const required = elapsed > 45000 ? 3 : 2
   if (earlyScore && mentions < required) throw new Error(`This cut needs ${required} distinct, natural Mogging mentions, including its CTA.`)
-  if (!earlyScore && (mentions < 1 || mentions > 2)) throw new Error('Use one or two contextual Mogging mentions, tied to useful evidence or the closing invitation.')
+  const communityClose = /^(reply|comment)\b.+\bchance to get a free face scan\./i.test(script.cues.at(-1)!.text)
+  if (!earlyScore && ((mentions < 1 && !communityClose) || mentions > 2)) throw new Error('Use one or two contextual Mogging mentions, tied to useful evidence or the closing invitation.')
   return script
 }
 

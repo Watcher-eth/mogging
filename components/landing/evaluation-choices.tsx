@@ -1,4 +1,4 @@
-import { AndroidDownload, getAndroidDownloadUrl, useAndroidDevice } from './android-download'
+import { useAndroidDevice } from './android-download'
 import { usePhoneLayout } from '@/hooks/use-phone-layout'
 import Link from 'next/link'
 import { ScanFace } from '@/components/ui/mogging-glyphs'
@@ -8,7 +8,6 @@ import { useEffect, useState, type RefObject } from 'react'
 const pill = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-3 py-2 text-center text-xs font-semibold transition-[background-color,transform] active:scale-[0.98] motion-reduce:transform-none sm:px-5 sm:text-sm'
 const primaryPill = 'bg-zinc-950 px-5 text-white hover:bg-zinc-800'
 const secondaryPill = 'border border-zinc-200 bg-white text-zinc-950 hover:bg-zinc-100'
-const scanPill = `${pill} ${primaryPill}`
 
 export function EvaluationChoices({ track, webHref, storeHref = appStoreUrl, androidOnServer = false, preferAppStore = false }: {
   track?: (destination: 'app_store' | 'web_analysis') => void
@@ -19,15 +18,13 @@ export function EvaluationChoices({ track, webHref, storeHref = appStoreUrl, and
 }) {
   const desktop = !usePhoneLayout(true)
   const android = useAndroidDevice(androidOnServer)
-  const apkUrl = android ? getAndroidDownloadUrl() : null
-  const androidStore = apkUrl ? <AndroidDownload href={apkUrl} className={scanPill} /> : null
-  const storeFirst = Boolean(androidStore) || (!android && preferAppStore)
-  const store = androidStore ?? (!android ? (
+  const storeFirst = !android && preferAppStore
+  const store = !android ? (
     <a href={storeHref} onClick={() => track?.('app_store')}
       className={`${pill} ${storeFirst ? primaryPill : secondaryPill}`}>
       <AppleMark />Get the iPhone app
     </a>
-  ) : null)
+  ) : null
   return <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 whitespace-nowrap sm:gap-3">
     {storeFirst && store}
     <Link href={webHref ?? (desktop ? '/analysis' : '/analysis?entry=scan')} prefetch={false} onClick={() => track?.('web_analysis')}
@@ -61,7 +58,7 @@ export function StickyMobileScan({ hero, onStart, onDownload, androidOnServer, p
   </div>
 }
 
-function AppleMark() {
+export function AppleMark() {
   return (
     <svg
       viewBox="0 0 24 24"

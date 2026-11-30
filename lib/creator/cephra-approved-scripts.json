@@ -1,5 +1,2000 @@
 [
   {
+    "id": "morphius-jaw-neck-angle",
+    "title": "Why Does My Jawline Blend Into My Neck?",
+    "feature": "gonial-angle",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "reportPhoto": {
+      "id": "morphius-jaw-neck-angle-report",
+      "name": "morphius jaw neck angle report",
+      "dataUrl": "/creator/sculpture/voices/morphius-jaw-neck-angle-report.webp",
+      "width": 589,
+      "height": 723,
+      "status": "ready",
+      "landmarks": null
+    },
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Does your jawline fade into your neck? Watch this angle.",
+        "camera": "turn",
+        "treatment": "angle",
+        "action": "Does your jawline fade into your neck? Watch this angle.",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3133.3333333333335
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "In a level side photo, trace the line under your chin.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "In a level side photo, trace the line under your chin.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 2066.6666666666665
+        },
+        "durationMs": 2600.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Then follow the slope down the front of your neck.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "Then follow the slope down the front of your neck.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 66.66666666666697
+        },
+        "durationMs": 2466.6666666666665
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Those lines meet under the chin. Here’s what a tighter angle looks like.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "Those lines meet under the chin. Here’s what a tighter angle looks like.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1200
+        },
+        "durationMs": 3333.3333333333335
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Now watch the angle open.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Now watch the angle open.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 100
+        },
+        "durationMs": 1633.3333333333333
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "As that corner gets wider, the underside of the jaw flows into the neck.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "As that corner gets wider, the underside of the jaw flows into the neck.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 2266.666666666667
+        },
+        "durationMs": 4000.0
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "That softer outline is what you see from the side.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "That softer outline is what you see from the side.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 66.66666666666697
+        },
+        "durationMs": 2400.0
+      },
+      {
+        "id": "line-8",
+        "role": "demonstrate",
+        "text": "Compare the two. The nose, lips, and chin stayed in place.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Compare the two. The nose, lips, and chin stayed in place.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1066.666666666667
+        },
+        "durationMs": 2900.0
+      },
+      {
+        "id": "line-9",
+        "role": "demonstrate",
+        "text": "Try the same check with your head level and your jaw relaxed.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Try the same check with your head level and your jaw relaxed.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 2000
+        },
+        "durationMs": 3033.3333333333335
+      },
+      {
+        "id": "line-10",
+        "role": "demonstrate",
+        "text": "How defined does the line under your own jaw look?",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "How defined does the line under your own jaw look?",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1966.6666666666665
+        },
+        "durationMs": 2900.0
+      },
+      {
+        "id": "line-11",
+        "role": "close",
+        "text": "See how your proportions fit together in your report at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "See how your proportions fit together in your report at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3733.3333333333335
+      }
+    ],
+    "reportMetricId": "jaw.angle"
+  },
+  {
+    "id": "morphius-mouth-to-nose-width",
+    "title": "Is Your Mouth Narrow or Wide Compared With Your Nose?",
+    "feature": "mouth-width",
+    "categoryId": "mouth",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "reportPhoto": {
+      "id": "morphius-mouth-to-nose-width-report",
+      "name": "morphius mouth to nose width report",
+      "dataUrl": "/creator/sculpture/voices/morphius-mouth-to-nose-width-report.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Is your mouth narrow or wide compared with your nose?",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Is your mouth narrow or wide compared with your nose?",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2933.3333333333335
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Measure your mouth from corner to corner.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Measure your mouth from corner to corner.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1766.6666666666667
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Then measure across the widest part of your nose.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Then measure across the widest part of your nose.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2333.3333333333335
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Divide the first number by the second. On this model, the mouth is about one point six times as wide.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Divide the first number by the second. On this model, the mouth is about one point six times as wide.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5266.666666666667
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Lower that ratio, and the nose looks wider in comparison.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Lower that ratio, and the nose looks wider in comparison.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 1310.5263157894751
+        },
+        "durationMs": 3233.3333333333335
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "Raise it, and the mouth draws more attention.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Raise it, and the mouth draws more attention.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2433.3333333333335
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "Back at the starting ratio, check that both measurements come from the same straight-on photo.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Back at the starting ratio, check that both measurements come from the same straight-on photo.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 64.91228070175566
+        },
+        "durationMs": 4333.333333333333
+      },
+      {
+        "id": "line-8",
+        "role": "close",
+        "text": "Explore your proportions at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your proportions at Mogging.com.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3300.0
+      }
+    ],
+    "reportMetricId": "mouth.width"
+  },
+  {
+    "id": "morphius-midface-profile",
+    "title": "Can Your Nose Look Bigger Without Changing Size?",
+    "feature": "midface-projection",
+    "categoryId": "nose",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "reportPhoto": {
+      "id": "morphius-midface-profile-report",
+      "name": "morphius midface profile report",
+      "dataUrl": "/creator/sculpture/voices/morphius-midface-profile-report.webp",
+      "width": 1435,
+      "height": 2153,
+      "status": "ready",
+      "landmarks": null
+    },
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Can your nose look bigger without changing size?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "Can your nose look bigger without changing size?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2966.6666666666665
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Watch the spot just under the nose.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Watch the spot just under the nose.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2033.3333333333333
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Use this line from the brow as a reference.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Use this line from the brow as a reference.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1344.0860215053763
+        },
+        "durationMs": 2700.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "See the middle of the face move back?",
+        "camera": "pullback",
+        "treatment": "morph",
+        "action": "See the middle of the face move back?",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 41.93548387096689
+        },
+        "durationMs": 1933.3333333333333
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "That spot under the nose sits farther behind the line.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "That spot under the nose sits farther behind the line.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1011.8279569892456
+        },
+        "durationMs": 3233.3333333333335
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "The upper lip and cheek move back too.",
+        "camera": "pullback",
+        "treatment": "morph",
+        "action": "The upper lip and cheek move back too.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": -0.45,
+          "narrationTriggerMs": 359.13978494623734
+        },
+        "durationMs": 2033.3333333333333
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "The nose stands out more because the area around it moved.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "The nose stands out more because the area around it moved.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 153.76344086021345
+        },
+        "durationMs": 3666.6666666666665
+      },
+      {
+        "id": "line-8",
+        "role": "demonstrate",
+        "text": "Try it with a level side photo.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Try it with a level side photo.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1600.0
+      },
+      {
+        "id": "line-9",
+        "role": "close",
+        "text": "Explore your side profile at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your side profile at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5333.333333333333
+      }
+    ],
+    "reportMetricId": "nose.projection"
+  },
+  {
+    "id": "morphius-brow-gap-native",
+    "title": "Are Your Brows High or Low?",
+    "feature": "brow-height",
+    "categoryId": "brows",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Are your brows high or low? Watch the gap above the eye.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Are your brows high or low? Watch the gap above the eye.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2840.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Keep your forehead relaxed and look straight ahead.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Keep your forehead relaxed and look straight ahead.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2960.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Start at the pupil and go straight up to the brow.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Start at the pupil and go straight up to the brow.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2640.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Then compare that gap with the opening between your lids.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Then compare that gap with the opening between your lids.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 3240.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Raise the brow and the gap grows even though the eye opening stays the same.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Raise the brow and the gap grows even though the eye opening stays the same.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 600
+        },
+        "durationMs": 4080.0
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "On a different face, the same brow gap can look smaller next to a more open eye.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "On a different face, the same brow gap can look smaller next to a more open eye.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 1600
+        },
+        "durationMs": 4360.0
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "Try the comparison in a level photo with a relaxed expression.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Try the comparison in a level photo with a relaxed expression.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3560.0
+      },
+      {
+        "id": "line-8",
+        "role": "close",
+        "text": "Explore your eye area at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your eye area at Mogging.com.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2720.0
+      }
+    ],
+    "reportMetricId": "brows.eye-distance"
+  },
+  {
+    "id": "morphius-is-your-chin-recessed",
+    "title": "Is Your Chin Recessed?",
+    "feature": "chin-projection",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Is your chin recessed? You can check how far it projects with one line.",
+        "camera": "turn",
+        "treatment": "datum",
+        "action": "Is your chin recessed? You can check how far it projects with one line.",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4600.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Start with a level side photo. Find the dip at the top of your nose, just below your brow.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Start with a level side photo. Find the dip at the top of your nose, just below your brow.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5066.666666666667
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Imagine a vertical line dropping from that point. Find the front edge of your chin.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Imagine a vertical line dropping from that point. Find the front edge of your chin.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 4212.829097549841
+        },
+        "durationMs": 4866.666666666667
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "In this example, the chin sits just ahead of the line. Look at the gap between the two markers.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "In this example, the chin sits just ahead of the line. Look at the gap between the two markers.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1022.3131943387615
+        },
+        "durationMs": 5266.666666666667
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Now watch what happens when the chin moves behind the line.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Now watch what happens when the chin moves behind the line.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 1100.9526708263586
+        },
+        "durationMs": 3100.0
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "The nose and lips stay in place. Only the chin moves, so the change is easy to see.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "The nose and lips stay in place. Only the chin moves, so the change is easy to see.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 162.89605843859385
+        },
+        "durationMs": 4866.666666666667
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "Try the same check on your own side photo. Keep the camera level and your jaw relaxed.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Try the same check on your own side photo. Keep the camera level and your jaw relaxed.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 2544.5487749201043
+        },
+        "durationMs": 4966.666666666667
+      },
+      {
+        "id": "line-8",
+        "role": "demonstrate",
+        "text": "You can use the line to compare how your profile reads from the same angle.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "You can use the line to compare how your profile reads from the same angle.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 33.70263278039873
+        },
+        "durationMs": 4200.0
+      },
+      {
+        "id": "line-9",
+        "role": "close",
+        "text": "Explore your side profile at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your side profile at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4166.666666666667
+      }
+    ],
+    "reportMetricId": "jaw.projection"
+  },
+  {
+    "id": "morphius-profile-line",
+    "title": "How Your Chin Changes Your Side Profile",
+    "feature": "chin-projection",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "How much can your chin change the way your side profile looks?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "How much can your chin change the way your side profile looks?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4166.666666666667
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Look at the line from the nose to the chin.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Look at the line from the nose to the chin.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1011.3900100908172
+        },
+        "durationMs": 2266.6666666666665
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "With the chin farther back, your lips stand out and your lower face looks softer.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "With the chin farther back, your lips stand out and your lower face looks softer.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4600.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Bring the chin forward and the lower face looks more defined. Your lips stayed in the same spot.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Bring the chin forward and the lower face looks more defined. Your lips stayed in the same spot.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 385.55751765893035
+        },
+        "durationMs": 4833.333333333333
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "In an eye-level photo, see how your lips and chin balance each other.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "In an eye-level photo, see how your lips and chin balance each other.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3900.0
+      },
+      {
+        "id": "line-6",
+        "role": "close",
+        "text": "Explore your side profile at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your side profile at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3233.3333333333335
+      }
+    ],
+    "reportMetricId": "jaw.projection"
+  },
+  {
+    "id": "morphius-jaw-context",
+    "title": "Would a Wider Jaw Suit Your Face?",
+    "feature": "jaw-width",
+    "categoryId": "jaw",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Would a wider jaw suit your face?",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Would a wider jaw suit your face?",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1966.6666666666667
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Look at where the jaw corners sit under the cheeks.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Look at where the jaw corners sit under the cheeks.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2300.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "When those corners sit farther out, the sides of the face look straighter.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "When those corners sit farther out, the sides of the face look straighter.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3033.3333333333335
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "When they sit farther in, the face tapers toward the chin.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "When they sit farther in, the face tapers toward the chin.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2800.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Watch what happens when we widen just the jaw. The cheeks stay put, but that taper starts to disappear.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Watch what happens when we widen just the jaw. The cheeks stay put, but that taper starts to disappear.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5466.666666666667
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "Turn the same face and you can see exactly where the shape changed.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Turn the same face and you can see exactly where the shape changed.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3133.3333333333335
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "Try it with a straight-on photo. Do your jaw corners line up with your cheeks or sit inside them?",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Try it with a straight-on photo. Do your jaw corners line up with your cheeks or sit inside them?",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1740
+        },
+        "durationMs": 4833.333333333333
+      },
+      {
+        "id": "line-8",
+        "role": "close",
+        "text": "See your proportions at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "See your proportions at Mogging.com.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2466.6666666666665
+      }
+    ],
+    "reportMetricId": "jaw.width"
+  },
+  {
+    "id": "morphius-cheekbone-options",
+    "title": "What Changes the Look of Your Cheekbones?",
+    "feature": "cheek-projection",
+    "categoryId": "cheeks",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "What changes the look of low-set cheekbones?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "What changes the look of low-set cheekbones?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2520.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Watch where the light lands.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Watch where the light lands.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1680.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Highlight above, contour just below.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Highlight above, contour just below.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2640.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "See the lift?",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "See the lift?",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1200.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Filler adds volume higher on the cheek.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Filler adds volume higher on the cheek.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2480.0
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "Fat grafting adds volume with your own tissue.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Fat grafting adds volume with your own tissue.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3080.0
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "Cheek implants add projection over the bone.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Cheek implants add projection over the bone.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2760.0
+      },
+      {
+        "id": "line-8",
+        "role": "demonstrate",
+        "text": "An osteotomy moves the cheekbone itself.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "An osteotomy moves the cheekbone itself.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 1300
+        },
+        "durationMs": 2680.0
+      },
+      {
+        "id": "line-9",
+        "role": "close",
+        "text": "Explore your cheekbones at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore your cheekbones at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2760.0
+      }
+    ],
+    "reportMetricId": "cheeks.prominence"
+  },
+  {
+    "id": "morphius-eye-spacing-turn",
+    "title": "Why Do My Eyes Look Close-Set in Selfies?",
+    "feature": "camera-distance",
+    "categoryId": "eyes",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Ever take a selfie where your eyes look weirdly close together?",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Ever take a selfie where your eyes look weirdly close together?",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3200.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Here’s the trick: neither eye moved.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Here’s the trick: neither eye moved.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2380.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "When you turn, part of the gap points away from the camera, so less of it shows up in the photo.",
+        "camera": "turn",
+        "treatment": "comparison",
+        "action": "When you turn, part of the gap points away from the camera, so less of it shows up in the photo.",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 480
+        },
+        "durationMs": 4640.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Face forward and the space comes right back.",
+        "camera": "turn",
+        "treatment": "comparison",
+        "action": "Face forward and the space comes right back.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 320
+        },
+        "durationMs": 2330.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "It happens on another person, too, even when they start with a different gap.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "It happens on another person, too, even when they start with a different gap.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3520.0
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "Before comparing your eye spacing, take both photos straight on at eye level.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Before comparing your eye spacing, take both photos straight on at eye level.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3820.0
+      },
+      {
+        "id": "line-7",
+        "role": "close",
+        "text": "See your proportions at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "See your proportions at Mogging.com.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2370.0
+      }
+    ],
+    "reportMetricId": "eyes.spacing"
+  },
+  {
+    "id": "morphius-brow-ridge-study-riceart",
+    "title": "Why Do My Eyes Look Sunken in Photos?",
+    "feature": "brow-ridge",
+    "categoryId": "eyes",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Think your eyes are deep-set?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "Think your eyes are deep-set?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1380.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "This is the same eye in both shots.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "This is the same eye in both shots.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2080.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "The difference is just above it: a brow ridge that sticks out farther can cast a deeper shadow over the lid.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "The difference is just above it: a brow ridge that sticks out farther can cast a deeper shadow over the lid.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1620.5
+        },
+        "durationMs": 5270.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "On another person, even a small change can make that shadow more obvious.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "On another person, even a small change can make that shadow more obvious.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 120
+        },
+        "durationMs": 3700.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "So if your eyes look more sunken in one photo, try soft light from straight ahead before you judge their shape.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "So if your eyes look more sunken in one photo, try soft light from straight ahead before you judge their shape.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5550.0
+      },
+      {
+        "id": "line-6",
+        "role": "close",
+        "text": "See your eye area at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "See your eye area at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2530.0
+      }
+    ],
+    "reportMetricId": "eyes.orbital-contour"
+  },
+  {
+    "id": "morphius-chin-height-vs-projection-v3",
+    "title": "Chin Height vs. Projection",
+    "feature": "chin-height",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "You can make a chin look longer without bringing it any farther forward. Watch this point.",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "You can make a chin look longer without bringing it any farther forward. Watch this point.",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4400.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "First, I’m moving it down. The distance from the lower lip to the bottom of the chin grows, but the front edge stays in place.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "First, I’m moving it down. The distance from the lower lip to the bottom of the chin grows, but the front edge stays in place.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 6640.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Now I’ll reset the model and move the chin forward. This time the outline shifts toward the lips while the height stays almost the same.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Now I’ll reset the model and move the chin forward. This time the outline shifts toward the lips while the height stays almost the same.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": -0.45,
+          "narrationTriggerMs": 1600.5
+        },
+        "durationMs": 6040.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Here’s why that matters for your photos: looking down can hide part of the chin, and turning away can change where its front edge appears.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Here’s why that matters for your photos: looking down can hide part of the chin, and turning away can change where its front edge appears.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 7400.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Take a level profile before you compare either dimension.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Take a level profile before you compare either dimension.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 3040.0
+      },
+      {
+        "id": "line-6",
+        "role": "close",
+        "text": "To see how your own measurements are laid out, open your side report at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "To see how your own measurements are laid out, open your side report at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4200.0
+      }
+    ],
+    "reportMetricId": "jaw.height"
+  },
+  {
+    "id": "morphius-cheekbone-height-test",
+    "title": "Are Your Cheekbones High or Low?",
+    "feature": "cheek-height",
+    "categoryId": "cheeks",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Are your cheekbones high or low?",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Are your cheekbones high or low?",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2120.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Take a straight-on photo.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Take a straight-on photo.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1440.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Mark the height of your pupils",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Mark the height of your pupils",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 300
+        },
+        "durationMs": 1680.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "and the top of your upper lip.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "and the top of your upper lip.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 1720.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "Now find the widest part of your cheeks.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Now find the widest part of your cheeks.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2320.0
+      },
+      {
+        "id": "line-6",
+        "role": "demonstrate",
+        "text": "See how close it is to the eyes here? That’s high-set.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "See how close it is to the eyes here? That’s high-set.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3000.0
+      },
+      {
+        "id": "line-7",
+        "role": "demonstrate",
+        "text": "On this version, the widest part sits farther down. That’s low-set.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "On this version, the widest part sits farther down. That’s low-set.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4000.0
+      },
+      {
+        "id": "line-8",
+        "role": "close",
+        "text": "Try it on your own photo at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Try it on your own photo at Mogging.com.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2400.0
+      }
+    ],
+    "reportMetricId": "cheeks.height"
+  },
+  {
+    "id": "morphius-nose-to-lip",
+    "title": "What Changes the Space Above Your Lip?",
+    "feature": "philtrum-length",
+    "categoryId": "mouth",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Same nose. Same face. Why does the space above the lip look shorter?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "Same nose. Same face. Why does the space above the lip look shorter?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4600.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "The gap runs from the base of the nose to the top edge of the upper lip.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "The gap runs from the base of the nose to the top edge of the upper lip.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3600.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Raise the upper lip and the bottom marker moves with it. The nose marker stays in place.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "Raise the upper lip and the bottom marker moves with it. The nose marker stays in place.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 700
+        },
+        "durationMs": 4720.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "That is why expression matters. Compare two photos with your lips relaxed and your head level.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "That is why expression matters. Compare two photos with your lips relaxed and your head level.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 3200
+        },
+        "durationMs": 5440.0
+      },
+      {
+        "id": "line-5",
+        "role": "close",
+        "text": "Explore the features around your mouth in your own report at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Explore the features around your mouth in your own report at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4400.0
+      }
+    ],
+    "reportMetricId": "mouth.philtrum"
+  },
+  {
+    "id": "morphius-jaw-corner-fold",
+    "title": "Where Does Your Jawline Actually Turn?",
+    "feature": "jaw-height",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Same width. So why does one jaw corner look sharper?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "Same width. So why does one jaw corner look sharper?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3000.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Start below the ear. Trace down the back edge, then forward toward the chin.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "Start below the ear. Trace down the back edge, then forward toward the chin.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 3600
+        },
+        "durationMs": 4440.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "The turn is where those guides meet. Here’s the bone on our model.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "The turn is where those guides meet. Here’s the bone on our model.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3080.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Fold one guide onto the other. The lengths stay fixed as the angle changes.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "Fold one guide onto the other. The lengths stay fixed as the angle changes.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 4240.0
+      },
+      {
+        "id": "line-5",
+        "role": "demonstrate",
+        "text": "A wider turn softens the corner. Width alone doesn’t tell you which outline you’ll see.",
+        "camera": "hold",
+        "treatment": "morph",
+        "action": "A wider turn softens the corner. Width alone doesn’t tell you which outline you’ll see.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0.56,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 5140.0
+      },
+      {
+        "id": "line-6",
+        "role": "close",
+        "text": "Compare your own photos from the same angle at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Compare your own photos from the same angle at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3320.0
+      }
+    ],
+    "reportMetricId": "jaw.angle"
+  },
+  {
+    "id": "morphius-eye-corner-camera-roll",
+    "title": "A Tilted Photo Can Fool This Eye-Angle Measurement",
+    "feature": "eye-tilt",
+    "categoryId": "eyes",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "This eye angle can change on screen before the eye itself moves.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "This eye angle can change on screen before the eye itself moves.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4200.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Mark the two points where the upper and lower lids meet. Draw a line through those corners.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Mark the two points where the upper and lower lids meet. Draw a line through those corners.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 4280.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Now compare that line with a level reference. A screen angle only means something if you know where level is.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "Now compare that line with a level reference. A screen angle only means something if you know where level is.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 5840.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "Moving just the outer corner changes the line while the inner corner stays put.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Moving just the outer corner changes the line while the inner corner stays put.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 200
+        },
+        "durationMs": 4440.0
+      },
+      {
+        "id": "line-5",
+        "role": "close",
+        "text": "Roll the whole frame and both corners rotate together. Level your photo before you compare eye angles. For your own proportions, visit Mogging.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Roll the whole frame and both corners rotate together. Level your photo before you compare eye angles. For your own proportions, visit Mogging.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 7720.0
+      }
+    ],
+    "reportMetricId": "eyes.canthal-tilt"
+  },
+  {
+    "id": "morphius-cheek-landmark",
+    "title": "A Cheek Shadow Can Fool a Measurement",
+    "feature": "cheek-height",
+    "categoryId": "cheeks",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Is that line your cheekbone, or just where the light stops? Start with the eye line.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Is that line your cheekbone, or just where the light stops? Start with the eye line.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 4720.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Now mark the widest visible part of the cheek. In this simulation, that point moves while the eyes stay fixed.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Now mark the widest visible part of the cheek. In this simulation, that point moves while the eyes stay fixed.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 2000
+        },
+        "durationMs": 6320.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "The dark hollow below it is a separate clue. Lighting can deepen the hollow without moving the cheek at all.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "The dark hollow below it is a separate clue. Lighting can deepen the hollow without moving the cheek at all.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 5520.0
+      },
+      {
+        "id": "line-4",
+        "role": "close",
+        "text": "Compare the same angle and light when you look at your photos on Mogging.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Compare the same angle and light when you look at your photos on Mogging.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3520.0
+      }
+    ],
+    "reportMetricId": "cheeks.height"
+  },
+  {
+    "id": "morphius-selfie-distance",
+    "title": "Take More Natural-Looking Selfies",
+    "feature": "camera-distance",
+    "categoryId": "nose",
+    "model": "editorial-female",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Your nose can look wider in a selfie before anything about your face has changed.",
+        "camera": "hold",
+        "treatment": "surface-net",
+        "action": "Your nose can look wider in a selfie before anything about your face has changed.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 3880.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Watch the center grow in this simulation. A near camera makes closer features look larger relative to the rest.",
+        "camera": "push",
+        "treatment": "perspective",
+        "action": "Watch the center grow in this simulation. A near camera makes closer features look larger relative to the rest.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 2500
+        },
+        "durationMs": 6040.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Back away and crop to the same framing. It's the distance that changes the perspective.",
+        "camera": "pullback",
+        "treatment": "perspective",
+        "action": "Back away and crop to the same framing. It's the distance that changes the perspective.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 500
+        },
+        "durationMs": 4840.0
+      },
+      {
+        "id": "line-4",
+        "role": "close",
+        "text": "Use the same distance when you compare photos on Mogging.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Use the same distance when you compare photos on Mogging.",
+        "study": {
+          "view": "front",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2800.0
+      }
+    ],
+    "reportMetricId": "nose.projection"
+  },
+  {
     "id": "selfie-perspective-v4",
     "title": "The face your selfie invents.",
     "feature": "camera-distance",
@@ -1417,5 +3412,93 @@
     "reportMetricId": "mouth.width",
     "material": "reflective",
     "authored": true
+  },
+  {
+    "id": "morphius-three-point-profile",
+    "title": "What Changes Your Side Profile?",
+    "feature": "chin-projection",
+    "categoryId": "jaw",
+    "model": "editorial-male",
+    "material": "matte",
+    "voice": "en-us-koda",
+    "delivery": "Independent narrator, never imitate the person pictured. Brisk, upbeat conversational English, approximately 205 words per minute. Tell one connected story with natural contractions, purposeful emphasis and distinct energy for setup, evidence and payoff. Read the exact transcript in order, without additions, paraphrasing or omitted brand names. Keep pauses brief but let the visual idea land. No slow documentary voice, dramatic trailer delivery, monotone list or advertising voice. Maintain the same natural pace through product mentions. Mogging.com is pronounced Mogging dot com; Mogging rhymes with dog. Read scores clearly.",
+    "featuredRecording": true,
+    "authored": true,
+    "sections": [
+      {
+        "id": "line-1",
+        "role": "hook",
+        "text": "Can you spot what changes this side profile?",
+        "camera": "turn",
+        "treatment": "surface-net",
+        "action": "Can you spot what changes this side profile?",
+        "study": {
+          "view": "three-quarter",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 2360.0
+      },
+      {
+        "id": "line-2",
+        "role": "locate",
+        "text": "Find three points. The brow ridge, the base of the nose, and the front of the chin. Connect them. The bend is your profile angle.",
+        "camera": "hold",
+        "treatment": "angle",
+        "action": "Find three points. The brow ridge, the base of the nose, and the front of the chin. Connect them. The bend is your profile angle.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1400
+        },
+        "durationMs": 6320.0
+      },
+      {
+        "id": "line-3",
+        "role": "reveal",
+        "text": "Slide just the chin forward on this model and watch the lower line turn.",
+        "camera": "hold",
+        "treatment": "datum",
+        "action": "Slide just the chin forward on this model and watch the lower line turn.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 1000
+        },
+        "durationMs": 4080.0
+      },
+      {
+        "id": "line-4",
+        "role": "demonstrate",
+        "text": "The nose and lips stay put. But a more forward chin can straighten the outline, so the same lips look less prominent from the side.",
+        "camera": "hold",
+        "treatment": "contour",
+        "action": "The nose and lips stay put. But a more forward chin can straighten the outline, so the same lips look less prominent from the side.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0,
+          "narrationTriggerMs": 300
+        },
+        "durationMs": 6560.0
+      },
+      {
+        "id": "line-5",
+        "role": "close",
+        "text": "Try this with a level side photo and relaxed lips. See how your chin fits the rest of your profile at Mogging.com.",
+        "camera": "hold",
+        "treatment": "acquire",
+        "action": "Try this with a level side photo and relaxed lips. See how your chin fits the rest of your profile at Mogging.com.",
+        "study": {
+          "view": "profile",
+          "from": 0,
+          "to": 0
+        },
+        "durationMs": 6400.0
+      }
+    ],
+    "reportMetricId": "jaw.projection"
   }
 ]

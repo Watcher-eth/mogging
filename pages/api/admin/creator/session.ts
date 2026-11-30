@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
 import { ApiError, handleApiError, json, methodNotAllowed, parseBody } from '@/lib/api/http'
-import { enforceRateLimit } from '@/lib/api/rateLimit'
+import { enforceAdminUnlockLimit } from '@/lib/admin/request-limit'
 import {
   clearCreatorAdminUnlock,
   hasCreatorAdminUnlock,
@@ -20,9 +20,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if (req.method === 'POST') {
-      await enforceRateLimit(req, res, { key: 'creator_admin_unlock', limit: 5, windowMs: 15 * 60 * 1000 })
       const { email } = await requireCreatorAdmin(req, res, { requireUnlock: false })
       const input = parseBody(passwordSchema, req.body)
+      await enforceAdminUnlockLimit(email, res)
       if (!verifyCreatorAdminPassword(input.password)) throw new ApiError(401, 'Incorrect admin password')
       setCreatorAdminUnlock(res, email)
       return json(res, 200, { unlocked: true, email })

@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ArrowRight, Clock3, Loader2 } from '@/components/ui/mogging-glyphs'
 import useSWR from 'swr'
 import { CreatorShell, CreatorHeader } from '@/components/creator/creator-shell'
-import { ConnectAccountForm } from '@/components/creator/connect-account-form'
+import { ConnectAccountForm, ConnectedAccountBio } from '@/components/creator/connect-account-form'
 import { PayoutInformation } from '@/components/creator/payout-information-form'
 import type { CreatorDashboard } from '@/components/creator/types'
 import { Button } from '@/components/ui/button'
@@ -34,7 +34,12 @@ function SetupContent() {
   )
   const [platform, setPlatform] = useState<'tiktok' | 'instagram'>('tiktok')
   const accounts = data?.socialAccounts || []
-  const payout = accounts.length > 0 && router.query.step !== 'connect'
+  const linkedAccount = router.query.tiktok === 'connected' ? accounts.find(account => account.id === router.query.verify) : undefined
+  const payout = accounts.length > 0 && router.query.step !== 'connect' && !linkedAccount
+  const showPayout = async () => {
+    await mutate()
+    await router.replace('/creator/setup?step=payout')
+  }
   const counts = {
     tiktok: accounts.filter((item) => item.platform === 'tiktok').length,
     instagram: accounts.filter((item) => item.platform === 'instagram').length,
@@ -102,17 +107,14 @@ function SetupContent() {
           </>
         ) : (
           <div className="creator-surface">
-            <ConnectAccountForm
+            {linkedAccount ? <ConnectedAccountBio account={linkedAccount} onDone={showPayout} /> : <ConnectAccountForm
               platform={platform}
               onPlatformChange={setPlatform}
               counts={counts}
               disabled={accounts.length >= 10 || counts[platform] >= 5}
-              onConnected={async () => {
-                await mutate()
-                await router.replace('/creator/setup?step=payout')
-              }}
-            />
-            {accounts.length ? (
+              onConnected={showPayout}
+            />}
+            {accounts.length && !linkedAccount ? (
               <Button
                 className="m-6"
                 variant="outline"

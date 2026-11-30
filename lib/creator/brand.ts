@@ -3,7 +3,7 @@ import { videoSize } from './video-layout'
 import { sampleCaptionAppearance } from './caption-contrast'
 import { originalVideoContext } from './video-theme'
 
-export type CreatorBrand = { logo: HTMLCanvasElement; appStore: HTMLImageElement }
+export type CreatorBrand = { logo: HTMLCanvasElement; appStore: HTMLImageElement; googlePlay?: HTMLImageElement }
 let loading: Promise<CreatorBrand> | undefined
 export function loadCreatorBrand() {
   return loading ??= Promise.all(['/favicon.png', '/app-store-icon.png'].map(src => new Promise<HTMLImageElement>((resolve, reject) => {
@@ -18,6 +18,19 @@ export function loadCreatorBrand() {
     ctx.beginPath(); ctx.roundRect(0, 0, logo.width, logo.height, Math.min(logo.width, logo.height) * .2); ctx.clip(); ctx.drawImage(image, 0, 0)
     return { logo, appStore }
   })
+}
+
+let closingBrand: Promise<CreatorBrand> | undefined
+export function loadClosingCreatorBrand() {
+  const googlePlay = () => new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error('Google Play branding could not be loaded'))
+    image.src = '/google-play-icon.svg'
+  })
+  return closingBrand ??= Promise.all([loadCreatorBrand(), googlePlay()])
+    .then(([brand, googlePlay]) => ({ ...brand, googlePlay }))
+    .catch(error => { closingBrand = undefined; throw error })
 }
 
 export function brandLockupLayout(ctx: CanvasRenderingContext2D, width: number) {

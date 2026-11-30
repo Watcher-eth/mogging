@@ -250,7 +250,7 @@ export function glassMarker(ctx: CanvasRenderingContext2D, point: PixelPoint, la
   ctx.fillText(label, point.x, y + side / 2); ctx.restore()
 }
 
-export function drawFaceTreatment(ctx: CanvasRenderingContext2D, overlay: ReportOverlay, width: number, timeMs: number, reduced = false, reveal = 1, options: { appearance?: GlassOverlay; durationMs?: number; hold?: boolean; inkScale?: number; usePrimitiveStyles?: boolean } = {}) {
+export function drawFaceTreatment(ctx: CanvasRenderingContext2D, overlay: ReportOverlay, width: number, timeMs: number, reduced = false, reveal = 1, options: { appearance?: GlassOverlay; durationMs?: number; hold?: boolean; inkScale?: number; markerScale?: number; usePrimitiveStyles?: boolean } = {}) {
   const dark = isDarkVideoContext(ctx)
   ctx = originalVideoContext(ctx)
   const appearance = { ...(options.appearance ?? defaultGlassOverlay), ...(dark ? {color:'#fff'} : {}) }
@@ -259,6 +259,7 @@ export function drawFaceTreatment(ctx: CanvasRenderingContext2D, overlay: Report
   ctx.save(); ctx.scale(width / overlay.size.width, width / overlay.size.width)
   const transform = ctx.getTransform(), scale = typeof transform?.a === 'number' ? Math.hypot(transform.a, transform.b) : 1
   const unit = (options.inkScale ?? 1) / Math.max(.001, scale)
+  const markerUnit = unit * (options.markerScale ?? 1)
   ctx.globalAlpha *= appearance.opacity
   applyGlassInk(ctx, unit, appearance.contrast ? 2.4 : 1.8, appearance.color)
   if (overlay.skinNetwork && overlay.dots.length) {
@@ -318,7 +319,7 @@ export function drawFaceTreatment(ctx: CanvasRenderingContext2D, overlay: Report
           }
           ctx.save()
           ctx.globalAlpha *= smoothMotion((amount - .55) / .45)
-          glassMarker(ctx, point, String(++marker).padStart(2, '0'), unit, appearance)
+          glassMarker(ctx, point, String(++marker).padStart(2, '0'), markerUnit, appearance)
           ctx.restore()
         }
       }
@@ -330,7 +331,7 @@ export function drawFaceTreatment(ctx: CanvasRenderingContext2D, overlay: Report
       ctx.globalAlpha *= amount; ctx.setLineDash([])
       const radius = profilePoint ? (primitive.radius ?? 2) * (.85 + .15 * amount) : 2
       ctx.beginPath(); ctx.arc(primitive.point.x, primitive.point.y, radius * unit, 0, Math.PI * 2); ctx.fill()
-      if (appearance.markers) glassMarker(ctx, primitive.point, String(++marker).padStart(2, '0'), unit, appearance)
+      if (appearance.markers) glassMarker(ctx, primitive.point, String(++marker).padStart(2, '0'), markerUnit, appearance)
     }
     ctx.restore()
   })

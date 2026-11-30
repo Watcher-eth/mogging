@@ -1,3 +1,4 @@
+import { CreatorReferralBioGuidance } from './referral-details'
 import { CampaignAnchorLink } from './campaign-publishing-requirements'
 import { Disclosure, DisclosureSummary, AccordionContent } from '@/components/ui/accordion'
 import { CELEBRITY_EDIT_POLICY } from '@/lib/creator/content-policy'
@@ -43,6 +44,9 @@ export function ContentGuidelines() {
         <RuleDetail title="Looks focus & audience fit">
       <p className="text-sm leading-6 text-[#73777d]">Videos and slideshows are both welcome. Choose the format, pacing, and storytelling that historically work best for your audience; you have creative freedom within the campaign rules. Every post must clearly emphasize the improvement, attractiveness, features, transformation, or potential of someone’s looks. Keep the whole post focused on looksmaxxing or ascension: this applies to video footage or slideshow images, on-screen text, and the caption. Looksmaxxing, BP (blackpill), or transformation labels alone do not qualify a post. If a moderator has to question whether it is about looks, it is rejected.</p>
       <p className="text-sm leading-6 text-[#73777d]">Mogging pays for access to an audience interested in their appearance. Your framing determines who watches: a celebrity montage can attract fans, a song meme can attract music listeners, and a feature breakdown can attract people who want to understand their own face. High views alone do not make a post eligible.</p>
+        </RuleDetail>
+        <RuleDetail title="Your Mogging referral bio">
+          <p><CreatorReferralBioGuidance /></p>
         </RuleDetail>
         <RuleDetail title="Celebrity edits · strict review required" prohibited>
           <p>{CELEBRITY_EDIT_POLICY}</p>

@@ -20,7 +20,7 @@ export const analyticsEventNames = [
   'evaluation_request_started', 'evaluation_request_completed', 'evaluation_request_failed',
   'screenshot_taken', 'report_viewed', 'category_viewed', 'protocol_viewed', 'protocol_task_completed',
   'repeat_evaluation_started', 'share_started', 'share_completed', 'share_failed',
-  'referral_invite_opened', 'referral_invite_created', 'referral_invite_redeemed', 'push_opened',
+  'referral_invite_opened', 'referral_invite_created', 'referral_invite_redeemed', 'push_opened', 'retention_reminder_eligible', 'retention_reminder_sent',
   'course_viewed', 'course_lesson_viewed', 'course_lesson_exited', 'course_lesson_completed', 'course_completed',
   'progress_viewed', 'progress_exited', 'progress_area_viewed', 'progress_action_selected', 'settings_opened',
 ] as const
@@ -45,7 +45,7 @@ const propertyKeys = new Set([
   'delivery', 'paidMedia', 'subscriptionActive', 'mode', 'permission', 'result', 'source',
   'destination', 'placement', 'path', 'referrer_host', 'first_referrer_host', 'category', 'task_id', 'tab',
   'report_id', 'evaluation_id', 'success', 'count', 'push_id', 'campaign_id', 'creative_id',
-  'creator_discount', 'creator_tracking_link_id', 'creator_first_tracking_link_id', 'creator_click_id',
+  'billing_interval', 'billing_interval_count', 'payment_method_types', 'creator_discount', 'creator_tracking_link_id', 'creator_first_tracking_link_id', 'creator_click_id',
   'locale', 'timezone', 'country', 'device_platform', 'browser_family', 'web_surface', 'flow_version', 'entry_mode',
   'appsflyer_id', 'experiment_id', 'variant', 'landing_id', 'landing_version', 'price', 'first_payment_price', 'currency', 'retry', 'first_evaluation',
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
