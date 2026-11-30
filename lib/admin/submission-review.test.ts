@@ -413,6 +413,40 @@ test('a replacement rereview uses the current rate, allows publishing overrides,
   expect(priorPayments).toEqual([{ status: 'paid', amountCents: 1150 }])
 })
 
+test('manual bio verification overrides an automatic missing result on saved campaign rules', async () => {
+  const terms = withCampaignPublishingRules({
+    ...defaultCreatorSprintTerms(),
+    replacementPolicy: 'nov14-2026',
+    minimumTier1Percent: 15,
+    milestones: [{ views: 20_000, amountCents: 500, audienceRates: [
+      { audiencePercent: 15, amountCents: 150 }, { audiencePercent: 22.5, amountCents: 250 },
+      { audiencePercent: 32, amountCents: 500 },
+    ] }],
+  })
+  const formatId = 'custom-video-v1'
+  const reviewItems = sprintReviewItems(terms, formatId)
+  const bioItem = reviewItems.find(item => item.label === CAMPAIGN_BIO_LINK_REQUIREMENT)!
+  expect(bioItem.id).toStartWith('sprint-rule-')
+  const pending = {
+    ...submission, sprintId: 'campaign', sprintTerms: terms, formatId, status: 'pending',
+    approvedAmountCents: null, analyticsScreenshotUrl: 'https://example.com/evidence.mp4',
+    manualReachViewCounts: { storageKey: submission.analyticsStorageKey, reach: 16_000, views: 23_100 },
+    bioLinkCheck: { status: 'missing' },
+  }
+  const reviewChecklist = reviewItems.map(({ id }) => ({ id, met: id !== bioItem.id, note: null }))
+  const request = { ...approval(null, null), adminViewCountThreshold: 23_100, adminUsAudiencePercent: 25.3, reviewChecklist }
+  priorPayments.length = 0
+
+  submission = { ...pending }
+  expect(await reviewCreatorResource(request)).toMatchObject({ approvedAmountCents: 213 })
+
+  submission = { ...pending }
+  const verifiedChecklist = reviewChecklist.map(item => item.id === bioItem.id ? { ...item, met: true } : item)
+  const verified = await reviewCreatorResource({ ...request, reviewChecklist: verifiedChecklist })
+  expect(verified).toMatchObject({ approvedAmountCents: 250 })
+  expect(submission.reviewChecklist).toContainEqual({ id: bioItem.id, met: true, note: null })
+})
+
 test('campaign approval uses rounded counts read from the current recording and honors reviewer overrides', async () => {
   const terms = { ...defaultCreatorSprintTerms(), replacementPolicy: 'nov14-2026' as const,
     minimumTier1Percent: 15, maximumTier1Percent: 40, milestones: [{

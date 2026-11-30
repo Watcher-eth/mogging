@@ -13,7 +13,7 @@ import { hasLaunchCampaignBonuses, launchCampaign } from '@/lib/creator/campaign
 import dynamic from 'next/dynamic'
 import { canReceiveCreatorPayout, creatorContentBalances, creatorPaymentLabel, creatorPayoutDestination, remainingCreatorPaymentCents } from '@/lib/creator/money'
 import { SubmissionPayoutSummary } from '@/components/admin/submission-payout-summary'
-import { reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
+import { bioLinkReviewItemId, reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
 import { reviewReachViewCounts, withCreatorSubmittedViews } from '@/lib/admin/reach-views'
 import { ReachViewGuide, ReachViewTag, SubmissionReachViews } from './submission-reach-views'
 import { CreatorWarningPanel } from '@/components/admin/creator-warning-panel'
@@ -685,8 +685,9 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
       revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false,
     })
   const [bioOverride, setBioOverride] = useState<boolean | null>(null)
+  const bioReviewItemId = bioLinkReviewItemId(reviewDrafts.approval)
   const reviewChecklist = reviewDrafts[reviewMode].map(item => {
-    if (reviewMode === 'approval' && item.id === 'publishing-bio-link') {
+    if (reviewMode === 'approval' && item.id === bioReviewItemId) {
       const detected = bioLink?.check?.status
       return { ...item, met: bioOverride ?? (pendingSubmission && (detected === 'verified' || detected === 'missing')
         ? detected === 'verified' : item.met) }
@@ -698,8 +699,8 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
   })
   function setReviewChecklist(items: typeof reviewChecklist) {
     if (reviewMode === 'approval') {
-      const previousBio = reviewChecklist.find(item => item.id === 'publishing-bio-link')
-      const nextBio = items.find(item => item.id === 'publishing-bio-link')
+      const previousBio = reviewChecklist.find(item => item.id === bioReviewItemId)
+      const nextBio = items.find(item => item.id === bioReviewItemId)
       if (nextBio && nextBio.met !== previousBio?.met) setBioOverride(nextBio.met)
     }
     const previousAudience = reviewChecklist.find(item => item.id === AUDIENCE_MINIMUM_REJECTION.id)
@@ -724,8 +725,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     usAudiencePercent: adminUsAudiencePercent === 'base' || !adminUsAudiencePercent.trim() ? null : Number(adminUsAudiencePercent),
   }
   const submissionPayments = target.resource === 'submission' ? payments.filter(payment => payment.submissionId === target.item.id) : []
-  const bioStatus = reviewBioLinkStatus(reviewChecklist, bioLink?.check?.status ?? (target.resource === 'submission' ? target.item.bioLinkCheck?.status : undefined), bioOverride === false)
-  const needsBioConfirmation = replacementPolicy && bioStatus === 'needs_review'
+  const bioStatus = reviewBioLinkStatus(reviewChecklist, bioLink?.check?.status ?? (target.resource === 'submission' ? target.item.bioLinkCheck?.status : undefined), bioOverride === false, bioReviewItemId)
   const payoutEstimate = target.resource === 'submission'
     ? getSubmissionPayoutEstimate(adminPayoutSelection, target.item, viewerRatio === null ? undefined : { missingBio: bioStatus === 'missing' })
     : null
@@ -944,11 +944,11 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
                   <p id="review-payout-calculation" className="mt-2 text-xs leading-5 text-zinc-500">{awaitingPayoutEvidence
                     ? `${estimatedTotalCents === null ? '' : `Estimated post earnings ${formatMoney(estimatedTotalCents, 'USD')}. `}Complete the missing reach and view counts before saving. Percentage reductions update when the final amount is calculated.`
                     : `Calculated payout: ${calculatedTotalCents === null ? '—' : formatMoney(calculatedTotalCents, 'USD')}. Save the approved review before scheduling payment.`}</p>
-                  {needsBioConfirmation && !finalizedSubmission ? <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={() => setBioOverride(true)}>Verify bio link</Button>
-                    <Button type="button" size="sm" variant="outline" onClick={() => setBioOverride(false)}>Confirm link missing</Button>
+                  {replacementPolicy && !finalizedSubmission ? <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant={bioOverride === true ? "default" : "outline"} aria-pressed={bioOverride === true} onClick={() => setBioOverride(true)}>Verify bio link</Button>
+                    <Button type="button" size="sm" variant={bioOverride === false ? "default" : "outline"} aria-pressed={bioOverride === false} onClick={() => setBioOverride(false)}>Confirm link missing</Button>
                   </div> : null}
-                  {replacementPolicy && bioStatus === 'missing' && viewerRatio !== null && !finalizedSubmission ? <p className="mt-2 text-xs text-zinc-500">Includes the 15% missing bio link reduction for an eligible account under 1,000 followers.</p> : null}
+                  {replacementPolicy && bioStatus === 'missing' && viewerRatio !== null && !finalizedSubmission ? <p className="mt-2 text-xs text-zinc-500">Includes the 15% missing bio link reduction.</p> : null}
                   <label className="mt-4 grid gap-2 text-xs font-semibold text-zinc-700">{approveWithoutPayment || payoutTotalCents === 0 ? 'No-payment explanation · required and shown to creator' : 'Adjustment reason · shown to creator'}<textarea value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={1000} placeholder={approveWithoutPayment || payoutTotalCents === 0 ? 'Explain why no payment is due, for example the verified audience is below the campaign minimum…' : 'Explain the rule violation and payout adjustment…'} className="creator-field min-h-20 resize-y py-3 font-normal" /></label>
                 </section>}
                 {status !== 'rejected' && hasLaunchCampaignBonuses(target.item) ? <p className="mt-4 text-xs leading-5 text-zinc-500">Qualifying bonuses are added automatically after approval and included in the creator’s balance and payouts.</p> : null}
