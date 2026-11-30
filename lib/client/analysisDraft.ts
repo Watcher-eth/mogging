@@ -35,6 +35,7 @@ export type PaywallIntroCheckpoint = { flowId: string; deadline: number }
 export type AnalysisCheckpoint = AnalysisDraft & {
   step: 'intro' | 'story' | 'desktop-setup' | 'upload' | 'preview-analysis' | 'desktop-scan' | 'actual-analysis'
   flowId?: string
+  creatorClickId?: string
   mobileProfile: MobileOnboardingProgress
   desktopSetup: DesktopSetupStep
   captureStep: DesktopCaptureStep
@@ -121,6 +122,19 @@ async function readDraft<T>(key: string) {
 }
 
 export const clearAnalysisDraft = () => updateDraft()
+
+export async function clearAllAnalysisDrafts() {
+  if (typeof indexedDB === 'undefined') return
+  const db = await openDraftDb()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, 'readwrite')
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(transaction.error)
+      transaction.objectStore(STORE_NAME).clear()
+    })
+  } finally { db.close() }
+}
 
 async function updateDraft(draft?: AnalysisDraft | AnalysisDraftImage, key = DRAFT_KEY, deleteIf?: (saved: AnalysisCheckpoint) => boolean) {
   const db = await openDraftDb()

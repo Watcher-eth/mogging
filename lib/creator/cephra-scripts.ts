@@ -10,24 +10,28 @@ import {
 import approved from "./cephra-approved-scripts.json";
 import recordings from "./sculpture-recordings.json";
 import { createVideoScript, type VideoScript } from "./video-script";
+import type { GeneratorImage } from "./content-generator";
 import type { VoiceDirection } from "./video-speech";
 
 export type SculptureScript = {
   id: string;
   title: string;
   feature: SculptureFeature;
-  categoryId: "mouth" | "jaw" | "overall" | "eyes" | "nose" | "cheeks";
+  categoryId: "mouth" | "jaw" | "overall" | "eyes" | "nose" | "cheeks" | "brows";
   reportMetricId?: string;
   material?: SculptureStudy["material"];
   authored?: boolean;
+  featuredRecording?: boolean;
+  reportPhoto?: GeneratorImage;
   subjectId?: "zendaya" | "tom-holland";
   references?: Array<{ title: string; url: string; note: string }>;
   model: SculptureStudy["model"];
-  voice: "Puck" | "Kore" | "Orus" | "Iapetus";
+  voice: VoiceDirection["voice"];
   delivery: string;
   cuts?: Partial<Record<30 | 45, string[]>>;
   sections: Array<{
     id?: string;
+    durationMs?: number;
     study?: Partial<SculptureStudy>;
     variationMorph?: { from: number; to: number };
     role: "hook" | "locate" | "reveal" | "demonstrate" | "qualify" | "close";
@@ -208,14 +212,13 @@ export function sculptureRecording(
 ): SculptureRecording | undefined {
   return (recordings as Record<string, SculptureRecording>)[script.id];
 }
+function sculptureSectionDuration(section: SculptureScript["sections"][number]) {
+  return section.durationMs ?? Math.max(1800, section.text.split(/\s+/).length * 310);
+}
 export function sculptureScriptDuration(script: SculptureScript) {
   return (
     sculptureRecording(script)?.durationMs ??
-    script.sections.reduce(
-      (sum, section) =>
-        sum + Math.max(1800, section.text.split(/\s+/).length * 310),
-      0,
-    )
+    script.sections.reduce((sum, section) => sum + sculptureSectionDuration(section), 0)
   );
 }
 type Treatment = SculptureStudy["treatment"];
@@ -633,7 +636,7 @@ export function sculptureScriptStudy(script: SculptureScript, index: number, var
   const clip = sculptureRecording(script)?.sections[index];
   return {
     ...study,
-    ...sculptureCueConfiguration(study, section.text, variation, index, clip?.durationMs),
+    ...sculptureCueConfiguration(study, section.text, variation, index, clip?.durationMs ?? section.durationMs),
   };
 }
 
@@ -647,7 +650,7 @@ export function sculptureScriptFrame(
   const durations = script.sections.map(
     (section, i) =>
       recorded?.sections[i]?.durationMs ??
-      Math.max(1800, section.text.split(/\s+/).length * 310),
+      sculptureSectionDuration(section),
   );
   const index = script.sections.findIndex((_, i) => {
     const end = start + durations[i];

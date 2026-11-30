@@ -2070,7 +2070,7 @@
     },
     {
       "id": "zendaya-editorial-three-quarter",
-      "name": "Zendaya \u00b7 Three-quarter portrait",
+      "name": "Zendaya · Three-quarter portrait",
       "dataUrl": "/creator/stories/zendaya/zendaya-editorial-three-quarter.png",
       "width": 4024,
       "height": 6048,
@@ -3100,7 +3100,7 @@
     },
     {
       "id": "zendaya-editorial-front",
-      "name": "Zendaya \u00b7 Front-facing close-up",
+      "name": "Zendaya · Front-facing close-up",
       "dataUrl": "/creator/stories/zendaya/zendaya-editorial-front.png",
       "width": 3194,
       "height": 3194,
@@ -4128,7 +4128,7 @@
     },
     {
       "id": "zendaya-editorial-pink",
-      "name": "Zendaya \u00b7 Pink-dress portrait",
+      "name": "Zendaya · Pink-dress portrait",
       "dataUrl": "/creator/stories/zendaya/zendaya-editorial-pink.png",
       "width": 1067,
       "height": 1600,
@@ -5153,6 +5153,24 @@
           "yawRadians": -0.07014271637333176
         }
       }
+    },
+    {
+      "id": "moglabs-zendaya-lip-contrast-0",
+      "name": "moglabs zendaya lip contrast 0",
+      "dataUrl": "/creator/stories/zendaya/moglabs-zendaya-lip-contrast-0.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-zendaya-lip-contrast-1",
+      "name": "moglabs zendaya lip contrast 1",
+      "dataUrl": "/creator/stories/zendaya/moglabs-zendaya-lip-contrast-1.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
     }
   ],
   "analysis": "/creator/stories/zendaya/analysis.json",
@@ -5163,6 +5181,29 @@
     "revealLabel": "Eyeliner wing"
   },
   "alternatives": [
+    {
+      "id": "moglabs-zendaya-lip-contrast",
+      "title": "What Makes Zendaya’s Lips Pop?",
+      "kind": "feature-story",
+      "recording": "/creator/stories/zendaya/moglabs-zendaya-lip-contrast-recording.json",
+      "featuredRecording": true,
+      "imageIds": [
+        "moglabs-zendaya-lip-contrast-0",
+        "moglabs-zendaya-lip-contrast-1"
+      ],
+      "portraitImageIds": [
+        "moglabs-zendaya-lip-contrast-0",
+        "moglabs-zendaya-lip-contrast-1"
+      ],
+      "evidence": {
+        "baselineId": "moglabs-zendaya-lip-contrast-0",
+        "comparisonId": "moglabs-zendaya-lip-contrast-1",
+        "topic": "lips",
+        "revealLabel": "",
+        "photoComparison": true
+      },
+      "directions": {}
+    },
     {
       "id": "zendaya-report-a",
       "title": "Zendaya: three eights, three different features",

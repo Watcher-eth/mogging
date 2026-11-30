@@ -96,6 +96,7 @@ export type AdminSubmission = {
   tiktokAnchorLinked?: boolean
   reachViewCounts?: import('@/lib/admin/reach-views').ReachViewCounts | null
   studioGenerationId?: string | null
+  bioLinkCheck?: import('@/lib/creator/bio-link-checks').SubmissionBioLinkCheck | null
   exclusivityConfirmed?: boolean
   updatedAt?: string
   creatorAvatarUrl?: string | null

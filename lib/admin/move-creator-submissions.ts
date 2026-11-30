@@ -4,6 +4,7 @@ import { db, schema } from '@/lib/db'
 import { canSeeCampaign } from '@/lib/creator/campaign-access'
 import { campaignBudgetPoolId, campaignCommittedCents, campaignPendingCents } from '@/lib/creator/campaign-accounting'
 import { creatorRetainerTerms } from '@/lib/creator/retainer'
+import { withPreferredPayout } from '@/lib/creator/preferred-payout'
 import { creatorContentBalances } from '@/lib/creator/money'
 import { sprintPayoutCents, sprintReviewItems } from '@/lib/creator/sprints'
 
@@ -79,7 +80,7 @@ export async function moveCreatorSubmissions(input: {
 
     const [before] = await tx.execute<{ cents: number }>(sql`select (${campaignCommittedCents(targetId)} + ${campaignPendingCents(targetId)}) as cents`)
     for (const post of posts) {
-      const terms = creatorRetainerTerms(target.terms, post.sprintTerms?.retainer, post.createdAt)
+      const terms = withPreferredPayout(creatorRetainerTerms(target.terms, post.sprintTerms?.retainer, post.createdAt), Boolean(post.sprintTerms?.preferredPayout))
       const transfer = priorBySubmission.get(post.id)
       const paid = payments.filter(payment => payment.submissionId === post.id && payment.status === 'paid')
         .reduce((sum, payment) => sum + payment.amountCents, 0)

@@ -22,7 +22,7 @@ async function providerToken() {
 export async function prepareApplePush() { await providerToken() }
 
 export async function sendApplePush(input: {
-  token: string; environment: string; title: string; body: string; target: string; collapseId: string; ttlSeconds?: number
+  token: string; environment: string; title: string; body: string; target: string; collapseId: string; ttlSeconds?: number; deliveryId?: string
 }) {
   const authorization = await providerToken()
   return new Promise<{ status: number; reason?: string }>((resolve, reject) => {
@@ -53,6 +53,6 @@ export async function sendApplePush(input: {
       try { reason = JSON.parse(body).reason } catch { /* Successful responses have no body. */ }
       finish(undefined, { status, reason })
     })
-    request.end(JSON.stringify({ aps: { alert: { title: input.title, body: input.body }, sound: 'default' }, target: input.target }))
+    request.end(JSON.stringify({ aps: { alert: { title: input.title, body: input.body }, sound: 'default' }, target: input.target, push_id: input.deliveryId }))
   })
 }

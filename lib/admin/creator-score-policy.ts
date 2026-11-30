@@ -1,5 +1,5 @@
-// Shared by admin UI and server. Never import admin persistence into creator routes.
-export const CREATOR_SCORE_VERSION = '1.0'
+// Shared score policy for admin and creator views.
+export const CREATOR_SCORE_VERSION = '2.0'
 export const CREATOR_SCORE_START = '2026-11-10T08:00:00.000Z'
 export const CREATOR_WARNING_OPTIONS = [
   { id: 'audience_mismatch', label: 'Audience inconsistent with analytics report', points: 40 },
@@ -27,10 +27,10 @@ export type ScoreHistoryEntry = { id: string; score: CreatorScore; delta: number
 export type CreatorScoreRanking = CreatorScore & { rank: number | null; updatedAt: string; delta: number }
 export type CreatorScoreReport = { creators: CreatorScoreRanking[]; generatedAt: string; version: string }
 
-export type ScorePost = { id: string; creatorId: string; campaignId: string | null; status: string; views: number | null; audience: number | null; postedAt: string; terms: { minimumTier1Percent?: number } | null; earnedCents: number; bioVerified: boolean; bioCheckedAt: string | null; accountId: string | null }
+export type ScorePost = { id: string; creatorId: string; campaignId: string | null; status: string; views: number | null; audience: number | null; postedAt: string; terms: { minimumTier1Percent?: number } | null; earnedCents: number; bioVerified: boolean; bioCheckedAt: string | null; accountId: string | null; studioGenerationId?: string | null }
 export type ScoreWarning = { id: string; creatorId: string; category: string; points: number; submissionId: string | null; resolved: boolean; createdAt?: string }
 export type ScoreAccount = { id: string; creatorId: string; followers: { source?: string; count?: number; range?: string } | null }
-export type ScoreInput = { creators: { id: string; name: string }[]; posts: ScorePost[]; warnings: ScoreWarning[]; accounts: ScoreAccount[]; payments: { creatorId: string; submissionId: string | null; cents: number; currency: string }[]; campaigns: { id: string; name: string }[] }
+export type ScoreInput = { creators: { id: string; name: string }[]; posts: ScorePost[]; warnings: ScoreWarning[]; accounts: ScoreAccount[]; payments: { creatorId: string; submissionId: string | null; cents: number; currency: string }[]; campaigns: { id: string; name: string }[]; referrals: { creatorId: string; submittedPosts: number }[] }
 
 // Strategic campaign incentives. Financial components deliberately await attribution validation.
 export function campaignScorePoints(name: string) {
@@ -55,9 +55,14 @@ export function calculateCreatorScores(input: ScoreInput, now = new Date()): Cre
   const warnings = groupByCreator(input.warnings.filter(warning => !warning.resolved))
   const accounts = groupByCreator(input.accounts)
   const payments = groupByCreator(input.payments)
+  const referrals = groupByCreator(input.referrals)
   const round = (value: number) => Math.round(value * 10) / 10
   return input.creators.map(creator => {
     const all = posts.get(creator.id) || []
+    const activeReferrals = (referrals.get(creator.id) ?? []).filter(referral => referral.submittedPosts > 0)
+    const referralPoints = activeReferrals.reduce((total, referral) => total + 10 + 2 * Math.min(4, referral.submittedPosts - 1), 0)
+    const studioPosts = new Set(all.flatMap(post => post.studioGenerationId && ['approved', 'paid'].includes(post.status) ? [post.studioGenerationId] : [])).size
+    const assessed = all.length > 0 || activeReferrals.length > 0
     const verified = all.filter(post => ['approved', 'paid'].includes(post.status) && post.views !== null)
     const views = verified.reduce((sum, post) => sum + Math.max(0, post.views || 0), 0)
     const audiencePosts = verified.filter(post => post.audience !== null && (post.views || 0) > 0)
@@ -93,10 +98,12 @@ export function calculateCreatorScores(input: ScoreInput, now = new Date()): Cre
     const bioPoints = bioStates.length ? bioStates.reduce<number>((sum, value) => sum + (value ?? 25), 0) / bioStates.length : 25
     const penalties = active.map(warning => ({ id: warning.id, category: warning.category, label: creatorWarningOption(warning.category)?.label || 'Internal note', points: warning.points, submissionId: warning.submissionId }))
     const components: ScoreComponent[] = [
-      { id: 'conversions', label: 'Paid conversions', points: 175, maximum: 350, status: 'provisional', detail: 'Neutral placeholder. Paid customer attribution is not validated; signups and checkouts are not payments.' },
-      { id: 'economics', label: 'Profitability', points: 125, maximum: 250, status: 'provisional', detail: 'Neutral placeholder until revenue attribution is validated. Compensation includes committed payments and earned unpaid amounts.' },
+      { id: 'conversions', label: 'Paid conversions', points: 175, maximum: 290, status: 'provisional', detail: 'Neutral placeholder. Paid customer attribution is not validated; signups and checkouts are not payments.' },
+      { id: 'economics', label: 'Profitability', points: 125, maximum: 210, status: 'provisional', detail: 'Neutral placeholder until revenue attribution is validated. Compensation includes committed payments and earned unpaid amounts.' },
       { id: 'audience', label: 'Audience quality', points: round(100 * Math.min(1, (audience || 0) / 40)), maximum: 100, status: audience === null ? 'unknown' : 'measured', detail: audience === null ? 'No approved, verified audience evidence yet.' : `${round(audience)}% Tier-1 audience, weighted by approved verified views. 40% earns full points.` },
       { id: 'campaigns', label: 'Campaign participation', points: round(campaignPoints), maximum: 100, status: verified.length ? 'measured' : 'unknown', detail: 'Approved-post average: General / legacy 40, Feature Comparison 75, Detailed Analysis 100. At least 3 approved posts for full participation credit. Strategic incentive; not proven conversion uplift.' },
+      { id: 'creator-referrals', label: 'Creator referrals', points: Math.min(60, referralPoints), maximum: 60, status: 'measured', detail: `${activeReferrals.length} invited creators have submitted qualifying posts. Earn 10 points for their first post and 2 for each of their next four, up to 60 points overall.` },
+      { id: 'studio', label: 'Post generator', points: Math.min(40, studioPosts * 10), maximum: 40, status: 'measured', detail: `${studioPosts} approved Studio exports. Earn 10 points per distinct export, up to 40.` },
       { id: 'views', label: 'Verified reach', points: round(75 * Math.min(1, Math.log1p(views) / Math.log1p(1000000))), maximum: 75, status: verified.length ? 'measured' : 'unknown', detail: `${views.toLocaleString('en-US')} approved verified views. Logarithmic scale; 1 million earns full points.` },
       { id: 'consistency', label: 'Posting consistency', points: round(75 * Math.min(1, recentPosts / 12)), maximum: 75, status: 'measured', detail: `${recentPosts} approved posts published in the past 28 days. 12 earns full points; drafts and rereview updates do not count.` },
       { id: 'bio', label: 'Link in bio', points: round(bioPoints), maximum: 50, status: bioStates.length && bioStates.every(value => value !== null) ? 'measured' : 'provisional', detail: 'Checks start November 10, 2026. Evidence expires after 7 days. Unknown = 25; verified or confirmed under-1,000 exemption = 50; confirmed missing = 0. No historical deductions.' },
@@ -104,6 +111,6 @@ export function calculateCreatorScores(input: ScoreInput, now = new Date()): Cre
     const gross = Math.round(components.reduce((sum, component) => sum + component.points, 0))
     const deductions = penalties.reduce((sum, penalty) => sum + penalty.points, 0)
     const total = Math.min(active.some(warning => warning.category === 'confirmed_fraud') ? 399 : 1000, Math.max(0, gross - deductions))
-    return { creatorId: creator.id, name: creator.name, total, gross, deductions, assessed: all.length > 0, confidence: all.length ? 'provisional' : 'unassessed', version: CREATOR_SCORE_VERSION, components, metrics: { submissions: all.length, approvedPosts: verified.length, verifiedViews: views, tier1Percent: audience === null ? null : round(audience), recentPosts, committedUsd: round(committed / 100), belowThreshold, activeWarnings: active.length }, penalties }
+    return { creatorId: creator.id, name: creator.name, total, gross, deductions, assessed, confidence: assessed ? 'provisional' : 'unassessed', version: CREATOR_SCORE_VERSION, components, metrics: { submissions: all.length, approvedPosts: verified.length, verifiedViews: views, tier1Percent: audience === null ? null : round(audience), recentPosts, committedUsd: round(committed / 100), belowThreshold, activeWarnings: active.length }, penalties }
   })
 }

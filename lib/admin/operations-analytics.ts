@@ -2,7 +2,7 @@ import {sql} from 'drizzle-orm'
 import {customerAccount} from './audience'
 import {reportingBucket} from './reporting-bucket'
 import type {MetricRow} from './analytics'
-export type NotificationsData={summary:MetricRow[];daily:MetricRow[];registrations:MetricRow[];kinds:MetricRow[];coverage:MetricRow[]}
+export type NotificationsData={summary:MetricRow[];daily:MetricRow[];registrations:MetricRow[];kinds:MetricRow[];coverage:MetricRow[];retention?:MetricRow[]}
 export type LedgerData={summary:MetricRow[];daily:MetricRow[];records:MetricRow[];coverage:MetricRow[]}
 export type DataHealthData={summary:MetricRow[];daily:MetricRow[];sources:MetricRow[];billing:MetricRow[];backlog:MetricRow[];context:MetricRow[];settings?:{runtime:string;exportEnabled:boolean;scheduler:boolean}}
 
@@ -19,11 +19,33 @@ notification_summary as (select
 notification_daily as (select ${reportingBucket(sql`occurred_at`,days)} as day,count(*) as opens,count(distinct actor) as openers from notification_opens group by 1 order by 1),
 notification_registrations as (select environment,count(*) as endpoints,count(distinct user_id) as accounts,count(*) filter(where session_expires_at>${end}::timestamptz) as valid_sessions,max(updated_at) as latest_update from notification_devices group by environment order by count(*) desc),
 notification_kinds as (select kind,count(*) as records,count(distinct user_id) as accounts from notification_claims group by kind order by count(*) desc),
+notification_retention as (
+ select offered.kind, offered.variant, offered.channel, count(*) as eligible,
+   count(*) filter(where outcome.sent) as accepted_sends, count(*) filter(where outcome.opened) as opened,
+   count(*) filter(where offered.occurred_at <= ${end}::timestamp - interval '24 hours') as mature,
+   count(*) filter(where offered.occurred_at <= ${end}::timestamp - interval '24 hours' and outcome.completed) as completed_action
+ from (
+   select distinct on(account_id,properties->>'action',source) account_id,occurred_at,properties->>'action' as kind,
+     properties->>'push_id' as delivery,properties->>'variant' as variant,source as channel
+   from analytics_events where event_name='retention_reminder_eligible' and environment='production'
+     and occurred_at>=${start}::timestamp and occurred_at<${end}::timestamp and ${customerAccount(sql`account_id`)}
+   order by account_id,properties->>'action',source,occurred_at,id
+ ) offered cross join lateral (
+   select coalesce(bool_or(a.event_name='retention_reminder_sent' and a.properties->>'push_id'=offered.delivery),false) as sent,
+     coalesce(bool_or((a.event_name='push_opened' and a.properties->>'push_id'=offered.delivery) or
+       (offered.channel='web_inline' and a.event_name='onboarding_interaction'
+         and a.properties->>'surface'='member_retention' and a.properties->>'action'=offered.kind)),false) as opened,
+     coalesce(bool_or(a.event_name=case when offered.kind in ('weekly_scan','inline_scan_ready') then 'evaluation_completed' else 'protocol_task_completed' end
+       and coalesce(a.properties->>'mode','self')='self'),false) as completed
+   from analytics_events a where a.account_id=offered.account_id and a.environment='production'
+     and a.occurred_at>=offered.occurred_at and a.occurred_at<least(${end}::timestamp,offered.occurred_at+interval '24 hours')
+ ) outcome group by 1,2,3 order by 1,2,3
+),
 notification_coverage as (select (select max(updated_at) from notification_devices) as latest_registration,
  (select max(created_at) from notification_claims) as latest_record,(select max(occurred_at) from notification_opens) as latest_open,
  (select max(received_at) from notification_opens) as latest_receipt),
 notifications as (select json_build_object('summary',(select json_agg(r) from notification_summary r),'daily',coalesce((select json_agg(r) from notification_daily r),'[]'::json),
- 'registrations',coalesce((select json_agg(r) from notification_registrations r),'[]'::json),'kinds',coalesce((select json_agg(r) from notification_kinds r),'[]'::json),'coverage',(select json_agg(r) from notification_coverage r)) as report)`}
+ 'registrations',coalesce((select json_agg(r) from notification_registrations r),'[]'::json),'kinds',coalesce((select json_agg(r) from notification_kinds r),'[]'::json),'retention',coalesce((select json_agg(r) from notification_retention r),'[]'::json),'coverage',(select json_agg(r) from notification_coverage r)) as report)`}
 
 // Reuses the exact credit policy, normalized monetary time and audience exclusions
 // from Creator Attribution. Record lists are bounded; headline totals are not.

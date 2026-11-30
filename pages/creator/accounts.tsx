@@ -1,11 +1,11 @@
 import { followerLabel, tiktokAnchorEligible } from '@/lib/creator/tiktok-anchor'
 import { TikTokAccountDialog } from '@/components/creator/tiktok-anchor-onboarding'
 import { AnimatedDialogPanel } from '@/components/ui/animated-dialog-panel'
+import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { SkeletonAvatar } from '@/components/ui/skeleton-avatar'
 import { AnimatedGroup } from '@/components/core/animated-group'
 import useSWR, { useSWRConfig } from 'swr'
-import { useRouter } from 'next/router'
 import { ArrowUpRight, Check, Loader2, Plus, Trash2, Users } from '@/components/ui/mogging-glyphs'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { CreatorHeader, CreatorShell } from '@/components/creator/creator-shell'
-import { ConnectAccountForm } from '@/components/creator/connect-account-form'
+import { ConnectAccountForm, ConnectedAccountBio } from '@/components/creator/connect-account-form'
 import { SocialPlatformLogo } from '@/components/brand/social-platform-logo'
 import {
   creatorAccountLabel,
@@ -35,10 +35,10 @@ export default function CreatorAccountsPage() {
   )
 }
 function AccountsContent() {
-  const { pathname } = useRouter()
+  const router = useRouter()
   const { mutate: revalidate } = useSWRConfig()
   const { data, error, isLoading, mutate } = useSWR<CreatorDashboard>(
-    pathname === '/creator/accounts' ? '/api/creator?view=accounts' : '/api/creator',
+    router.pathname === '/creator/accounts' ? '/api/creator?view=accounts' : '/api/creator',
     apiGet,
   )
   const profileId = data?.profile?.id
@@ -59,6 +59,13 @@ function AccountsContent() {
   const [open, setOpen] = useState(false)
   const [platform, setPlatform] = useState<'tiktok' | 'instagram'>('tiktok')
   const accounts = data?.socialAccounts || []
+  const connectedAccount = router.query.tiktok === 'connected' ? accounts.find(account => account.id === router.query.verify) : undefined
+  const connectRequested = router.query.connect === '1' && accounts.length < 10
+  function closeConnect() {
+    setOpen(false)
+    const { tiktok, verify, connect, ...query } = router.query
+    if (tiktok || verify || connect) void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true })
+  }
   const editingAccount = accounts.find(account => account.id === editing?.id)
   const counts = {
     tiktok: accounts.filter((item) => item.platform === 'tiktok').length,
@@ -175,15 +182,15 @@ function AccountsContent() {
         TikTok {counts.tiktok}/5 · Instagram {counts.instagram}/5
       </p>
       {editingAccount && editing ? <TikTokAccountDialog key={`${editing.id}:${editing.mode}`} account={editingAccount} mode={editing.mode} open onOpenChange={value => { if (!value) setEditing(null) }} onSaved={() => mutate()} /> : null}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open || connectRequested || !!connectedAccount} onOpenChange={value => value ? setOpen(true) : closeConnect()}>
         <DialogContent className="creator-dialog creator-dialog-flow p-0">
           <DialogHeader className="creator-dialog-header border-b p-6 text-left">
-            <DialogTitle className="creator-dialog-title">Connect account</DialogTitle>
+            <DialogTitle className="creator-dialog-title">{connectedAccount ? 'Set up your bio link' : 'Connect account'}</DialogTitle>
             <DialogDescription>
-              Enter your Instagram username or TikTok handle.
+              {connectedAccount ? 'Add Mogging to your profile.' : 'Choose the account you’ll publish from.'}
             </DialogDescription>
           </DialogHeader>
-          <AnimatedDialogPanel contentKey={platform}>
+          {connectedAccount ? <ConnectedAccountBio account={connectedAccount} onDone={async () => closeConnect()} /> : <AnimatedDialogPanel contentKey="connect-account">
           <ConnectAccountForm
             platform={platform}
             onPlatformChange={setPlatform}
@@ -191,10 +198,10 @@ function AccountsContent() {
             disabled={accounts.length >= 10 || counts[platform] >= 5}
             onConnected={async () => {
               await Promise.all([mutate(), revalidate(creatorSetupStatusPath)])
-              setOpen(false)
+              closeConnect()
             }}
           />
-          </AnimatedDialogPanel>
+          </AnimatedDialogPanel>}
         </DialogContent>
       </Dialog>
     </div>

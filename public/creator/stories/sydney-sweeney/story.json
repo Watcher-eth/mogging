@@ -1,0 +1,55 @@
+{
+  "images": [
+    {
+      "id": "moglabs-sydney-sweeney-photo-comparison-0",
+      "name": "moglabs sydney sweeney photo comparison 0",
+      "dataUrl": "/creator/stories/sydney-sweeney/moglabs-sydney-sweeney-photo-comparison-0.webp",
+      "width": 1122,
+      "height": 1402,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-sydney-sweeney-photo-comparison-1",
+      "name": "moglabs sydney sweeney photo comparison 1",
+      "dataUrl": "/creator/stories/sydney-sweeney/moglabs-sydney-sweeney-photo-comparison-1.webp",
+      "width": 1285,
+      "height": 1500,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-sydney-sweeney-photo-comparison-2",
+      "name": "moglabs sydney sweeney photo comparison 2",
+      "dataUrl": "/creator/stories/sydney-sweeney/moglabs-sydney-sweeney-photo-comparison-2.webp",
+      "width": 1364,
+      "height": 1500,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-sydney-sweeney-photo-comparison",
+  "title": "Why Sydney Sweeney’s Eyes Read Differently in Two Photos",
+  "kind": "feature-story",
+  "recording": "/creator/stories/sydney-sweeney/moglabs-sydney-sweeney-photo-comparison-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-sydney-sweeney-photo-comparison-0",
+    "moglabs-sydney-sweeney-photo-comparison-1",
+    "moglabs-sydney-sweeney-photo-comparison-2"
+  ],
+  "portraitImageIds": [
+    "moglabs-sydney-sweeney-photo-comparison-0",
+    "moglabs-sydney-sweeney-photo-comparison-1",
+    "moglabs-sydney-sweeney-photo-comparison-2"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-sydney-sweeney-photo-comparison-0",
+    "comparisonId": "moglabs-sydney-sweeney-photo-comparison-1",
+    "topic": "eyes",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

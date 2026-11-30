@@ -29,6 +29,19 @@ describe('course documents', () => {
     expect(html).not.toContain('onerror')
     expect(html).not.toContain('javascript:')
   })
+  test('pairs lesson images, preserves captions, and renders authored scales and sequences', () => {
+    const lesson = findDemoCourse('personal-style')!.content.sections[0].lessons[2]
+    const html = renderToStaticMarkup(<MarkdownContent body={lesson.body} />)
+    expect(html).toContain('class="c-figure-pair"')
+    expect(html).toContain('<figcaption>Look for clear lines and a deliberate break at the waist.</figcaption>')
+    expect(html).toContain('Repeatable outfits')
+    expect(html).toContain('<canvas')
+    expect(html).toContain('Your three-pass audit')
+    expect(html).not.toContain('language-lesson-visual')
+    const manager = new MarkdownManager({ extensions: documentExtensions() })
+    expect(manager.serialize(manager.parse(lesson.body))).toContain('lesson-visual')
+  })
+
 })
 
 describe('lesson ordering', () => {

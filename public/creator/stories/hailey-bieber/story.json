@@ -1,0 +1,89 @@
+{
+  "photoBeats": [
+    {
+      "match": "freckles softened",
+      "imageId": "moglabs-hailey-bieber-freckles-0"
+    },
+    {
+      "match": "then revealed",
+      "imageId": "moglabs-hailey-bieber-freckles-1"
+    }
+  ],
+  "images": [
+    {
+      "id": "moglabs-hailey-bieber-freckles-0",
+      "name": "moglabs hailey bieber freckles 0",
+      "dataUrl": "/creator/stories/hailey-bieber/moglabs-hailey-bieber-freckles-0.webp",
+      "width": 810,
+      "height": 1080,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-hailey-bieber-freckles-1",
+      "name": "moglabs hailey bieber freckles 1",
+      "dataUrl": "/creator/stories/hailey-bieber/moglabs-hailey-bieber-freckles-1.webp",
+      "width": 810,
+      "height": 1080,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-hailey-bieber-freckles-emma-0",
+      "name": "Emma Stone",
+      "dataUrl": "/creator/stories/hailey-bieber/moglabs-hailey-bieber-freckles-emma-0.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null,
+      "purpose": "reference"
+    },
+    {
+      "id": "moglabs-hailey-bieber-freckles-zoe-0",
+      "name": "Zoë Kravitz",
+      "dataUrl": "/creator/stories/hailey-bieber/moglabs-hailey-bieber-freckles-zoe-0.webp",
+      "width": 1136,
+      "height": 1385,
+      "status": "ready",
+      "landmarks": null,
+      "purpose": "reference"
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-hailey-bieber-freckles",
+  "title": "Do Freckles Change How You See a Face?",
+  "kind": "feature-story",
+  "recording": "/creator/stories/hailey-bieber/moglabs-hailey-bieber-freckles-recording.json",
+  "featuredRecording": true,
+  "directions": {
+    "line-8": {
+      "kind": "portrait",
+      "imageId": "moglabs-hailey-bieber-freckles-emma-0",
+      "categoryId": "skin",
+      "editorial": "context"
+    },
+    "line-9": {
+      "kind": "portrait",
+      "imageId": "moglabs-hailey-bieber-freckles-zoe-0",
+      "categoryId": "skin",
+      "editorial": "context"
+    }
+  },
+  "imageIds": [
+    "moglabs-hailey-bieber-freckles-0",
+    "moglabs-hailey-bieber-freckles-1",
+    "moglabs-hailey-bieber-freckles-emma-0",
+    "moglabs-hailey-bieber-freckles-zoe-0"
+  ],
+  "portraitImageIds": [
+    "moglabs-hailey-bieber-freckles-0",
+    "moglabs-hailey-bieber-freckles-1"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-hailey-bieber-freckles-0",
+    "comparisonId": "moglabs-hailey-bieber-freckles-1",
+    "topic": "freckles",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

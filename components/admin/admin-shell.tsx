@@ -1,16 +1,16 @@
 import { analyticsPreviewPages } from '@/lib/admin/navigation'
 import Head from 'next/head'
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useState, type ReactNode } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { ArrowUpRight, LockKeyhole, Loader2, X } from '@/components/ui/mogging-glyphs'
 import { toast } from 'sonner'
+import { WorkspaceToolbar } from '@/components/creator/workspace-toolbar'
 import { MoggingIcon } from '@/components/ui/mogging-icon'
 import { adminNavigation, adminPage } from '@/lib/admin/navigation'
 import { apiGet, apiRequest } from '@/lib/api/client'
-import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
+import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarInset, useSidebar } from '@/components/ui/sidebar'
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter()
@@ -28,13 +28,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
     } catch { toast.error('Could not lock the workspace. Please retry.') }
     finally { setLocking(false) }
   }
-  return <SidebarProvider className="creator-app creator-portal admin-portal min-h-dvh flex-col">
+  return <SidebarProvider className="creator-app creator-portal workspace-frame admin-portal min-h-dvh flex-col">
     <Head><title>{`${page?.title || 'Admin'} · Mogging`}</title><meta name="robots" content="noindex,nofollow" /></Head>
     <a href="#admin-content" className="admin-skip-link">Skip to content</a>
-    <header className="creator-toolbar admin-toolbar">
-      <div className="flex items-center gap-2"><SidebarTrigger className="size-11" /><Link href="/admin/creators" className="flex items-center gap-2.5 text-sm font-semibold"><Image src="/favicon.png" width={30} height={30} alt="" className="rounded-lg" priority /><span>Mogging <span className="ml-1 font-normal text-[#858a91]">Admin</span></span></Link></div>
-      <div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-xs text-[#73777d] sm:flex"><span className="size-1.5 rounded-full bg-[#00A8EF]" />Private workspace</span>{access.data?.unlocked ? <button className="admin-lock" onClick={() => void lock()} disabled={locking}>{locking ? <Loader2 className="size-4 animate-spin" /> : <LockKeyhole className="size-4" />}<span>Lock</span></button> : null}</div>
-    </header>
+    <WorkspaceToolbar title={page?.title || 'Admin'} href="/admin/creators" workspace="Admin">
+      {access.data?.unlocked ? <button className="admin-lock" onClick={() => void lock()} disabled={locking}>{locking ? <Loader2 className="size-4 animate-spin" /> : <LockKeyhole className="size-4" />}<span>Lock</span></button> : null}
+    </WorkspaceToolbar>
     <div className="flex min-w-0 flex-1"><AdminNavigation /><SidebarInset id="admin-content" tabIndex={-1} className="admin-page min-w-0 bg-white"><div key={router.pathname} className="admin-page-enter">{children}</div></SidebarInset></div>
   </SidebarProvider>
 }

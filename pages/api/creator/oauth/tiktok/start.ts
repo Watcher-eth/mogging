@@ -16,7 +16,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const available = process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED === 'true' && Boolean(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET)
     if (req.method === 'GET') return json(res, 200, { available })
     if (!available) throw new ApiError(410, 'Automatic TikTok analytics is not available yet. Your connected handle and submissions still work.')
-    const state = createCreatorTikTokState(session.user.id)
+    const state = createCreatorTikTokState(session.user.id, req.body?.destination === 'setup' ? 'setup' : 'accounts')
     setCreatorTikTokStateCookie(res, state.cookieValue)
     const url = new URL('https://www.tiktok.com/v2/auth/authorize/')
     url.search = new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY!, scope: creatorTikTokScopes(),

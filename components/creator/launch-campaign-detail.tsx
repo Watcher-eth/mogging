@@ -1,8 +1,9 @@
+import { CreateBeatEditLink } from './create-beat-edit-link'
+import { isBeatEditCampaign } from '@/lib/creator/beat-edit-campaign'
+import { CampaignOverview } from './campaign-overview'
 import { creatorFormatElement } from '@/lib/creator/post-guidance'
-import { CampaignAnchorLink } from './campaign-publishing-requirements'
 import { FACIAL_CAMPAIGN_EXAMPLES } from '@/lib/creator/facial-campaign-update'
 import { campaignBudgetState } from '@/lib/creator/campaign-budget-state'
-import { CampaignSubmissionBudget } from './campaign-submission-budget'
 import { CampaignRequirementList } from './campaign-requirement-list'
 import { ExampleCarousel } from './campaign-examples'
 import { CampaignMilestoneStrip } from './campaign-milestones'
@@ -14,6 +15,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Send,
   CircleHelp,
   ChevronDown,
   Clock3,
@@ -21,17 +23,17 @@ import {
 } from "@/components/ui/mogging-glyphs";
 import { CampaignAchievements } from "./campaign-achievements";
 import type { CampaignBonusProgress } from "@/lib/creator/campaign-bonuses";
-import { SocialPlatformLogo } from "@/components/brand/social-platform-logo";
 import { CampaignRegionHelp } from "@/components/creator/campaign-region-help";
 import {
   campaignAudienceBands,
   campaignHasAudienceBands,
   campaignRegionRates,
 } from "@/lib/creator/sprint-defaults";
-import { creatorCampaignRules } from "@/lib/creator/post-guidance";
+import { CAMPAIGN_BIO_LINK_REQUIREMENT, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
+import { CreatorReferralBioGuidance } from './referral-details'
+import { creatorCampaignRules, creatorSubmissionRules } from "@/lib/creator/post-guidance";
 import { campaignAnalyticsRecordingRules } from '@/lib/creator/analytics-recording-rules'
 import {
-  sprintMoney,
   sprintPhase,
   type CreatorSprint,
 } from "@/lib/creator/sprints";
@@ -58,7 +60,8 @@ export function LaunchCampaignDetail({
   const format = sprint.terms.formats[0];
   const minimum = sprint.terms.milestones[0].views;
   const budget = campaignBudgetState(sprint);
-  const canSubmit = sprintPhase(sprint) === "active" && !budget.locked;
+  const active = sprintPhase(sprint) === "active";
+  const canSubmit = active && !budget.locked;
   const faqs = [
     [
       "When can I submit?",
@@ -86,43 +89,9 @@ export function LaunchCampaignDetail({
       <Link href="/creator/sprints" className={styles.back}>
         <ArrowLeft size={14} /> Active campaigns
       </Link>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>Mogging creator campaigns</p>
-          <h1>{sprint.name}</h1>
-          <p className={styles.description}>{sprint.description}</p>
-          <div className={styles.metadata}>
-            <span>
-              <Clock3 size={14} />
-              30 days
-            </span>
-            <span className={styles.separator} />
-            <span>
-              {sprint.terms.platforms.map(platform => <SocialPlatformLogo key={platform} platform={platform} className="size-3.5" />)}
-              {sprint.terms.submitOnPublish ? "Generated videos" : "Videos & slideshows"}
-            </span>
-          </div>
-        </div>
-        <div className={styles.headerAction}>
-          <div className={styles.headerBudget}>
-            <span>Total budget allocated</span>
-            <strong>{sprintMoney((contentAllocatedCents ?? budget.allocatedCents) + (sprint.bonusUsedCents ?? 0))}<span> / {sprintMoney(sprint.budgetCents + (sprint.terms.bonusBudgetCents ?? 0))}</span></strong>
-          </div>
-          {canSubmit ? (
-            <Link
-              className={styles.primaryButton}
-              href={`/creator/submissions?new=1&sprint=${sprint.id}`}
-            >
-              Submit a post <ArrowRight size={16} />
-            </Link>
-          ) : null}
-          <div className={styles.headerMessages}>
-            <CampaignSubmissionBudget sprint={sprint} />
-            <CampaignAnchorLink />
-          </div>
-        </div>
-      </header>
-      <section className={styles.payments} aria-labelledby="payout-heading">
+      <CampaignOverview sprint={sprint} contentAllocatedCents={contentAllocatedCents} />
+
+      <section id="campaign-payouts" className={`${styles.payments} scroll-mt-24`} aria-labelledby="payout-heading">
         <div className={styles.paymentHeading}>
           <h2 id="payout-heading">Your views, rewarded.</h2>
           <div className={styles.tierSelect}>
@@ -148,7 +117,8 @@ export function LaunchCampaignDetail({
       </section>
       <p className={styles.payoutTime}><Clock3 size={13} aria-hidden="true" />Average payout time 24hrs</p>
       <section
-        className={styles.requirements}
+        id="campaign-formats"
+        className={`${styles.requirements} scroll-mt-24`}
         aria-labelledby="requirements-heading"
       >
         <div className={styles.sectionHeading}>
@@ -184,9 +154,9 @@ export function LaunchCampaignDetail({
               </li>
               {[
                 ...campaignAnalyticsRecordingRules(sprint.terms),
-                ...creatorCampaignRules(sprint.terms.rules),
+                ...creatorSubmissionRules(sprint.terms.rules),
               ].map((rule) => (
-                <li key={rule}>{rule}</li>
+                <li key={rule}>{rule === CAMPAIGN_BIO_LINK_REQUIREMENT ? <CreatorReferralBioGuidance /> : rule}</li>
               ))}
               <li>
                 <Dialog>
@@ -213,10 +183,13 @@ export function LaunchCampaignDetail({
         </div>
       </section>
       <CampaignAchievements
+        bonusKinds={sprint.bonusKinds}
+        replacementPolicy={usesReplacementReviewPolicy(sprint.terms)}
         progress={bonusProgress}
         conversionsHref={conversionsHref}
       />
       {!sprint.terms.submitOnPublish ? <ExampleCarousel key={campaign.key} campaign={campaign} /> : null}
+      {isBeatEditCampaign(sprint) && <CreateBeatEditLink sprint={sprint} />}
       <section className={styles.faq} aria-labelledby="faq-heading">
         <div>
           <span className={styles.eyebrow}>Good to know</span>
@@ -251,7 +224,7 @@ export function LaunchCampaignDetail({
             className={styles.primaryButton}
             href={`/creator/submissions?new=1&sprint=${sprint.id}`}
           >
-            Submit a post <ArrowRight size={15} />
+            <Send size={15} aria-hidden="true" /> Submit a post
           </Link>
         ) : (
           <span>{campaignBudgetState(sprint).locked ? 'Submissions locked · content budget fully allocated' : sprintPhase(sprint) === 'past' ? 'Campaign ended' : 'Submissions open when the campaign begins'}</span>

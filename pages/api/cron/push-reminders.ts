@@ -4,7 +4,9 @@ import { timingSafeEqual } from 'node:crypto'
 import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm'
 import { db, schema } from '@/lib/db'
 import { ApiError, handleApiError, json, methodNotAllowed } from '@/lib/api/http'
-import { reminderFor } from '@/lib/push/schedule'
+import { readRetentionActivity, retentionId, retentionReminder, retentionRemindersEnabled, retentionVariant } from '@/lib/push/retention'
+import { deliverRetentionEmail } from '@/lib/push/retention-email'
+import { pushDeliveryDay, reminderFor } from '@/lib/push/schedule'
 import { deliverPush } from '@/lib/push/delivery'
 import { recordServerEvent } from '@/lib/analytics/events'
 
@@ -18,6 +20,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const actual = Buffer.from(req.headers.authorization ?? '')
     if (!process.env.CRON_SECRET || expected.length !== actual.length || !timingSafeEqual(expected, actual)) throw new ApiError(401, 'Unauthorized')
     const now = new Date()
+    const retentionEnabled = retentionRemindersEnabled()
     const started = Date.now()
     let cursor = ''
     let sent = 0
@@ -27,7 +30,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       .orderBy(asc(schema.pushDevices.userId), desc(schema.pushDevices.updatedAt), desc(schema.pushDevices.installId)).as('latest_push_device')
     // Reward notifications are independent of the weekly reminder hour. An unspent
     // reward plus the unique delivery claim acts as the durable notification queue.
-    const rewards = await db.select({ device: { installId: latestDevices.installId, userId: latestDevices.userId, token: latestDevices.token, environment: latestDevices.environment, timezone: latestDevices.timezone, sessionExpiresAt: latestDevices.sessionExpiresAt, protocolDays: latestDevices.protocolDays, updatedAt: latestDevices.updatedAt }, rewardId: schema.paymentEntitlements.id }).from(latestDevices)
+    const rewards = await db.select({ device: { installId: latestDevices.installId, userId: latestDevices.userId, token: latestDevices.token, environment: latestDevices.environment, timezone: latestDevices.timezone, sessionExpiresAt: latestDevices.sessionExpiresAt, protocolDays: latestDevices.protocolDays, retentionSupported: latestDevices.retentionSupported, updatedAt: latestDevices.updatedAt }, rewardId: schema.paymentEntitlements.id }).from(latestDevices)
       .innerJoin(schema.paymentEntitlements,eq(schema.paymentEntitlements.userId,latestDevices.userId))
       .where(and(gt(latestDevices.sessionExpiresAt,now),eq(schema.paymentEntitlements.source,'referral_reward'),
         gt(schema.paymentEntitlements.creditBalance,0),
@@ -56,14 +59,38 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       if (!devices.length) break
       for (let offset = 0; offset < devices.length; offset += 10) {
         if (Date.now() - started >= 40_000) { partial = true; break }
-        await Promise.all(devices.slice(offset, offset + 10).map(async device => {
-          // Intl owns local scheduling, just as it owns registration validation.
-          // PostgreSQL and ICU disagree on valid aliases. Invalid legacy devices
-          // are skipped independently; delivery claims still prevent duplicate sends.
-          const reminder = reminderFor(now, device.timezone, device.protocolDays)
+        const batch = devices.slice(offset, offset + 10)
+        if (!retentionEnabled) {
+          await Promise.all(batch.map(async device => {
+            const reminder = reminderFor(now, device.timezone, device.protocolDays)
+            if (!reminder) return
+            const result = await deliverPush(device, reminder)
+            if (result === 'sent') sent++
+            if (result === 'failed') failed++
+          }))
+          continue
+        }
+        const scheduled = batch.flatMap(device => {
+          const day = pushDeliveryDay(now, device.timezone)
+          return day && device.retentionSupported && device.environment !== 'sandbox' ? [{ device, day }] : []
+        })
+        const activities = await readRetentionActivity(scheduled.map(({ device }) => device.userId), now)
+        await Promise.all(scheduled.map(async ({ device, day }) => {
+          const activity = activities.get(device.userId)
+          if (!activity) return
+          const reminder = retentionReminder(day, now, activity, device.protocolDays, device.protocolDays.length === 0)
           if (!reminder) return
-          const result = await deliverPush(device, reminder)
-          if (result === 'sent') sent++
+          const id = retentionId(device.userId, reminder)
+          const variant = retentionVariant(device.userId)
+          await recordServerEvent({ eventId: id, eventName: 'retention_reminder_eligible', accountId: device.userId,
+            source: 'push', properties: { push_id: id, variant, action: reminder.kind, destination: reminder.target } })
+          if (variant === 'holdout') return
+          const result = await deliverPush(device, { ...reminder, deliveryId: id, retentionDay: day })
+          if (result === 'sent') {
+            sent++
+            await recordServerEvent({ eventName: 'retention_reminder_sent', accountId: device.userId,
+              source: 'push', properties: { push_id: id, action: reminder.kind, destination: reminder.target } })
+          }
           if (result === 'failed') failed++
         }))
       }
@@ -71,6 +98,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       cursor = devices[devices.length - 1].userId
       if (devices.length < 100) break
       partial = Date.now() - started >= 40_000
+    }
+    if (retentionEnabled && Date.now() - started < 40_000) {
+      const email = await deliverRetentionEmail(now, started + 50_000)
+      sent += email.sent
+      failed += email.failed
     }
     await db.delete(schema.pushDeliveries).where(lt(schema.pushDeliveries.createdAt, new Date(now.getTime() - 35 * 86400_000)))
     return json(res, failed ? 502 : 200, { sent, failed, partial })

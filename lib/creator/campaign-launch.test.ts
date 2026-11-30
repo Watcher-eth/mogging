@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CAMPAIGN_LAUNCH_AT, LAUNCH_CAMPAIGNS, launchCampaignTerms } from "./campaign-launch";
+import { hasPreferredPayout, withPreferredPayout } from './preferred-payout';
 import { minimumSubmissionViews } from './validation';
 import {
   campaignAudienceBands,
@@ -10,6 +11,7 @@ import { creatorCampaignFormats, sprintPhase, sprintPayoutCents, sprintTermsSche
 import {
   conversionBonusCents,
   campaignBonusTargets,
+  creatorCampaignBonusKinds,
   audienceBonusClaimsRemaining,
   exclusivityBonusCents,
   qualifiesAudienceBonus,
@@ -58,6 +60,27 @@ describe("new campaign audience thresholds", () => {
       terms.milestones[0].amountCents,
     );
   });
+});
+
+test('preferred rates apply once to eligible payout snapshots without changing campaign budgets', () => {
+  expect(hasPreferredPayout('9b24ff22-f3f9-42a1-a273-6e0fab0403b9')).toBe(false);
+  expect(hasPreferredPayout('another-creator')).toBe(false);
+  for (const campaign of LAUNCH_CAMPAIGNS) {
+    const terms = launchCampaignTerms(campaign);
+    expect(withPreferredPayout(terms, false)).toBe(terms);
+    const preferred = withPreferredPayout(terms, true);
+    if (campaign.key === 'detailed-analysis') {
+      expect(preferred).toBe(terms);
+      continue;
+    }
+    expect(withPreferredPayout(preferred, true)).toBe(preferred);
+    expect(sprintTermsSchema.parse(preferred)).toEqual(preferred);
+    expect(preferred.bonusBudgetCents).toBe(terms.bonusBudgetCents);
+    for (const milestone of terms.milestones)
+      for (const audience of [15, 22.5, 32, 40])
+        expect(sprintPayoutCents(preferred, milestone.views, audience))
+          .toBe(Math.round(sprintPayoutCents(terms, milestone.views, audience) * 107.5 / 100));
+  }
 });
 
 describe("bonus eligibility estimates", () => {
@@ -137,3 +160,17 @@ test('specialist campaign review criteria retain saved element IDs and have spec
     expect(criteria[0].label).toContain(key === 'detailed-analysis' ? 'commenter or celebrity' : 'facial feature')
   }
 })
+
+
+test("Xeyynn can earn only conversion and Decimillion campaign bonuses", () => {
+  const creatorId = 'a4ebf114-15a8-42b2-ac61-134690ef1db0';
+  const posts = Array.from({ length: 10 }, (_, index) => ({ id: `post-${index}`, approvedAmountCents: 10000, adminViewCountThreshold: 1000000, adminUsAudiencePercent: 50 }));
+  const conversions = new Map([[posts[0].id, { revenueCents: 20000, paidAmountCents: 10000, bioLinkVerified: true, captionCodeVerified: true }]]);
+  expect(creatorCampaignBonusKinds(creatorId)).toEqual(['conversion', 'decimillion']);
+  expect(campaignBonusTargets(posts, true, conversions, creatorId)).toEqual([
+    { subject: 'conversion:post-0', cents: 1000, label: 'Conversion bonus' },
+    { subject: 'decimillion', cents: 3000, label: 'Decimillion Club' },
+  ]);
+  expect(campaignBonusTargets(posts, true, conversions, 'other-creator')).toHaveLength(23);
+  expect(campaignBonusTargets(posts.slice(0, 9), false, new Map(), creatorId)).toEqual([]);
+});

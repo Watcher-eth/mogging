@@ -168,8 +168,8 @@ function chartCoordinates(points: Point[], width: number, height: number) {
   }))
 }
 
-export function ProgressActivity({ areas, userId, preview, onOpen, tile = false }: {
-  areas: { id: string; title: string }[]; userId?: string; preview?: boolean; onOpen: (id: string) => void; tile?: boolean
+function ProgressActivity({ areas, userId, preview, onOpen }: {
+  areas: { id: string; title: string }[]; userId?: string; preview?: boolean; onOpen: (id: string) => void
 }) {
   const router = useRouter()
   const [ids, setIds] = useState<string[]>([])
@@ -193,12 +193,12 @@ export function ProgressActivity({ areas, userId, preview, onOpen, tile = false 
   }
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
   const visible = total ? areas.filter(area => counts.has(area.id)) : areas.slice(0, 3)
-  return <motion.div layout={!reduced} className={tile ? "member-eval-tile member-eval-activity scan-progress-activity" : "scan-progress-section scan-progress-activity"}>
+  return <motion.div layout={!reduced} className="scan-progress-section scan-progress-activity">
     <h2><MoggingIcon name="route" size={22} />Where you focused</h2>
     <p><strong><ProgressText text={String(total)} /></strong> completed {total === 1 ? 'task' : 'tasks'}</p>
-    {!tile && <motion.div className="scan-progress-activity-strip" initial={reduced ? false : { scaleX: .96, opacity: .5 }} whileInView={{ scaleX: 1, opacity: 1 }} viewport={{ once: true }} aria-hidden="true">
+    <motion.div className="scan-progress-activity-strip" initial={reduced ? false : { scaleX: .96, opacity: .5 }} whileInView={{ scaleX: 1, opacity: 1 }} viewport={{ once: true }} aria-hidden="true">
       {total > 0 && visible.map(area => <span key={area.id} style={{ flex: counts.get(area.id), background: progressTone(area.id) }} />)}
-    </motion.div>}
+    </motion.div>
     {visible.map(area => <button type="button" key={area.id} onClick={() => onOpen(area.id)}><span><MoggingIcon name="focus" size={19} style={{ color: progressTone(area.id) }} />{area.title}</span><b>{counts.get(area.id) ?? 0}</b></button>)}
     <Link href={`/app/home?tab=protocol${preview ? '&preview=1' : ''}${preview && router.query.device === 'phone' ? '&device=phone' : ''}`}>View your Protocol <MoggingIcon name="forward" size={16} /></Link>
   </motion.div>

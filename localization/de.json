@@ -32,7 +32,7 @@
   "faq.public.question": "Sind meine Fotos und Berichte öffentlich?",
   "faq.public.answer": "Nein. Deine Fotos und Berichte sind privat. Du kannst auf Wunsch ein Bild deines eigenen Berichts exportieren.",
   "faq.devices.question": "Kann ich Mogging auch ohne iPhone nutzen?",
-  "faq.devices.answer": "Du kannst eine kostenpflichtige Gesichtsanalyse im Browser starten. Die App ist für iPhone verfügbar; eine Android-Version folgt.",
+  "faq.devices.answer": "Ja. Du kannst die vollständige Mogging-App im Browser nutzen oder sie für iPhone oder Android herunterladen.",
   "stats.categories": "Detaillierte Kategorien",
   "stats.metrics": "Gesichtsmerkmale",
   "stats.anchors": "Erfasste Gesichtspunkte",
@@ -347,5 +347,7 @@
   "membership.unlockReport": "Meinen Bericht freischalten",
   "membership.examplePreview": "Beispielbericht als Vorschau",
   "membership.exampleNote": "Deine eigene Analyse wird nach der Zahlung erstellt.",
-  "membership.annualSavings": "{{percent}}% sparen"
+  "membership.annualSavings": "{{percent}}% sparen",
+  "faq.cancel.question": "Kann ich mein Abonnement kündigen?",
+  "faq.cancel.answer": "Du kannst jederzeit in den Einstellungen kündigen. Wenn du dein Abonnement über den App Store abgeschlossen hast, kündige es in den Apple-Einstellungen. Dein Zugang bleibt bis zum Ende des laufenden Abrechnungszeitraums bestehen und dein Abonnement verlängert sich am nächsten Abrechnungstermin nicht."
 }

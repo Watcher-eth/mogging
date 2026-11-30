@@ -69,6 +69,8 @@ export function normalizeRevenueCat(event: RevenueCatEvent, receivedAt = new Dat
       tax_percentage: event.tax_percentage ?? null, entitlement_ids: event.entitlement_ids ?? [],
       aliases: event.aliases ?? [], transferred_from: event.transferred_from ?? [], transferred_to: event.transferred_to ?? [],
       mobile_install_id: attribute('mobile_install_id'), appsflyer_id: attribute('$appsflyerId'),
+      first_utm_source: attribute('first_utm_source'),
+      last_utm_source: attribute('last_utm_source'),
       creator_tracking_link_id: attribute('creator_tracking_link_id'),
       creator_click_id: attribute('creator_click_id'),
       creator_first_tracking_link_id: attribute('creator_first_tracking_link_id'),

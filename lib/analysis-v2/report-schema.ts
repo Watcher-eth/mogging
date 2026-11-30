@@ -9,6 +9,7 @@ export const webReportSchema = z.object({
   version: z.literal(2),
   summary: z.string().min(1).max(900),
   overallScore: score,
+  skinAgeYears: z.number().int().min(18).max(100).nullable().optional().catch(undefined),
   categories: z.array(z.object({
     id: z.string(), score, explanation: z.string().min(1).max(700),
     recommendation: z.string().max(900).optional(),

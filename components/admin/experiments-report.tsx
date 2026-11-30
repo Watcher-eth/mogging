@@ -16,7 +16,7 @@ const options = [
   { value: onboardingTest, label: 'Web onboarding · A/B tests' },
   { value: paywallTest, label: 'Web paywall · A/B tests' },
   { value: webTest, label: 'Web analysis · Old vs new' },
-  ...landingExperiments.slice(1).map(item => ({ value: item.id, label: 'Archived · ' + item.name })),
+  ...landingExperiments.slice(1).map(item => ({ value: item.id, label: item.status === 'archived' ? 'Archived · ' + item.name : item.name })),
 ]
 
 export function ExperimentsReport({ data }: { data: AnalyticsDashboard }) {
@@ -37,6 +37,7 @@ function HomepageExperiment({ data, experiment }: { data: AnalyticsDashboard; ex
   const rows = landingExperimentRows(data.landingExperiments ?? [], experiment.id)
   const summary = landingExperimentSummary(data.landingExperiments ?? [], experiment.id, new Date(data.generatedAt))
   const latest = Math.max(...rows.map(row => landingEventTime(row.latest_exposure)).filter(Number.isFinite))
+  const iphoneHandoff = experiment.id === 'landing_iphone_install_v1'
   const outcome = Number(experiment.version) >= 3 ? 'Paid conversion' : 'App Store click rate'
   const labels = [experiment.control, experiment.treatment]
   return <>
@@ -48,7 +49,7 @@ function HomepageExperiment({ data, experiment }: { data: AnalyticsDashboard; ex
     {summary.imbalance && <Notice>The recorded allocation is unexpectedly uneven. Check exposure delivery before interpreting the result.</Notice>}
     <Panel title="Homepage exposure over time"
       description={`${count(summary.total)} assigned browsers · ${Number.isFinite(latest) ? 'Latest exposure ' + formatReportingTime(new Date(latest), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : 'No observed exposures in this period'}`}
-      note={experiment.status === 'active' ? "English mobile homepage traffic is split 30% old and 70% new. Paid conversion uses verified Stripe payments within seven days. Recent browsers are pending until they have seven days of follow-up." : "Archived experiment results use the original conversion metric and a seven-day follow-up window."}>
+      note={iphoneHandoff ? 'New iPhone homepage visitors are split 50/50. This chart measures App Store handoff attempts and web outcomes. Compare actual downloads and proceeds in App Store Connect using the two iPhone homepage campaign links.' : experiment.status === 'active' ? "English mobile homepage traffic is split 30% old and 70% new. Paid conversion uses verified Stripe payments within seven days. Recent browsers are pending until they have seven days of follow-up." : "Archived experiment results use the original conversion metric and a seven-day follow-up window."}>
       <AnalyticsChart title="Homepage assignments" rows={(data.landingExperimentDaily ?? []).filter(row => row.experiment_id === experiment.id)} fitToData days={Number(data.filters.days)}
         metrics={[{ key: 'control', label: labels[0], color: chartColors.blue }, { key: 'treatment', label: labels[1], color: chartColors.violet }]} />
       <DataDetails><Table rows={rows} columns={['variant', 'visitors', 'mature', 'pending', 'mature_conversions', 'mature_conversion_rate', 'interval', 'paywalls', 'checkouts', 'subscription_buyers']} /></DataDetails>
@@ -104,9 +105,15 @@ const percentage = (value: number) => `${value.toFixed(1)}%`
 function PaywallExperiment({ name, rows, now, daily }: { name: string; rows: MetricRow[]; now: number; daily: MetricRow[] }) {
   const onboarding = rows[0].kind === 'onboarding'
   const entry = onboarding && rows[0].focus === 'entry'
-  const labels = entry ? ['Welcome first', 'Start with questionnaire'] : ['Full onboarding', 'Short onboarding']
+  const finding = onboarding && rows[0].focus === 'scan_value'
+  const story = onboarding && rows[0].focus === 'mobile_story'
+  const ethnicity = onboarding && rows[0].focus === 'desktop_ethnicity'
+  const labels = entry ? ['Welcome first', 'Start with questionnaire']
+    : finding ? ['Current preview', 'Personal finding'] : story ? ['Full story', 'Shorter story']
+      : ethnicity ? ['Optional question shown', 'Question skipped'] : ['Full onboarding', 'Short onboarding']
   const onboardingSeries = labels.map((label, i) => ({ label, color: i === 0 ? chartColors.blue : chartColors.violet }))
-  const testLabel = onboarding ? 'Onboarding' : rows[0].kind === 'price' ? 'Price' : 'Paywall length'
+  const value = rows[0].kind === 'value'
+  const testLabel = value ? 'Report-to-Protocol example' : onboarding ? 'Onboarding' : rows[0].kind === 'price' ? 'Price' : 'Paywall length'
   const [control, treatment] = ['control', 'treatment'].map(arm => rows.find(row => row.arm === arm && row.browser === 'all') ?? { arm })
   const sample = [control, treatment]
   const exposed = sample.map(row => metric(row, 'exposed'))
@@ -143,14 +150,26 @@ function PaywallExperiment({ name, rows, now, daily }: { name: string; rows: Met
       capture_reached: metric(row, 'capture_reached'), photo_ready: metric(row, 'photo_ready'), paywall_reached: metric(row, 'paywall_reached'),
       tapped: metric(row, 'tapped'), checkouts: metric(row, 'checkouts'), checkout_failures: metric(row, 'checkout_failures'),
       paid: buyers, observed_paid: metric(row, 'observed_paid'), paid_rate: percent(buyers, n),
+      paid_per_1000: n ? (buyers * 1000 / n).toFixed(1) : '—',
+      first_session_task: percent(metric(row, 'first_session_tasks'), n),
+      returning_24h: percent(metric(row, 'returned_24h'), n),
+      mature_days_1_to_7: metric(row, 'mature_days_1_to_7'),
+      returning_days_1_to_7: percent(metric(row, 'returned_days_1_to_7'), metric(row, 'mature_days_1_to_7')),
+      finding_ready: metric(row, 'finding_ready'), finding_visible: metric(row, 'finding_visible'),
+      voluntary_unlock: metric(row, 'voluntary_unlock'), automatic_paywall: metric(row, 'automatic_paywall'),
       first_charge_per_exposure: n && buyers === metric(row, 'paid_usd') ? usd.format(metric(row, 'first_charge_usd_cents') / (n * 100)) : '—',
     }
   }
-  const columns = ['arm', 'exposed', 'pending', ...(onboarding ? ['capture_reached', 'photo_ready', 'paywall_reached'] : []), 'tapped', 'checkouts', 'checkout_failures', 'observed_paid', 'paid', 'paid_rate', 'first_charge_per_exposure']
-  return <Panel title={onboarding ? `${device} · ${entry ? 'Welcome vs direct entry' : 'Full vs short'}` : name} description={`${testLabel} test · ${status} · ${count(minimum)} mature exposures per arm required · Enrollment ends ${formatReportingTime(new Date(end), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}`}
+  const columns = ['arm', 'exposed', 'pending', ...(onboarding ? ['capture_reached', 'photo_ready', 'paywall_reached', 'voluntary_unlock', 'automatic_paywall'] : []),
+    ...(finding ? ['finding_ready', 'finding_visible'] : []),
+    ...(value ? ['first_session_task', 'returning_24h', 'mature_days_1_to_7', 'returning_days_1_to_7'] : []), 'tapped', 'checkouts', 'checkout_failures', 'observed_paid', 'paid', 'paid_per_1000', 'first_charge_per_exposure']
+  return <Panel title={onboarding ? `${device} · ${entry ? 'Welcome vs direct entry' : finding ? 'Personal finding before paywall' : story ? 'Story length' : ethnicity ? 'Optional ethnicity question' : 'Full vs short'}` : name} description={`${testLabel} test · ${status} · ${count(minimum)} mature exposures per arm required · Enrollment ends ${formatReportingTime(new Date(end), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}`}
     note="First-charge revenue is gross USD before refunds and fees. It is hidden when paid outcomes use another currency. Browser breakdowns diagnose friction and are exploratory.">
     {onboarding && <div className="mb-5 text-sm leading-6 text-[#73777d]">
       {entry ? 'Compares the welcome screen with opening the same questionnaire directly after a mobile homepage scan tap.'
+        : finding ? 'Shows one photo-derived measurement before the existing paywall. All assigned visitors count once their 24-hour window is complete.'
+        : story ? 'Removes four story screens and leaves the questions, capture, price, and checkout in place.'
+        : ethnicity ? 'Skips the optional ethnicity screen while preserving photo consent and the remaining steps.'
         : rows[0].surface === 'mobile'
         ? 'Short skips obstacles, experience, methods and time commitment.'
         : 'Short skips ethnicity and combines photo consent with the scan action.'}
@@ -158,8 +177,8 @@ function PaywallExperiment({ name, rows, now, daily }: { name: string; rows: Met
     <div className="admin-stats-grid">
       {sample.map((row, index) => {
         const interval = intervals[index]
-        return <Stat key={String(row.arm)} title={onboarding ? labels[index] : index === 0 ? 'Current paywall' : 'Variant'} value={percent(paid[index], mature[index])}
-          note={`${count(paid[index])} paid / ${count(mature[index])} mature${interval ? ` · 95% CI ${interval[0].toFixed(1)}–${interval[1].toFixed(1)}%` : ''}`} />
+        return <Stat key={String(row.arm)} title={onboarding ? labels[index] : index === 0 ? 'Current paywall' : 'Variant'} value={mature[index] ? (paid[index] * 1000 / mature[index]).toFixed(1) : '—'}
+          note={`Paid per 1,000 assigned · ${count(paid[index])} paid / ${count(mature[index])} mature${interval ? ` · 95% CI ${interval[0].toFixed(1)}–${interval[1].toFixed(1)}%` : ''}`} />
       })}
       <Stat title="Change" value={difference !== null ? `${difference.toFixed(2)} pp` : '—'}
         note={ready && !allocationMismatch && differenceInterval

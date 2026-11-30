@@ -9,6 +9,7 @@ const unframedMediaHeight = .775
 export const sourceUnframeViewport = { width: 1080, height: 1920 * unframedMediaHeight }
 
 export const editorialSequenceKinds = [
+  'story-photos',
   'thirds-transfer', 'chapter-defocus', 'example-deck', 'example-constellation', 'coverage-sweep',
   'axis-tension', 'contour-construction', 'source-excerpt', 'social-unframe', 'feature-match-cut',
   ...featureEffectKinds,
@@ -121,11 +122,27 @@ function faceStops(photo: EditorialPhoto) {
   return points.map(point => ({ x: point.x * photo.image.width, y: point.y * photo.image.height }))
 }
 
+function drawStoryPhotos(ctx: CanvasRenderingContext2D, photos: EditorialPhoto[], size: Size, cue: Cue) {
+  const active = Math.min(photos.length - 1, Math.max(0, cue.events.findLastIndex(event => event.atMs <= cue.time)))
+  const bounds = box(size, 0, 0, 1, 1)
+  const draw = (photo: EditorialPhoto) => drawEditorialPortrait(ctx, photo, editorialCoverPose(photo, bounds))
+  const blend = active > 0 ? progress(cue, cue.events[active].atMs, 160) : 1
+  if (blend < 1) draw(photos[active - 1])
+  ctx.save()
+  ctx.globalAlpha *= blend
+  draw(photos[active])
+  ctx.restore()
+}
+
 export function drawEditorialSequence(
   ctx: CanvasRenderingContext2D, kind: Kind, presentation: EditorialPresentation, feature: Feature,
   primary: EditorialPhoto, references: EditorialPhoto[], size: Size, cue: Cue, dark: boolean,
   geometry: Geometry, shared?: { from?: EditorialPortraitPose; amount: number; hold?: boolean },
 ) {
+  if (kind === 'story-photos') {
+    drawStoryPhotos(ctx, [primary, ...references], size, cue)
+    return
+  }
   const { width: w, height: h } = size
   const paper = dark ? '#242426' : '#fff', field = editorialBackground(dark)
   const ink = dark ? '#eee' : '#262629', muted = dark ? '#bbb' : '#616165'

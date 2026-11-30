@@ -1,6 +1,6 @@
 {
   "id": "jordan-barrett-round3",
-  "title": "Jordan Barrett\u2019s cheekbones need the whole face",
+  "title": "Jordan Barrett’s cheekbones need the whole face",
   "status": "recorded",
   "audioStatus": "word-aligned",
   "images": [
@@ -3090,6 +3090,15 @@
           "yawRadians": -0.9116827316221554
         }
       }
+    },
+    {
+      "id": "moglabs-jordan-barrett-brows-0",
+      "name": "moglabs jordan barrett brows 0",
+      "dataUrl": "/creator/stories/jordan-barrett/moglabs-jordan-barrett-brows-0.webp",
+      "width": 1138,
+      "height": 1540,
+      "status": "ready",
+      "landmarks": null
     }
   ],
   "portraitImageIds": [
@@ -3113,5 +3122,27 @@
     "revealLabel": "",
     "revealEdit": 0
   },
-  "alternatives": []
+  "alternatives": [
+    {
+      "id": "moglabs-jordan-barrett-brows",
+      "title": "Why Jordan Barrett’s Eyes Read So Differently",
+      "kind": "feature-story",
+      "recording": "/creator/stories/jordan-barrett/moglabs-jordan-barrett-brows-recording.json",
+      "featuredRecording": true,
+      "imageIds": [
+        "moglabs-jordan-barrett-brows-0"
+      ],
+      "portraitImageIds": [
+        "moglabs-jordan-barrett-brows-0"
+      ],
+      "evidence": {
+        "baselineId": "moglabs-jordan-barrett-brows-0",
+        "comparisonId": "moglabs-jordan-barrett-brows-0",
+        "topic": "eyes",
+        "revealLabel": "",
+        "photoComparison": false
+      },
+      "directions": {}
+    }
+  ]
 }

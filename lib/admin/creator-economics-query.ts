@@ -4,7 +4,7 @@ import type { MetricRow } from './analytics'
 
 export type CreatorEconomicsReport = {
   summary: MetricRow[]; daily: MetricRow[]; creators: MetricRow[]; currencies: MetricRow[];
-  sources: MetricRow[]; mobile: MetricRow[]; billing: MetricRow[]; store: MetricRow[]; coverage: MetricRow[]
+  acquisition?: MetricRow[]; sources: MetricRow[]; mobile: MetricRow[]; billing: MetricRow[]; store: MetricRow[]; coverage: MetricRow[]
 }
 
 // Reuses customer exclusions and normalized attribution times from the parent query.
@@ -59,6 +59,50 @@ export function creatorEconomicsCTEs(start: string, end: string, days: number) {
     from creator_profiles p left join economics_creator_revenue r on r.creator_id=p.id
     left join economics_creator_cost c on c.creator_id=p.id
     where r.creator_id is not null or c.creator_id is not null
+  ), economics_first_customers as materialized (
+    select distinct on (charge.account_id) charge.account_id,charge.id,credit.creator_id,
+      charge.occurred_at as first_paid
+    from economics_revenue credit join subscription_events charge on charge.id=credit.billing_id
+    where charge.environment='production' and charge.account_id is not null and charge.amount>0 and credit.event_type='payment'
+      and charge.event_name in ('subscription_started','trial_converted','invoice_paid','one_time_purchase','subscription_renewed')
+      and charge.occurred_at >= ${start}::timestamp - interval '30 days'
+      and not exists(select 1 from subscription_events prior
+        where prior.account_id=charge.account_id and prior.environment='production' and prior.amount>0
+          and prior.event_name in ('subscription_started','trial_converted','invoice_paid','one_time_purchase','subscription_renewed')
+          and (prior.occurred_at,prior.id)<(charge.occurred_at,charge.id))
+    order by charge.account_id,charge.occurred_at,charge.id
+  ), economics_post_cost as (
+    select pay.creator_id,pay.submission_id,sum(pay.amount_cents) as cents
+    from economics_payments pay where pay.status='paid' and pay.currency='USD' and pay.submission_id is not null
+      and pay.paid_at>=${start}::timestamp - interval '30 days' and pay.paid_at<${end}::timestamp - interval '30 days'
+    group by 1,2
+  ), economics_mature_cost as (
+    select pay.creator_id,sum(pay.cents)::numeric/100 as post_cash,
+      sum(pay.cents) filter(where post.admin_view_count_threshold>0)::numeric * 10
+        /nullif(sum(post.admin_view_count_threshold) filter(where post.admin_view_count_threshold>0),0) as cpm
+    from economics_post_cost pay join creator_submissions post on post.id=pay.submission_id
+    group by 1
+  ), economics_cohort_revenue as (
+    select f.creator_id,count(*) filter(where f.first_paid>=${start}::timestamp) as first_payers,
+      count(*) filter(where f.first_paid<${end}::timestamp - interval '30 days') as mature_first_payers,
+      sum(r.usd_30d) filter(where f.first_paid<${end}::timestamp - interval '30 days') as revenue_30d,
+      sum(r.unpriced) filter(where f.first_paid<${end}::timestamp - interval '30 days') as unpriced
+    from economics_first_customers f
+    left join lateral (
+      select sum(amount_cents) filter(where upper(currency)='USD')::numeric/100 as usd_30d,
+        count(*) filter(where upper(currency)<>'USD') as unpriced
+      from economics_revenue r where r.user_id=f.account_id and r.creator_id=f.creator_id and r.billing_id is not null
+        and r.at>=f.first_paid and r.at<f.first_paid + interval '30 days'
+        and f.first_paid<${end}::timestamp - interval '30 days'
+    ) r on true group by 1
+  ), economics_acquisition as (
+    select p.display_name as creator,coalesce(r.first_payers,0) as first_payers,
+      coalesce(r.mature_first_payers,0) as mature_first_payers,c.post_cash,c.cpm,r.revenue_30d,
+      case when r.unpriced=0 then r.revenue_30d/nullif(c.post_cash,0) end as revenue_per_payout
+    from creator_profiles p left join economics_cohort_revenue r on r.creator_id=p.id
+    left join economics_mature_cost c on c.creator_id=p.id
+    where r.creator_id is not null or c.creator_id is not null
+    order by coalesce(r.first_payers,0) desc,coalesce(c.post_cash,0) desc
   ), economics_currencies as (
     select currency,sum(net) as net,sum(cash_paid) as cash_paid,sum(lifetime_paid) as lifetime_paid,sum(scheduled) as scheduled from (
       select upper(currency) as currency,sum(amount_cents)::numeric/100 as net,0::numeric as cash_paid,0::numeric as lifetime_paid,0::numeric as scheduled
@@ -109,6 +153,7 @@ export function creatorEconomicsCTEs(start: string, end: string, days: number) {
       'creators',coalesce((select json_agg(r) from economics_creators r),'[]'::json),
       'currencies',coalesce((select json_agg(r) from economics_currencies r),'[]'::json),
       'sources',coalesce((select json_agg(r) from economics_sources r),'[]'::json),
+      'acquisition',coalesce((select json_agg(r) from economics_acquisition r),'[]'::json),
       'mobile',coalesce((select json_agg(r) from economics_mobile r),'[]'::json),
       'billing',coalesce((select json_agg(r) from economics_billing r),'[]'::json),
       'store',coalesce((select json_agg(r) from economics_store r),'[]'::json),

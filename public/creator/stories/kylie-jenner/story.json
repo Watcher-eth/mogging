@@ -1,0 +1,103 @@
+{
+  "photoBeats": [
+    {
+      "match": "lip shape",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-0"
+    },
+    {
+      "match": "thinner lips",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-1"
+    },
+    {
+      "match": "a little volume",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-0"
+    },
+    {
+      "match": "volume isn’t the whole story",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-2"
+    },
+    {
+      "match": "small smile",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-3"
+    },
+    {
+      "match": "turn the corners down",
+      "imageId": "moglabs-kylie-lip-shapes-pastel-4"
+    }
+  ],
+  "images": [
+    {
+      "id": "moglabs-kylie-lip-shapes-pastel-0",
+      "name": "moglabs kylie lip shapes pastel 0",
+      "dataUrl": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-0.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-kylie-lip-shapes-pastel-1",
+      "name": "moglabs kylie lip shapes pastel 1",
+      "dataUrl": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-1.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-kylie-lip-shapes-pastel-2",
+      "name": "moglabs kylie lip shapes pastel 2",
+      "dataUrl": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-2.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-kylie-lip-shapes-pastel-3",
+      "name": "moglabs kylie lip shapes pastel 3",
+      "dataUrl": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-3.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-kylie-lip-shapes-pastel-4",
+      "name": "moglabs kylie lip shapes pastel 4",
+      "dataUrl": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-4.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-kylie-lip-shapes-pastel",
+  "title": "How Kylie Jenner’s Lip Shape Changes Her Look",
+  "kind": "feature-story",
+  "recording": "/creator/stories/kylie-jenner/moglabs-kylie-lip-shapes-pastel-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-kylie-lip-shapes-pastel-0",
+    "moglabs-kylie-lip-shapes-pastel-1",
+    "moglabs-kylie-lip-shapes-pastel-2",
+    "moglabs-kylie-lip-shapes-pastel-3",
+    "moglabs-kylie-lip-shapes-pastel-4"
+  ],
+  "portraitImageIds": [
+    "moglabs-kylie-lip-shapes-pastel-0",
+    "moglabs-kylie-lip-shapes-pastel-1",
+    "moglabs-kylie-lip-shapes-pastel-2",
+    "moglabs-kylie-lip-shapes-pastel-3",
+    "moglabs-kylie-lip-shapes-pastel-4"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-kylie-lip-shapes-pastel-0",
+    "comparisonId": "moglabs-kylie-lip-shapes-pastel-1",
+    "topic": "lips",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

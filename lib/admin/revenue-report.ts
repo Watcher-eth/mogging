@@ -32,6 +32,34 @@ export function revenueReportingCTEs(start: string) {
   )`
 }
 
+// Classify the deduplicated charges before applying the reporting window or FX.
+export function revenueSubscriptionChargeCTE() {
+  return sql`revenue_subscription_charge_types as (
+    select p.id, case
+      when p.customer is not null and p.payment_number = 1 and (
+        p.event_name in ('subscription_started', 'trial_converted')
+        or (p.event_name = 'invoice_paid' and coalesce(p.properties->>'billing_reason', 'subscription_create') = 'subscription_create')
+        or (p.provider = 'stripe' and p.event_name = 'subscription_renewed' and exists (
+          select 1 from billing_history trial
+          where trial.provider = p.provider and trial.subscription_id = p.subscription_id
+            and trial.event_name = 'trial_started' and trial.occurred_at <= p.occurred_at
+        ))
+      ) then 'new'
+      when p.event_name = 'subscription_renewed' then 'renewal'
+      else 'other' end as charge_type
+    from (
+      select *, row_number() over (partition by customer order by occurred_at, received_at, id) as payment_number
+      from purchase_order_history
+      where kind = 'subscription' and (event_name <> 'invoice_paid' or subscription_id is not null)
+    ) p
+  )`
+}
+
+export function subscriptionChargeTotal(kind: 'new' | 'renewal' | 'other') {
+  return sql`case when count(*) filter(where charge_type=${kind}) = count(amount) filter(where charge_type=${kind})
+    then coalesce(sum(amount) filter(where charge_type=${kind}),0)::text end`
+}
+
 export function revenueReportCTEs(days: number, start: string, end: string) {
   const factChannel = webChannel(sql`h.properties`)
   const browserChannel = webChannel(sql`a.properties`, true)

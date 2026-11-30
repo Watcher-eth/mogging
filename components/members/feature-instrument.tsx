@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { FeatureArea } from '@/lib/analysis-v2/feature-history'
+import { metricTimelineGeometry, metricTimelineStyles } from '@/lib/creator/metric-timeline'
 import { historyTickPositions } from './industrial-history'
 
 type Reading = { id: string; date: string; score: number }
@@ -13,7 +14,7 @@ const instruments: Record<FeatureArea, { kind: Kind; ink: string }> = {
   hair: { kind: 'histogram', ink: '#6d8256' }, ears: { kind: 'balance', ink: '#647b86' },
 }
 const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, strokeWidth = 1.35) =>
-  <line {...{ x1, y1, x2, y2, stroke, strokeWidth }} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+  <line {...{ x1, y1, x2, y2, stroke, strokeWidth }} strokeLinecap="round" vectorEffect="non-scaling-stroke" style={{ strokeWidth: `calc(${strokeWidth}px * var(--feature-stroke-scale, 1))` }} />
 const guides: Partial<Record<FeatureArea, { numerator: string; denominator: string; vertical?: boolean }>> = {
   eyes: { numerator: 'Pupil span', denominator: 'Cheek width' },
   jaw: { numerator: 'Chin height', denominator: 'Lower-face height', vertical: true },
@@ -24,8 +25,8 @@ const neutral = '#a5b1bf'
 const grid = '#ced5dd'
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
-export function FeatureInstrument({ area, readings, measured, caption, format, wide }: {
-  area: FeatureArea; readings: Reading[]; measured: boolean; caption: string; format: (value: number) => string; wide: boolean
+export function FeatureInstrument({ area, readings, measured, caption, format, wide, showRatioGuide = true, showSummary = true, fullWidthScale = false }: {
+  area: FeatureArea; readings: Reading[]; measured: boolean; caption: string; format: (value: number) => string; wide: boolean; showRatioGuide?: boolean; showSummary?: boolean; fullWidthScale?: boolean
 }) {
   const reduced = useReducedMotion()
   const { kind, ink } = instruments[area]
@@ -46,6 +47,9 @@ export function FeatureInstrument({ area, readings, measured, caption, format, w
     <g key={i}>{line(8 + i * 304 / tickCount, baseline, 8 + i * 304 / tickCount, baseline - (i % 4 === 0 ? 10 : 5), '#c7cfd7')}</g>)
   const historySummary = recent.length > 1 ? `${format(recent[0].score)} → ${format(current)}` : format(current)
 
+  const arcStyle = fullWidthScale && kind === 'dial'
+    ? area === 'eyes' ? 'arc' : 'shallow-arc'
+    : null
   let graphic
   if (discrete) {
     const levels = Array.from({ length: 5 }, (_, level) => values.filter(value => value === level).length)
@@ -66,6 +70,22 @@ export function FeatureInstrument({ area, readings, measured, caption, format, w
       const x = 12 + i * 296 / (bins.length - 1)
       return <g key={i}>{line(x, 52, x, 52 - (count ? 7 + 34 * count / peak : 3), i === bin(current) ? ink : '#aebcc7', count ? 3.7 : 1.35)}</g>
     })}</>
+  } else if (arcStyle) {
+    const readings = values.map(valueAt).reverse()
+    const geometry = metricTimelineGeometry({
+      width: 312, height: 101, progress: 1, variant: metricTimelineStyles.indexOf(arcStyle), positions: readings,
+    })
+    const tickMark = (point: { x: number; y: number; rotation: number }, start: number, finish: number, color: string, weight: number) => {
+      const x = point.x + 4
+      const dx = Math.sin(point.rotation), dy = Math.cos(point.rotation)
+      return line(x + dx * start, point.y + dy * start, x + dx * finish, point.y + dy * finish, color, weight)
+    }
+    graphic = <g transform="translate(0 10)">
+      {geometry.ticks.map(tick => <g key={tick.value}>{tickMark(tick, 0, tick.length, grid, 1.4)}</g>)}
+      {geometry.cursors.map((cursor, index) => <g key={recent[recent.length - 1 - index].id}>
+        {tickMark(cursor, index === 0 ? -7 : 0, geometry.majorLength + (index === 0 ? 5 : 0), index === 0 ? ink : neutral, index === 0 ? 3 : 1.5)}
+      </g>)}
+    </g>
   } else if (kind === 'dial') {
     const point = (position: number, r: number) => {
       const theta = Math.PI * (1 + position)
@@ -107,12 +127,12 @@ export function FeatureInstrument({ area, readings, measured, caption, format, w
     })}</>
   }
 
-  const guide = measured && current > 0 ? guides[area] : undefined
-  return <div className="member-feature-visual" data-instrument={kind} data-measured={measured || undefined} data-baseline={recent.length === 1 || undefined} data-with-guide={Boolean(guide) || undefined} role="img"
+  const guide = showRatioGuide && measured && current > 0 ? guides[area] : undefined
+  return <div className="member-feature-visual" data-instrument={arcStyle ?? kind} data-full-width-arc={Boolean(arcStyle) || undefined} data-measured={measured || undefined} data-baseline={recent.length === 1 || undefined} data-with-guide={Boolean(guide) || undefined} role="img"
     aria-label={`${caption}: ${historySummary}${discrete ? '. Scan count by texture level.' : ''}${difference ? '. Zero means the eyes are level.' : ''}`}>
-    <div className="member-feature-caption" aria-hidden="true"><span>{caption}</span><b>{historySummary}</b></div>
+    <div className="member-feature-caption" aria-hidden="true"><span>{caption}</span>{showSummary && <b>{historySummary}</b>}</div>
     {guide && <RatioGuide {...guide} ratio={current} ink={ink} />}
-    {(recent.length > 1 || !guide) && <svg viewBox="0 0 320 68" preserveAspectRatio={kind === 'dial' ? 'xMidYMid meet' : 'none'} aria-hidden="true">
+    {(recent.length > 1 || !guide) && <svg viewBox={arcStyle ? '0 0 320 120' : '0 0 320 68'} preserveAspectRatio={!arcStyle && kind === 'dial' ? 'xMidYMid meet' : 'none'} aria-hidden="true">
       <motion.g initial={reduced ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduced ? 0 : .38, ease: [.22, 1, .36, 1] }}>
         {graphic}

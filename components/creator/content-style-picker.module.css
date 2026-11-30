@@ -2,10 +2,13 @@
 .heading > span { color:#8a8a90;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.1em; }
 .heading h2 { margin-top:8px;font-size:20px;font-weight:550;letter-spacing:-.035em; }
 .cards { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px; }
+@media(min-width:641px) { .cards:has(> [data-style="marlon"]) { grid-template-columns:repeat(5,minmax(0,1fr)); } }
 .card { position:relative;min-width:0; }
+.card[data-style="marlon"] .image img { object-fit:contain; }
+.card[data-style="marlon"] .label { padding-right:0; }
 .choice { width:100%;display:grid;gap:5px;text-align:left;border:0;background:transparent;padding:0;cursor:pointer; }
 .image { position:relative;display:block;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#f5f5f6;box-shadow:0 0 0 1px #ededee;transition:box-shadow 220ms cubic-bezier(.22,1,.36,1),transform 220ms cubic-bezier(.22,1,.36,1); }
-.image video { width:100%;height:100%;object-fit:contain;display:block; }
+
 .card[data-style=fern] .image { background:#171719; }
 .card[data-selected=true] .image { box-shadow:0 0 0 2px #232326,0 7px 22px #0000000a; }
 .selected { position:absolute;top:9px;left:9px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#232326;color:white;opacity:0;transform:scale(.8);transition:opacity 180ms ease,transform 220ms cubic-bezier(.22,1,.36,1); }
@@ -35,7 +38,7 @@
 .carouselControls { display:none; }
 @media(max-width:640px) {
   .picker { gap:18px; }
-  .viewport { overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none;margin-inline:-16px;padding:6px 16px 12px;overscroll-behavior-x:contain; }
+  .viewport { overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding-block:6px 12px;overscroll-behavior-x:contain; }
   .viewport::-webkit-scrollbar { display:none; }
   .cards { display:flex;gap:14px;width:max-content; }
   .cards > div { flex:0 0 min(80vw,340px);width:min(80vw,340px);scroll-snap-align:center; }
@@ -56,3 +59,5 @@
   .carouselControls button:focus-visible { outline:2px solid #666;outline-offset:3px; }
 }
 @media(prefers-reduced-motion:reduce) { .card,.dots span { transition:none; } .card[data-active=false] { transform:none; } }
+
+.image > img { display:block; width:100%; height:100%; object-fit:cover; }

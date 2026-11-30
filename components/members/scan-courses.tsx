@@ -1,11 +1,12 @@
+import { useSystemReducedMotion } from '@/hooks/use-system-reduced-motion'
+import { KateResearchNotice } from '@/components/courses/kate-tolo-case'
 import { MoggingIcon } from '@/components/ui/mogging-icon'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
+import { useRouter } from 'next/router'
 import { useEffect, useId, useRef, useState } from 'react'
-import { courses, courseProgress, coursePublicationAge } from '@/lib/courses/originals'
-import { ProgressiveBlur } from '@/components/courses/progressive-blur'
-
-const names = ['Capture', 'Skin care', 'Grooming']
-const artwork = (id: string) => `/scan/courses/${id}.jpg`
+import { MemberCourseLesson } from './member-course-lesson'
+import { completeOriginalLesson, originalArtwork, useOriginalProgress } from '@/components/courses/originals'
+import { courses, courseProgress, coursePublicationAge, courseStudyFor, kateToloCase, type Course } from '@/lib/courses/originals'
 
 const face = 'M16 3C8 3 5 9 6 17L5 18L6 22L8 23C9 29 12 33 16 35C20 33 23 29 24 23L26 22L27 18L26 17C27 9 24 3 16 3Z'
 function OriginalsMark() {
@@ -21,158 +22,205 @@ function OriginalsMark() {
   </span>
 }
 
-export default function ScanCourses({ userId, desktop = false }: { userId: string; desktop?: boolean }) {
-  const key = `mogging:originals:${userId}`
-  const [completed, setCompleted] = useState<string[]>([])
-  const [active, setActive] = useState(0)
-  const [view, setView] = useState<'collection' | 'course' | number>('collection')
-  const [choice, setChoice] = useState<number | null>(null)
-  const [guide, setGuide] = useState(0)
-  const root = useRef<HTMLElement>(null)
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-      if (Array.isArray(saved)) setCompleted(saved.filter(value => typeof value === 'string'))
-    } catch { /* Storage may be unavailable. */ }
-  }, [key])
-  const course = courses[active]
-  const progress = courseProgress(course, completed)
-  const lesson = typeof view === 'number' ? course.lessons[view] : null
+export function OriginalsCourseCarousel({ active = 0, desktop = false, onIndexChange, onOpen }: {
+  active?: number
+  desktop?: boolean
+  onIndexChange?: (index: number) => void
+  onOpen?: (index: number) => void
+}) {
+  return <div className="scan-course-carousel" onScroll={event => {
+    if (desktop || !onIndexChange) return
+    const shelf = event.currentTarget
+    const first = shelf.firstElementChild
+    if (first) onIndexChange(Math.min(courses.length - 1, Math.round(shelf.scrollLeft / (first.clientWidth + 14))))
+  }}>
+    {courses.map((item, index) => <button key={item.id} type="button" className="scan-course-card"
+      data-featured={desktop && index === active || undefined}
+      style={{ backgroundImage: `url(${originalArtwork(`cover-${item.id}`)})` }}
+      onClick={onOpen ? () => onOpen(index) : undefined}>
+      <span className="scan-course-tags"><span><OriginalsMark /></span><span>{coursePublicationAge(item.publishedAt)}</span></span>
+      <span className="scan-course-copy"><b>{item.title}</b><span>{item.subtitle}</span><small><MoggingIcon name="play" size={14} /> {item.lessons.length} lessons · {item.lessons.reduce((sum, entry) => sum + entry.minutes, 0)} min</small></span>
+    </button>)}
+  </div>
+}
 
-  function open(index: number, target: 'collection' | 'course' | number) {
-    setActive(index)
-    setChoice(null)
-    setGuide(0)
-    setView(target)
-    root.current?.closest('.scan-home-screen')?.scrollTo({ top: 0 })
+const easing = [.22, 1, .36, 1] as const
+
+const coursePortraits: Record<string, string> = {
+  capture: 'capture',
+  skin: 'skin',
+  style: 'frame-fit',
+}
+
+function CoursePhoto({ course, lead = false }: { course: Course; lead?: boolean }) {
+  const isKate = course.id === 'kate-tolo'
+  const portrait = coursePortraits[course.id]
+  const src = isKate ? kateToloCase.photos : portrait ? `/courses/studies/portraits/${portrait}.jpg` : originalArtwork(`cover-${course.id}`)
+  return (
+    <div className="member-course-photo" data-source-photos={isKate || undefined}>
+      {/* The original Kate Tolo photos are served by the publisher. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src}
+        alt={isKate ? 'Kate Tolo in her original 2019 and 2026 portraits' : ''}
+        loading={lead ? 'eager' : 'lazy'} referrerPolicy={isKate ? 'no-referrer' : undefined} />
+    </div>
+  )
+}
+
+export default function ScanCourses({ userId, desktop = false }: { userId: string; desktop?: boolean }) {
+  const router = useRouter()
+  const reduced = useSystemReducedMotion()
+  const savedProgress = useOriginalProgress(userId)
+  const [sessionProgress, setSessionProgress] = useState<string[]>([])
+  const completed = [...savedProgress, ...sessionProgress]
+  const root = useRef<HTMLElement>(null)
+  const selected = courses.find(item => item.id === router.query.course)
+  const course = selected ?? courses[0]
+  const index = course.lessons.findIndex(item => item.id === router.query.lesson)
+  const lesson = selected ? course.lessons[index] : undefined
+  const progress = courseProgress(course, completed)
+  const minutes = course.lessons.reduce((sum, item) => sum + item.minutes, 0)
+  const resume = course.lessons[Math.max(0, progress.next)]
+  const continuing = courses.flatMap(item => {
+    const saved = courseProgress(item, completed)
+    return saved.count > 0 && saved.next >= 0 ? [{ item, lesson: item.lessons[saved.next] }] : []
+  })
+  const currentKey = lesson?.id ?? selected?.id ?? 'collection'
+  const resumeLabel = progress.next < 0 ? 'Revisit course' : progress.count ? 'Resume course' : 'Start course'
+  const nextLesson = !lesson ? undefined : course.lessons[index + 1] ?? course.lessons[courseProgress(course, [...completed, lesson.id]).next]
+  const transition = { duration: reduced ? 0 : .32, ease: easing }
+
+  useEffect(() => {
+    root.current?.closest('.scan-home-screen')?.scrollTo({ top: 0, behavior: 'instant' })
+  }, [currentKey])
+
+  function open(target?: Course, lessonId?: string) {
+    const { course: _course, lesson: _lesson, ...query } = router.query
+    void router.push({ pathname: router.pathname, query: {
+      ...query, tab: 'courses', ...(target && { course: target.id }), ...(lessonId && { lesson: lessonId }),
+    } }, undefined, { shallow: true, scroll: false })
   }
 
   function finish() {
-    if (!lesson || typeof view !== 'number') return
-    const next = [...new Set([...completed, lesson.id])]
-    setCompleted(next)
-    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Keep in-memory progress. */ }
-    open(active, view + 1 < course.lessons.length ? view + 1 : 'course')
+    if (!lesson) return
+    if (!completed.includes(lesson.id) && !completeOriginalLesson(lesson.id, completed, userId))
+      setSessionProgress(previous => [...previous, lesson.id])
+    open(course, nextLesson?.id)
   }
 
-  const lessonRows = course.lessons.map((item, index) => <button key={item.id} type="button" className="scan-course-lesson" onClick={() => open(active, index)}>
-      <img src={artwork(item.id)} alt="" /><span><b>{item.title}</b><small>{item.intro}</small><small>{item.minutes} min</small></span>{completed.includes(item.id) ? <MoggingIcon name="check" size={18} /> : <MoggingIcon name="chevron-right" size={18} />}
-  </button>)
-
-  const lessonContent = lesson && <>
-    {lesson.sections.map((section, index) => <div key={section.title} className="scan-lesson-section">
-      <h2>{section.title}</h2><p>{section.body}</p>
-      {index === lesson.guide.afterSection && <div className="scan-lesson-guide">
-        <h3>{lesson.guide.title}</h3>
-        <motion.div className="scan-lesson-art" initial={false} animate={{ filter: lesson.guide.kind === 'light' ? `brightness(${[.72, 1, 1.2][guide]})` : 'none' }}>
-          <motion.img src={artwork(lesson.id)} alt="" initial={false} animate={{ scale: lesson.guide.kind === 'focus' ? [1, 1.12, 1.24][guide] : 1, x: lesson.guide.kind === 'position' ? [0, -10, 10][guide] : 0 }} />
-          <div aria-hidden="true" className="scan-lesson-art-index">0{guide + 1} / 03</div>
-        </motion.div>
-        <div role="group" aria-label={lesson.guide.title}>{lesson.controls.map((label, i) => <button key={label} type="button" aria-pressed={i === guide} onClick={() => setGuide(i)}>{label}</button>)}</div>
-        <p aria-live="polite">{lesson.captions[guide]}</p>
-      </div>}
-    </div>)}
-    <div className="scan-lesson-guide"><h2>{lesson.question}</h2>
-      {lesson.answers.map((answer, i) => <button key={answer} type="button" aria-pressed={choice === i} onClick={() => setChoice(i)}>{answer}</button>)}
-      {choice !== null && <p role="status">{choice === lesson.correct ? lesson.explanation : 'Try another answer.'}</p>}
+  const outline = <div className="member-course-outline">
+    <div className="member-course-progress">
+      <span>Your progress</span><b>{progress.count} / {progress.total}</b>
+      <progress aria-label="Course progress" max={progress.total} value={progress.count} />
     </div>
-    {lesson.source && <a href={lesson.source.url} target="_blank" rel="noreferrer">{lesson.source.title}</a>}
-    <button type="button" className="scan-home-primary" onClick={finish}>{completed.includes(lesson.id) ? 'Continue' : 'Complete lesson'} <MoggingIcon name="forward" size={17} /></button>
-  </>
+    <ol>
+      {course.lessons.map((item, i) => {
+        const study = courseStudyFor(item.id)
+        return <li key={item.id}>
+          <button type="button" aria-current={item.id === lesson?.id ? 'step' : undefined} onClick={() => open(course, item.id)}>
+            {item.id === lesson?.id && <motion.span layoutId="member-lesson-selection" className="member-lesson-selection" aria-hidden="true" />}
+            <span aria-hidden="true" className="member-course-index">{completed.includes(item.id) ? <MoggingIcon name="check" size={15} /> : String(i + 1).padStart(2, '0')}</span>
+            <span className="member-course-outline-copy">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {study && <img src={`/courses/studies/${study.file}.jpg`} alt="" loading="lazy" />}
+              <span><b>{item.title}</b><small>{item.minutes} min{study && ' · 8s study'}</small></span>
+            </span>
+            <MoggingIcon name="chevron-right" size={15} />
+          </button>
+        </li>
+      })}
+    </ol>
+  </div>
 
-  if (desktop && view !== 'collection') {
-    return <section ref={root} className="desktop-guides">
-      <header className="desktop-guides-nav">
-        <OriginalsMark />
-        <nav aria-label="Guide breadcrumb">
-          <button type="button" onClick={() => open(active, 'collection')}>Library</button>
-          <MoggingIcon name="chevron-right" size={13} />
-          {lesson ? <button type="button" onClick={() => open(active, 'course')}>{names[active]}</button> : <span aria-current="page">{names[active]}</span>}
-          {lesson && <><MoggingIcon name="chevron-right" size={13} /><span aria-current="page">Lesson {(view as number) + 1}</span></>}
-        </nav>
-        <button className="desktop-guide-back" type="button" onClick={() => open(active, lesson ? 'course' : 'collection')}><MoggingIcon name="chevron-left" size={16} /> Back</button>
-      </header>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.article key={`${course.id}:${view}`} className="desktop-guide-article" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: .18 }}>
-          <div className="desktop-guide-heading">
-            <p className="desktop-guide-kicker">{lesson ? `${names[active]} · ${lesson.minutes} min read` : `${names[active]} · ${course.lessons.length} lessons`}</p>
-            <h1>{lesson?.title ?? course.title}</h1><p>{lesson?.intro ?? course.subtitle}</p>
-          </div>
-          {!lesson && <img className="desktop-guide-cover" src={artwork(`cover-${course.id}`)} alt="" />}
-          <div className="scan-course-detail desktop-guide-body">
-            {lesson ? lessonContent : <>
-              <div className="desktop-guide-progress"><span>Course progress</span><b>{progress.count} / {progress.total}</b></div>
-              <progress aria-label="Course progress" value={progress.count} max={progress.total} />
-              <h2>Lessons</h2>
-              <div className="desktop-guide-lessons">{lessonRows}</div>
-              <button type="button" className="scan-home-primary" onClick={() => open(active, Math.max(0, progress.next))}>{progress.count ? 'Continue course' : 'Start course'} <MoggingIcon name="forward" size={17} /></button>
-            </>}
-          </div>
-        </motion.article>
-      </AnimatePresence>
-    </section>
-  }
-
-  return <AnimatePresence mode="wait" initial={false}>
-    <motion.section ref={root} key={`${view}:${view === 'collection' ? '' : course.id}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .24 }} className="scan-originals" data-course-desktop={desktop || undefined}>
-      {view === 'collection' ? <>
-        <header><h1>Courses</h1><OriginalsMark /></header>
-        <div className="scan-course-resume">
-          {courses.map((item, index) => {
-            const saved = courseProgress(item, completed)
-            return <button key={item.id} type="button" onClick={() => open(index, Math.max(0, saved.next))}>
-              <img src={artwork(`cover-${item.id}`)} alt="" /><span><b>{names[index]}</b><small>{saved.count ? `${saved.count} / ${saved.total} lessons` : 'Start learning'}</small></span><MoggingIcon name="forward" size={14} />
-            </button>
-          })}
-        </div>
-        <header><h2>Explore the collection</h2>
-          <div className="scan-course-shelf-control">
-            {desktop && <button type="button" aria-label="Previous course" disabled={active === 0} onClick={() => setActive(index => index - 1)}><MoggingIcon name="chevron-left" size={17} /></button>}
-            <small>0{active + 1} / 0{courses.length}</small>
-            {desktop && <button type="button" aria-label="Next course" disabled={active === courses.length - 1} onClick={() => setActive(index => index + 1)}><MoggingIcon name="chevron-right" size={17} /></button>}
-          </div>
-        </header>
-        <div className="scan-course-carousel" onScroll={event => {
-          if (desktop || view !== 'collection') return
-          const shelf = event.currentTarget
-          const first = shelf.firstElementChild
-          if (first) setActive(Math.min(courses.length - 1, Math.round(shelf.scrollLeft / (first.clientWidth + 14))))
-        }}>
-          {courses.map((item, index) => <button key={item.id} type="button" className="scan-course-card" data-featured={desktop && index === active || undefined} style={{ backgroundImage: `url(${artwork(`cover-${item.id}`)})` }} onClick={() => open(index, 'course')}>
-            <span className="scan-course-tags"><span><OriginalsMark /></span><span>{coursePublicationAge(item.publishedAt)}</span></span>
-            <span className="scan-course-copy"><b>{item.title}</b><span>{item.subtitle}</span><small><MoggingIcon name="play" size={14} /> {item.lessons.length} lessons · {item.lessons.reduce((sum, entry) => sum + entry.minutes, 0)} min</small></span>
-          </button>)}
-        </div>
-        <div className="scan-course-collection-lessons">
-          <header><h2>Inside this course</h2><small>{progress.count} / {progress.total}</small></header>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={course.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: .18 }}>
-              {lessonRows}
+  return (
+    <MotionConfig reducedMotion="user" transition={transition}>
+      <LayoutGroup>
+        <section ref={root} className="member-courses co-theme" data-member-desktop={desktop || undefined}>
+          {selected && (
+            <div className="member-course-toolbar">
+              <motion.button whileTap={{ scale: .94 }} aria-label={lesson ? 'Back to course' : 'Back to courses'} onClick={() => open(lesson ? course : undefined)}>
+                <MoggingIcon name="chevron-left" size={20} />
+              </motion.button>
+              <b>{course.title}</b>
+              {lesson ? <button type="button" aria-label="All lessons" onClick={() => open(course)}><MoggingIcon name="courses" size={19} /></button> : <span />}
+            </div>
+          )}
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.div key={selected ? course.id : 'library'} className="member-course-page"
+              initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }} transition={transition}>
+              {!selected ? (
+                <>
+                  <div className="member-course-title"><h1>Courses</h1><OriginalsMark /></div>
+                  <motion.button type="button" className="member-course-feature" whileTap={{ scale: .99 }} onClick={() => open(courses[0])}>
+                    <CoursePhoto course={courses[0]} lead />
+                    <div className="member-course-feature-copy">
+                      <span>Skin care · 6 lessons</span>
+                      <h2>{courses[0].title}</h2>
+                      <p>{courses[0].subtitle}</p>
+                      <span className="member-course-pill">View course <MoggingIcon name="forward" size={16} /></span>
+                    </div>
+                  </motion.button>
+                  {continuing.length > 0 && <div className="member-course-resume" aria-label="Continue learning">
+                    {continuing.map(({ item, lesson: entry }) => <motion.button key={item.id} type="button" whileTap={{ scale: .985 }} onClick={() => open(item, entry.id)}>
+                      <MoggingIcon name="play" size={17} />
+                      <span><small>Continue learning</small><b>{entry.title}</b></span>
+                      <MoggingIcon name="chevron-right" size={17} />
+                    </motion.button>)}
+                  </div>}
+                  <div className="member-course-grid">
+                    {courses.slice(1).map((item, order) => {
+                      const saved = courseProgress(item, completed)
+                      return (
+                        <motion.button key={item.id} type="button" whileTap={{ scale: .98 }}
+                          initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                          transition={{ ...transition, delay: reduced ? 0 : order * .055 }}
+                          className="member-course-tile" onClick={() => open(item)}>
+                          <CoursePhoto course={item} />
+                          <div><span>{item.category}</span><h3>{item.title}</h3><small>{saved.count ? `${saved.count} of ${saved.total} complete` : `${saved.total} lessons`}</small></div>
+                          <MoggingIcon name="chevron-right" size={16} />
+                        </motion.button>
+                      )
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="member-course-workspace" data-reading={Boolean(lesson) || undefined}>
+                  {desktop && (lesson ? <nav className="member-course-steps" aria-label="Course lessons">
+                    {course.lessons.map((item, position) => <button key={item.id} type="button" aria-current={item.id === lesson.id ? 'step' : undefined} onClick={() => open(course, item.id)}>
+                      <small>{String(position + 1).padStart(2, '0')}</small><span>{item.title}</span>
+                      {item.id === lesson.id && <motion.i layoutId="member-course-step" />}
+                    </button>)}
+                  </nav> : <aside className="member-course-rail" aria-label="Course lessons">{outline}</aside>)}
+                  <div className="member-course-content">
+                    <AnimatePresence initial={false} mode="popLayout">
+                      <motion.div key={currentKey} className="member-course-scene"
+                        initial={reduced ? false : { opacity: 0, x: desktop ? 0 : 18, y: desktop ? 8 : 0 }}
+                        animate={{ opacity: 1, x: 0, y: 0 }} exit={{ opacity: 0 }} transition={transition}>
+                        {lesson ? (
+                          <MemberCourseLesson desktop={desktop} lesson={lesson} index={index} total={progress.total} done={completed.includes(lesson.id)} onComplete={finish} />
+                        ) : (
+                          <div className="member-course-overview">
+                            <CoursePhoto course={course} lead />
+                            <div className="member-course-heading">
+                              <span>{course.category} · {progress.total} lessons · {minutes} min</span>
+                              <h1>{course.title}</h1>
+                              <p>{course.subtitle}</p>
+                              {course.id === 'kate-tolo' && <KateResearchNotice />}
+                              <motion.button type="button" className="member-course-pill" whileTap={{ scale: .97 }} onClick={() => open(course, resume.id)}>{resumeLabel} <MoggingIcon name="forward" size={16} /></motion.button>
+                            </div>
+                            {!desktop && outline}
+                          </div>
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
-        </div>
-      </> : <>
-        <div className="scan-course-toolbar">
-          <button type="button" aria-label="Back" onClick={() => open(active, lesson ? 'course' : 'collection')}><MoggingIcon name="chevron-left" size={22} /></button>
-          <b>{lesson ? lesson.title : course.title}</b>
-          <button type="button" aria-label="Close course" onClick={() => open(active, 'collection')}><MoggingIcon name="close" size={20} /></button>
-        </div>
-        <div className="scan-course-detail-hero" style={{ backgroundImage: `url(${artwork(lesson?.id ?? `cover-${course.id}`)})` }}>
-          <ProgressiveBlur className="absolute inset-x-0 bottom-0 h-1/3" blurLayers={5} intensity={6} />
-        </div>
-        <div className="scan-course-detail">
-          <OriginalsMark />
-          <h1>{lesson?.title ?? course.title}</h1>
-          <p>{lesson?.intro ?? course.subtitle}</p>
-          {lesson ? lessonContent : <>
-            <p>Your progress <b>{progress.count} of {progress.total}</b></p>
-            <progress value={progress.count} max={progress.total} />
-            <h2>Lessons</h2>
-            {lessonRows}
-            <button type="button" className="scan-home-primary" onClick={() => open(active, Math.max(0, progress.next))}>{progress.count ? 'Continue course' : 'Start course'} <MoggingIcon name="forward" size={17} /></button>
-          </>}
-        </div>
-      </>}
-    </motion.section>
-  </AnimatePresence>
+        </section>
+      </LayoutGroup>
+    </MotionConfig>
+  )
 }

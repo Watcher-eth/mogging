@@ -26,6 +26,7 @@ export function CreatorReferralLinks() {
         <h2 id="referral-links-title" className="text-lg font-semibold tracking-tight">Your accounts</h2>
         <Link href="/creator/accounts" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-[#008bc6]">Manage accounts<ArrowRight className="size-3.5" /></Link>
       </div>
+      <p className="mb-4 text-sm text-[#73777d]">If your posting account has fewer than 1,000 followers, paste the two lines under “Copy for your bio” into that account’s bio, even if you can’t add a clickable link.</p>
       {isLoading ? <p className="rounded-2xl bg-[#f5f6f7] p-5 text-sm text-[#73777d]" role="status">Loading your referrals…</p>
         : error ? <div className="rounded-2xl border border-[#e7e9ec] p-5"><p className="mb-3 text-sm text-[#73777d]" role="alert">Your referral links couldn’t load. Try again.</p><Button onClick={() => void mutate()} variant="outline">Try again</Button></div>
         : accounts.length ? <div className="grid gap-4 lg:grid-cols-2">{accounts.map((account) => (

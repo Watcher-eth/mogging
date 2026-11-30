@@ -14,6 +14,7 @@ const creatorIcons = {
   guide: 'field-guide',
   link: 'link',
   lock: 'privacy',
+  messages: 'mail',
   overview: 'overview',
   payouts: 'wallet',
   submissions: 'submissions',

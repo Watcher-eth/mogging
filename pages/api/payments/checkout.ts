@@ -12,12 +12,16 @@ import { getCheckoutLineItem, getProductConfig, getEntitlementSummary } from '@/
 import { getStripe } from '@/lib/payments/stripe'
 import { validateCheckoutProduct } from '@/lib/payments/checkout-price'
 import { createWebCheckoutGuest, rememberWebCheckoutGuest } from '@/lib/payments/guest-checkout'
+import { checkoutPaywallExperiment } from '@/lib/payments/paywall-experiment-server'
+import { paywallExperimentProperties } from '@/lib/payments/paywall-experiment'
 import type { PaymentProduct } from '@/lib/db/schema'
 
 const checkoutSchema = z.object({
   attemptId: z.string().uuid().optional(),
   flowId: z.string().uuid().optional(),
   flowVersion: z.string().max(80).optional(),
+  paywallExperimentId: z.string().regex(/^[a-z][a-z0-9_]{2,63}$/).optional(),
+  paywallExperimentUnit: z.string().regex(/^[a-f0-9]{32}$/).optional(),
   paywallVersion: z.enum(['2', '3']).optional(),
   guestCheckout: z.literal(true).optional(),
   entryMode: z.enum(['photo_first', 'onboarding_first']).optional(),
@@ -38,6 +42,11 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     const input = parseBody(checkoutSchema, req.body)
     const { web_surface: webSurface } = webRequestContext(req.headers['user-agent'] || '')
     const channelMetadata: Record<string, string> = webSurface ? { webSurface } : {}
+    const experiment = input.paywallExperimentId && env.NEXTAUTH_SECRET
+      ? checkoutPaywallExperiment(req, input.paywallExperimentId, webSurface === 'mobile_web' ? 'mobile' : 'desktop', env.NEXTAUTH_SECRET) : null
+    if (input.paywallExperimentUnit !== experiment?.exposure.unit || (input.paywallExperimentId && experiment?.config.kind !== 'onboarding')) {
+      throw new ApiError(409, 'Reopen the paywall to refresh your plans.')
+    }
     const signedIn = await getRequestUserId(req, res)
     if (!signedIn && !input.guestCheckout) throw new ApiError(401, 'Sign in before starting checkout')
     if (signedIn) {
@@ -85,6 +94,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         imageCount: String(input.imageCount),
         ...(input.attemptId ? { attemptId: input.attemptId, paywallVersion: input.paywallVersion ?? '2' } : {}),
         ...(input.flowId ? { flowId: input.flowId } : {}),
+        ...(experiment ? { paywallExperimentId: experiment.exposure.id, paywallExperimentUnit: experiment.exposure.unit, paywallExperimentArm: experiment.exposure.arm } : {}),
           ...(input.flowVersion ? { flowVersion: input.flowVersion } : {}),
           ...(input.entryMode ? { entryMode: input.entryMode } : {}),
         accountId,
@@ -93,13 +103,14 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       },
       success_url: `${origin}/analysis?checkout=success${guest ? '&guest=1' : ''}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/analysis?checkout=cancelled`,
-    })
+    }, input.attemptId ? { idempotencyKey: `analysis-report-checkout:${accountId}:${input.attemptId}` } : undefined)
 
     if (!checkout.url) {
       throw new ApiError(500, 'Failed to create checkout session')
     }
 
-    await recordServerEvent({ eventName: 'checkout_started', accountId, sessionId: checkout.id, source: 'web_analysis', properties: { web_surface: webSurface, creator_tracking_link_id: accountAttribution?.trackingLinkId, product: productId, attempt_id: input.attemptId, flow_id: input.flowId, flow_version: input.flowVersion, entry_mode: input.entryMode, ...(input.attemptId ? { paywall_version: input.paywallVersion ?? '2' } : {}), ...landingProperties(landingAssignment) } })
+    await recordServerEvent({ eventName: 'checkout_started', accountId, sessionId: checkout.id, source: 'web_analysis', properties: { web_surface: webSurface, creator_tracking_link_id: accountAttribution?.trackingLinkId, product: productId, provider: 'stripe', price: checkout.amount_total, currency: checkout.currency,
+      payment_method_types: checkout.payment_method_types?.join(','), ...paywallExperimentProperties(experiment?.exposure), attempt_id: input.attemptId, flow_id: input.flowId, flow_version: input.flowVersion, entry_mode: input.entryMode, ...(input.attemptId ? { paywall_version: input.paywallVersion ?? '2' } : {}), ...landingProperties(landingAssignment) } })
 
     await recordCreatorCheckout(accountAttribution, checkout).catch(() => {
       // Provider metadata still carries the attribution for payment reconciliation.

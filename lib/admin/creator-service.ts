@@ -1,3 +1,5 @@
+import { reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
+import { reviewReachViewCounts } from './reach-views'
 import { ANALYTICS_VIDEO_REQUEST_MAX_LENGTH } from '@/lib/creator/analytics-video-request'
 import { audienceReviewError, verifiedRecordingViews, type AudienceCheck } from '@/lib/creator/audience-check'
 import { GENERATED_FACIAL_CAMPAIGN_ID } from '@/lib/creator/facial-campaign-update'
@@ -60,11 +62,13 @@ export const creatorAdminReviewSchema = z.discriminatedUnion('resource', [
     reviewNote: z.string().trim().max(1000).optional().nullable(),
     reviewChecklist: creatorSubmissionReviewResultsSchema,
     approvedAmountCents: z.number().int().nonnegative().max(2_000_000_000).optional().nullable(),
+    payoutReductionPercent: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
     approveWithoutPayment: z.boolean().optional(),
     adminViewCountThreshold: z.number().int().nonnegative().max(2_000_000_000),
     adminUsAudiencePercent: z.number().min(0).max(100).nullable(),
     audienceEvidenceKey: z.string().min(1).max(500).optional().nullable(),
     manualAudienceConfirmed: z.boolean().optional(),
+    bioLinkConfirmedMissing: z.boolean().optional(),
   }),
   z.object({
     resource: z.literal('payment'),
@@ -136,6 +140,7 @@ function getAdminSubmissions(scope?: SQL, reviewId?: string) {
     campaignPayoutCorrected: schema.creatorSubmissions.campaignPayoutCorrected,
     reviewRequestedAt: schema.creatorSubmissions.reviewRequestedAt,
     analyticsVideoRequest: schema.creatorSubmissions.analyticsVideoRequest,
+    bioLinkCheck: schema.creatorSubmissions.bioLinkCheck,
     formatId: schema.creatorSubmissions.formatId,
     requirementsConfirmedAt: schema.creatorSubmissions.requirementsConfirmedAt,
     title: schema.creatorSubmissions.title,
@@ -754,13 +759,18 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
         input.adminUsAudiencePercent, Boolean(input.manualAudienceConfirmed), submission.sprintTerms)
       if (error) throw new ApiError(409, error)
     }
+    const policy = input.status === 'approved' && usesReplacementReviewPolicy(submission.sprintTerms)
+    const reviewCounts = policy ? reviewReachViewCounts(submission.audienceCheck, submission.analyticsStorageKey, submission.manualReachViewCounts) : null
+    const automaticViews = policy
+      ? reviewCounts?.viewsSource === 'automatic' ? reviewCounts.views : null
+      : verifiedRecordingViews(submission.audienceCheck, submission.analyticsStorageKey)
     const audienceCheck: AudienceCheck | null = input.status === 'approved' && submission.analyticsStorageKey ? {
       ...(submission.audienceCheck ?? { version: 1, storageKey: submission.analyticsStorageKey, status: 'needs_review' }),
       // A manual review closes any pending job; its result must never replace the moderator's decision.
       ...(input.manualAudienceConfirmed && ['queued', 'processing'].includes(submission.audienceCheck?.status ?? 'queued') ? { status: 'needs_review' as const } : {}),
       review: { source: input.manualAudienceConfirmed ? 'manual' : 'automatic', percent: input.adminUsAudiencePercent!,
         views: input.adminViewCountThreshold,
-        viewsSource: verifiedRecordingViews(submission.audienceCheck, submission.analyticsStorageKey) === input.adminViewCountThreshold ? 'automatic' : 'manual',
+        viewsSource: automaticViews === input.adminViewCountThreshold ? 'automatic' : 'manual',
         reviewerId: reviewerId || 'admin', reviewedAt: new Date().toISOString() },
     } : submission.audienceCheck
     const expected = sprintReviewItems(submission.sprintTerms, submission.formatId || '', false, submission.createdAt)
@@ -774,20 +784,36 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     if (!expected.length || ids.size !== expected.length || reviewChecklist.length !== expected.length || expected.some(item => !ids.has(item.id))) throw new ApiError(400, 'The review requirements changed. Refresh the page and reopen the submission. Unmet requirements can stay unchecked.')
     const reviewError = submissionReviewError(input.status, reviewChecklist.map(item => ({ ...item, waived: expected.find(rule => rule.id === item.id)?.waived })))
     if (reviewError) throw new ApiError(400, reviewError)
-    const calculated = sprintPayoutCents(submission.sprintTerms, input.adminViewCountThreshold, input.adminUsAudiencePercent)
+    let payoutEvidence
+    if (policy) {
+      if (!reviewCounts) throw new ApiError(409, 'The recording did not yield usable Total Viewers and Views. Enter the counts from that recording before approving.')
+      const { viewerRatio } = reviewCounts
+      const bioStatus = reviewBioLinkStatus(reviewChecklist, submission.bioLinkCheck?.status, input.bioLinkConfirmedMissing)
+      const bioItem = reviewChecklist.find(item => item.id === 'publishing-bio-link')
+      if (bioItem) bioItem.met = bioStatus === 'verified'
+      if (audienceCheck?.review) audienceCheck.review.viewerRatio = viewerRatio
+      payoutEvidence = { viewerRatio, missingBio: bioStatus === 'missing' }
+    }
+    const calculated = sprintPayoutCents(submission.sprintTerms, input.adminViewCountThreshold, input.adminUsAudiencePercent, payoutEvidence)
     const preservedCents = submission.campaignPayoutCorrected || submission.reviewRequestedAt || payments.some(payment => payment.status === 'paid') ? submission.approvedAmountCents || 0 : 0
-    if (submission.sprintTerms.retainer && input.status === 'approved' && input.approvedAmountCents != null && input.approvedAmountCents !== Math.max(preservedCents, calculated)) throw new ApiError(400, 'Retainer earnings are fixed by the saved agreement and verified audience; reject an ineligible post instead of changing its rate.')
+    const payoutFloor = submission.campaignPayoutCorrected ? preservedCents : Math.max(preservedCents,
+      payments.filter(payment => payment.status === 'paid').reduce((total, payment) => total + payment.amountCents, 0))
+    const adjustableCents = Math.max(0, calculated - payoutFloor)
+    const approvedAmountCents = input.payoutReductionPercent == null
+      ? input.approvedAmountCents
+      : Math.max(calculated, payoutFloor) - Math.round(adjustableCents * input.payoutReductionPercent / 100)
+    if (submission.sprintTerms.retainer && input.status === 'approved' && approvedAmountCents != null && approvedAmountCents !== Math.max(preservedCents, calculated)) throw new ApiError(400, 'Retainer earnings are fixed by the saved agreement and verified audience; reject an ineligible post instead of changing its rate.')
     if (input.approveWithoutPayment) {
       if (input.status !== 'approved' || !submission.reviewRequestedAt || !preservedCents) throw new ApiError(400, 'No-payment approval is only available for a paid rereview')
       if (remainingCreatorPaymentCents(preservedCents, payments) !== 0) throw new ApiError(409, 'Existing approved earnings must be paid before closing a rereview without payment')
       if (calculated > preservedCents) throw new ApiError(400, 'This rereview has additional eligible earnings')
       if (!input.reviewNote?.trim()) throw new ApiError(400, 'Explain why this rereview receives no additional payment')
     }
-    if (input.status === 'approved' && !calculated && !input.approveWithoutPayment && !input.reviewNote?.trim()) throw new ApiError(400, 'Explain why this video receives no payment')
+    if (input.status === 'approved' && !calculated && !input.approveWithoutPayment && !payoutEvidence && !input.reviewNote?.trim()) throw new ApiError(400, 'Explain why this video receives no payment')
     const amountCents = input.status === 'approved'
       ? input.approveWithoutPayment
         ? preservedCents
-        : reviewedPayoutCents(input, input.approvedAmountCents == null ? Math.max(preservedCents, calculated) : calculated, payments, submission.campaignPayoutCorrected ? submission.approvedAmountCents ?? 0 : undefined)
+        : reviewedPayoutCents({ ...input, approvedAmountCents }, approvedAmountCents == null || (input.payoutReductionPercent != null && adjustableCents === 0) ? Math.max(payoutFloor, calculated) : calculated, payments, submission.campaignPayoutCorrected ? submission.approvedAmountCents ?? 0 : undefined)
       : preservedCents || null
 
     if ((amountCents ?? 0) < (submission.approvedAmountCents ?? 0)) {

@@ -1,3 +1,5 @@
+import { verifiedReviewViewerRatio } from '@/lib/admin/reach-views'
+import { reviewVerifiedBio, usesReplacementReviewPolicy } from './campaign-publishing-policy'
 import { lockCampaignBudget } from './campaign-budget-service'
 import { campaignBonusCommittedCents } from './campaign-accounting'
 import { bonusTargetPayments } from './bonus-payments'
@@ -71,8 +73,15 @@ export async function syncCreatorCampaignBonuses(creatorProfileId: string, deadl
         if (!link?.isActive || evidence.linkId !== link.id || evidence.publicUrl !== link.publicUrl) continue
         conversions.set(post.id, { revenueCents: metrics.direct.revenueCents, paidAmountCents: metrics.paidAmountCents, ...evidence })
       }
-      for (const target of campaignBonusTargets(approved, bioLinkVerified, conversions)) {
+      const replacementEvidence = new Map(approved.filter(post => usesReplacementReviewPolicy(post.sprintTerms))
+        .map(post => [post.id, {
+          bioVerified: reviewVerifiedBio(post.reviewChecklist),
+          viewerRatio: (post.audienceCheck?.storageKey === post.analyticsStorageKey ? post.audienceCheck?.review?.viewerRatio : undefined)
+            ?? verifiedReviewViewerRatio(post.audienceCheck, post.analyticsStorageKey, post.manualReachViewCounts),
+        }]))
+      for (const target of campaignBonusTargets(approved, bioLinkVerified, conversions, profile.id, id => replacementEvidence.get(id))) {
         const prior = bonusTargetPayments(payments, target.subject, campaign.id)
+        if (target.subject.startsWith('audience:') && prior.length) continue
         // A manual cancellation is not undone by the next reconciliation.
         const awarded = prior.reduce((sum, payment) => sum + payment.amountCents, 0)
         const increment = target.cents - awarded

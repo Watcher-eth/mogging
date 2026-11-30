@@ -145,19 +145,10 @@ export function CourseHero({
         <CourseImage
           course={course}
           priority
-          sizes="(max-width: 700px) 100vw, 120vw"
+          sizes="(max-width: 740px) 92vw, 52vw"
         />
       </div>
-      <ProgressiveBlur
-        className="c-hero-blur"
-        direction="left"
-        intensity={12}
-      />
-      <div className="c-hero-fade" />
       <div className="c-hero-copy">
-        <span className="c-eyebrow">
-          {detail ? course.label : 'A new perspective starts here'}
-        </span>
         <h1>{content.title}</h1>
         <p>{content.summary}</p>
         <div className="c-creator-line">
@@ -168,7 +159,7 @@ export function CourseHero({
         </div>
         <div className="c-hero-actions">
           {action || <Link
-            className="c-button c-glass-control"
+            className="c-button c-button-dark"
             href={detail ? `/courses/learn/${course.id}` : courseHref(course)}
           >
             {detail ? <Play size={15} fill="currentColor" /> : null}
@@ -182,16 +173,8 @@ export function CourseHero({
         </div>
         <div className="c-hero-meta">
           {courseLessons(content).length} lessons <span>·</span>{' '}
-          {course.duration} <span>·</span> At your pace
+          {course.duration}
         </div>
-      </div>
-      <div className="c-hero-caption">
-        <Sparkles size={15} />
-        <span>
-          A considered approach.
-          <br />
-          An everyday difference.
-        </span>
       </div>
     </section>
   )

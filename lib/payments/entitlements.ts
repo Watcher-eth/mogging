@@ -1,7 +1,7 @@
 import { recordVerifiedStripeCheckout } from './stripe-lifecycle'
 import { recordBackendRequest } from '@/lib/reliability/monitor'
 import { randomInt, createHmac } from 'crypto'
-import { and, eq, gt, isNull, inArray, sql, or, lt, gte, count } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, inArray, sql, or, lt, gte, count } from 'drizzle-orm'
 import Stripe from 'stripe'
 import { ApiError } from '@/lib/api/http'
 import { db, schema } from '@/lib/db'
@@ -181,7 +181,7 @@ export async function confirmCheckoutForAccount(sessionId: string, accountId: st
   }
   let session: Stripe.Checkout.Session
   try {
-    session = await getStripe().checkout.sessions.retrieve(sessionId, { expand: ['subscription', 'customer'] })
+    session = await getStripe().checkout.sessions.retrieve(sessionId, { expand: ['subscription', 'customer', 'invoice'] })
   } catch (error) {
     if (!existing) throw error
     // Reporting recovery must not block an already verified, account-owned receipt.
@@ -497,7 +497,13 @@ export async function getEntitlementSummary(ownerInput: string | EntitlementOwne
 
 // Reserve before any model work or report persistence. The row lock also protects
 // against two devices spending the last credit simultaneously.
-export async function reserveEvaluation(ownerInput: EntitlementOwner, requestId: string, requestHash: string) {
+export class EvaluationProcessingError extends ApiError {
+  constructor(readonly reservationId: string) {
+    super(409, 'Your scan is still processing. Please retry shortly.', 'evaluation_processing')
+  }
+}
+
+export async function reserveEvaluation(ownerInput: EntitlementOwner, requestId: string, requestHash: string, legacyMobileRetry = false) {
   const owner = normalizeEntitlementOwner(ownerInput)
   if (!owner.userId) throw new ApiError(401, 'An account is required')
   const id = `${owner.userId}:${requestId}`
@@ -510,10 +516,18 @@ export async function reserveEvaluation(ownerInput: EntitlementOwner, requestId:
     // Serialize identical request IDs even when the account has several packs.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${id}, 0))`)
     const prior = await tx.query.scanReservations.findFirst({ where: eq(schema.scanReservations.id, id) })
+      ?? (legacyMobileRetry ? await tx.query.scanReservations.findFirst({
+        where: and(eq(schema.scanReservations.userId, owner.userId!), eq(schema.scanReservations.requestHash, requestHash),
+          inArray(schema.scanReservations.status, ['pending', 'complete']),
+          gte(schema.scanReservations.createdAt, new Date(Date.now() - 5 * 60_000)),
+          sql`starts_with(${schema.scanReservations.id}, ${`${owner.userId}:mobile-v2:`})`),
+        orderBy: desc(schema.scanReservations.createdAt),
+      }) : null)
     if (prior) {
+      if (!prior.requestHash) throw new ApiError(409, 'This scan was deleted. Start a new scan to continue.')
       if (prior.requestHash !== requestHash) throw new ApiError(409, 'This scan request ID was already used for another photo')
-      if (prior.status === 'pending') throw new ApiError(409, 'Your scan is still processing. Please retry shortly.', 'evaluation_processing')
-      return { id, result: prior.result, summary: access.summary }
+      if (prior.status === 'pending') throw new EvaluationProcessingError(prior.id)
+      return { id: prior.id, result: prior.result, summary: access.summary }
     }
     let entitlementId = access.lifetime?.id
     if (entitlementId) {
@@ -538,6 +552,19 @@ export async function reserveEvaluation(ownerInput: EntitlementOwner, requestId:
     await tx.insert(schema.scanReservations).values({ id, userId: owner.userId!, entitlementId, requestHash, createdAt: new Date() })
     return { id, result: null, summary: { ...access.summary, evaluationCredits: access.lifetime ? access.summary.evaluationCredits : Math.max(0, access.summary.evaluationCredits - 1) } }
   })
+}
+
+export async function readMobileEvaluation(userId: string, requestId: string) {
+  const read = () => db.query.scanReservations.findFirst({
+    where: and(eq(schema.scanReservations.id, `${userId}:mobile-v2:${requestId}`), eq(schema.scanReservations.userId, userId)),
+    columns: { status: true, requestHash: true, result: true, createdAt: true },
+  })
+  const reservation = await read()
+  if (reservation?.status === 'pending' && reservation.createdAt.getTime() <= Date.now() - reservationTimeoutMs) {
+    await releaseAbandonedEvaluations(userId)
+    return read()
+  }
+  return reservation
 }
 
 export async function finishEvaluation(id: string, result: Record<string, unknown>, successful: boolean, transaction?: PaymentTransaction) {
@@ -571,7 +598,7 @@ async function returnReservedCredit(tx: PaymentTransaction, entitlementId: strin
       sql`coalesce(${schema.paymentEntitlements.subscriptionStatus}, '') not in ('refunded', 'disputed')`))
 }
 
-async function releaseAbandonedEvaluations(userId: string) {
+export async function releaseAbandonedEvaluations(userId: string) {
   await db.transaction(async tx => {
     const abandoned = await tx.update(schema.scanReservations)
       .set({ status: 'failed', result: { analysis: { status: 'failed', failureReason: 'Scan timed out. Your scan was returned; please retry.' } } })
@@ -656,7 +683,7 @@ function readOptionalMetadata(value: string | null | undefined) {
   return value ? value : null
 }
 
-function readSubscriptionPeriodEnd(subscription: Stripe.Subscription | null) {
+export function readSubscriptionPeriodEnd(subscription: Stripe.Subscription | null) {
   const seconds = subscription?.items?.data[0]?.current_period_end
     ?? (subscription as (Stripe.Subscription & { current_period_end?: number }) | null)?.current_period_end
   return typeof seconds === 'number' ? new Date(seconds * 1000) : null

@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import useSWR from 'swr'
+import { apiGet } from '@/lib/api/client'
 import { AnalyticsLink as Link } from './analytics-link'
 import { Disclosure, DisclosureSummary, AccordionContent } from '@/components/ui/accordion'
 import type { AnalyticsDashboard, MetricRow } from '@/lib/admin/analytics'
@@ -17,6 +20,24 @@ const sourceName = (row: MetricRow) => {
 }
 const linkClass = 'text-sm font-medium text-[#008ac5] underline underline-offset-4'
 const timestamp = (value: string) => formatReportingTime(value, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+
+function AcquisitionDiagnostics({ days, platform }: { days: number; platform: string }) {
+  const [opened, setOpened] = useState(false)
+  const params = new URLSearchParams({ section: 'Acquisition', detail: 'diagnostics', days: String(days), platform })
+  const report = useSWR<AnalyticsDashboard>(opened ? '/api/admin/analytics?' + params : null, apiGet, {
+    revalidateOnFocus: false, shouldRetryOnError: false,
+  })
+  return <Disclosure className="admin-data-details">
+    <DisclosureSummary onClick={() => setOpened(true)}>Tracking &amp; audience diagnostics</DisclosureSummary>
+    <AccordionContent>
+      {report.data ? <><EventReport data={report.data} section="Acquisition" />
+        <Panel title="Website audience context" description="All web platforms; the platform filter does not apply. Browsers may visit multiple surfaces.">
+          <Table rows={report.data.webAudience ?? []} columns={['surface', 'browsers', 'pageviews']} />
+        </Panel></> : report.error ? <Notice>Diagnostics could not load. <button type="button" className="underline" onClick={() => void report.mutate()}>Try again</button></Notice>
+        : <p className="mt-4 text-sm text-zinc-500" role="status">Loading diagnostics…</p>}
+    </AccordionContent>
+  </Disclosure>
+}
 
 export function AcquisitionDashboard({ data, days }: { data: AnalyticsDashboard; days: number }) {
   const summary = data.acquisitionSummary?.[0]
@@ -71,9 +92,9 @@ export function AcquisitionDashboard({ data, days }: { data: AnalyticsDashboard;
         <div><dt className="text-zinc-500">Snapshot generated</dt><dd className="mt-1 font-medium">{timestamp(data.generatedAt)}</dd></div>
         <div><dt className="text-zinc-500">Latest customer activity · {platform}</dt><dd className="mt-1 font-medium">{data.summary.latest_event ? timestamp(data.summary.latest_event) : 'No events observed in this window'}</dd></div>
       </dl>
-      <p className="mt-5 text-xs leading-5 text-zinc-500">Checks for updates every minute while visible and on return to this tab. Server snapshots use a 60-second cache with background revalidation; Refresh may initially return the previous snapshot. Latest activity is the selected platform’s client event time across customer activity, not server receipt time or proof that acquisition tracking is complete.</p>
+      <p className="mt-5 text-xs leading-5 text-zinc-500">Checks for updates every minute while visible and on return to this tab. Server snapshots use a {days >= 30 ? 'three-minute' : 'one-minute'} cache with background revalidation; Refresh may initially return the previous snapshot. Latest activity is the selected platform’s client event time across customer activity, not server receipt time or proof that acquisition tracking is complete.</p>
       <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3"><Link href={detailHref('onboarding')} className={linkClass}>Onboarding →</Link><Link href={detailHref('quality')} className={linkClass}>Data health →</Link></div>
-      <Disclosure className="admin-data-details"><DisclosureSummary>Tracking & audience diagnostics</DisclosureSummary><AccordionContent><h3 className="mt-5 text-sm font-medium">Tracking diagnostics</h3><EventReport data={data} section="Acquisition" /><Panel title="Website audience context" description="All web platforms; the platform filter does not apply. Browsers may visit multiple surfaces."><Table rows={data.webAudience ?? []} columns={['surface', 'browsers', 'pageviews']} /></Panel></AccordionContent></Disclosure>
+      <AcquisitionDiagnostics days={days} platform={data.filters.platform} />
     </Panel>
   </>
 }

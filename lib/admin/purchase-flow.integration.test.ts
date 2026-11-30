@@ -55,16 +55,28 @@ test.skipIf(!address)('mobile errors, missing callbacks, and Stripe payment sign
   expect(restoredFlow.summary[0]).toMatchObject({attempts:9,purchased:3,verified:3,activated:2,restored_access:1,unresolved:4})
   expect(restoredFlow.outcomes.find(row=>row.outcome==='existing_access')?.attempts).toBe(1)
   const androidProduct='mobile_subscription_weekly'
-  for(const [index,attempt] of ['paid-and-active','paid-no-return','wrong-account'].entries()){
+  for(const [index,attempt] of ['paid-and-active','paid-no-return','wrong-account','expired','queued'].entries()){
    for(const [step,eventName] of ['purchase_started','checkout_started'].entries()){
-    await tx.insert(schema.analyticsEvents).values({eventId:crypto.randomUUID(),eventName,accountId:accounts[index].id,mobileInstallId:`${prefix}-android-${index}`,platform:'android',environment:'production',appVersion:'1.50(85)',occurredAt:new Date(+at+step*1000),properties:{attempt_id:attempt,product:androidProduct,provider:'stripe'}})
+    await tx.insert(schema.analyticsEvents).values({eventId:crypto.randomUUID(),eventName,accountId:accounts[index % accounts.length].id,mobileInstallId:`${prefix}-android-${index}`,platform:'android',environment:'production',appVersion:'1.50(85)',occurredAt:new Date(+at+step*1000),properties:{attempt_id:attempt,product:androidProduct,provider:'stripe'}})
+   }
+   if(index>=3){
+    const sessionId=`cs_live_${prefix}-${index}`
+    await tx.insert(schema.analyticsEvents).values({eventId:crypto.randomUUID(),eventName:'checkout_started',accountId:accounts[index % accounts.length].id,sessionId,platform:'server',environment:'production',source:'android_direct_paywall',occurredAt:new Date(+at+1700),properties:{attempt_id:attempt,product:androidProduct,provider:'stripe',surface:'android_direct_paywall'}})
+    if(index===3) await tx.insert(schema.subscriptionEvents).values({provider:'stripe',providerEventId:crypto.randomUUID(),providerType:'checkout.session.expired',environment:'production',eventName:'checkout_expired',occurredAt:new Date(+at+5000),properties:{checkout_session_id:sessionId}})
+    continue
    }
    for(const [step,eventName] of ['checkout_completed',...(index===1?[]:['purchase_activated'])].entries()){
-    await tx.insert(schema.analyticsEvents).values({eventId:crypto.randomUUID(),eventName,accountId:accounts[index===2?3:index].id,platform:'server',environment:'production',source:eventName==='checkout_completed'?'stripe_verified':'stripe_access_verified',occurredAt:new Date(+at+2000+step*1000),properties:{attempt_id:attempt,product:androidProduct,provider:'stripe',surface:'android_direct_paywall'}})
+    await tx.insert(schema.analyticsEvents).values({eventId:crypto.randomUUID(),eventName,accountId:accounts[index===2?3:index].id,platform:'server',environment:'production',source:eventName==='checkout_completed'?'stripe_verified':'stripe_access_verified',sessionId:`cs_live_${prefix}-${index}`,occurredAt:new Date(+at+2000+step*1000),properties:{attempt_id:attempt,product:androidProduct,provider:'stripe',surface:'android_direct_paywall'}})
    }
   }
   const [android]=await tx.execute(analyticsQuery({days:'30',platform:'android',section:'Purchases'},new Date('2070-01-31T00:00:00Z')))
-  expect((android.data as AnalyticsDashboard).purchaseFlow!.summary[0]).toMatchObject({attempts:3,verified:2,purchased:2,activated:1,access_unconfirmed:1,unresolved:1})
+  expect((android.data as AnalyticsDashboard).purchaseFlow!.summary[0]).toMatchObject({attempts:5,verified:2,purchased:2,activated:1,access_unconfirmed:1,unresolved:1})
+  const report=(android.data as AnalyticsDashboard).purchaseFlow!
+  expect(report.outcomes.find(row=>row.outcome==='checkout_expired')?.attempts).toBe(1)
+  expect(report.outcomes.find(row=>row.outcome==='checkout_open')?.attempts).toBe(1)
+  const details=await tx.execute(purchaseAttemptsQuery({days:'30',platform:'android',section:'Purchases'},new Date('2070-01-31T00:00:00Z')))
+  expect(details.find(row=>row.id==='expired')?.stripeOutcome).toMatchObject({expired:true,paid:false})
+  expect(details.find(row=>row.id==='wrong-account')?.verified).toBe(false)
   throw rollback
  })}catch(error){if(error!==rollback)throw error}
 })

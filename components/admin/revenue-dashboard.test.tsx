@@ -205,3 +205,20 @@ test('RevenueCat metrics stay visible when the provider returns a null update ti
     }
   }
 })
+
+test('subscription revenue shows separate first-time and recurring collections and leaves incomplete totals blank', () => {
+  const data = snapshot()
+  data.revenueDaily = [
+    { day: '2026-10-26T07:00:00Z', currency: 'USD', gross: '90', new_subscription_revenue: '19.49', renewal_revenue: '41.73', other_subscription_revenue: '9.11' },
+    { day: '2026-10-27T07:00:00Z', currency: 'USD', gross: '10', new_subscription_revenue: '5.25', renewal_revenue: null, other_subscription_revenue: '0' },
+    { day: '2026-10-27T07:00:00Z', currency: 'EUR', gross: '10', new_subscription_revenue: '10', renewal_revenue: '0', other_subscription_revenue: '0' },
+  ]
+  const html = renderToStaticMarkup(<RevenueDashboard data={data} days={30} />)
+  expect(html).toContain('New subscriber revenue')
+  expect(html).toContain('Renewal revenue')
+  expect(html).toContain('>$24.74</p>')
+  expect(html).toContain('Renewal revenue: unavailable')
+  expect(html).toContain('$41.73')
+  expect(html).toContain('$9.11')
+  expect(html).not.toContain('€10.00')
+})

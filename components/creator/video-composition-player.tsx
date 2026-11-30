@@ -11,7 +11,7 @@ import styles from './video-studio.module.css'
 const previewSize = { width: 720, height: 1280 }
 const playbackTime = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
-export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, audioUrl }: { prepared: PreparedVideo | null; composition: VideoComposition; seekMs: number; onTime: (time: number) => void; audioUrl?: string }) {
+export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, audioUrl, poster }: { prepared: PreparedVideo | null; composition: VideoComposition; seekMs: number; onTime: (time: number) => void; audioUrl?: string; poster?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rippleCanvasRef = useRef<HTMLCanvasElement>(null)
   const rippleRendererRef = useRef<ReturnType<typeof createPreviewRipple>>(null)
@@ -22,6 +22,8 @@ export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, 
   const onTimeRef = useRef(onTime)
   const [paintedVideo, setPaintedVideo] = useState<PreparedVideo | null>(null)
   const [playing, setPlaying] = useState(false)
+  const [openedPoster, setOpenedPoster] = useState<string>()
+  const showPoster = Boolean(poster && poster !== openedPoster)
   const [reduced, setReduced] = useState(false)
   const [position, setPosition] = useState(0)
   const [playbackError, setPlaybackError] = useState('')
@@ -61,7 +63,7 @@ export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, 
     const previous = displayedRef.current
     const styleChanged = previous && previous.composition.recipe !== prepared.composition.recipe
     if (previous !== prepared) {
-      if (styleChanged && !reduced) {
+      if (styleChanged && !reduced && !showPoster) {
         const snapshot = document.createElement('canvas'); snapshot.width = canvas.width; snapshot.height = canvas.height
         const snapshotContext = snapshot.getContext('2d')!
         snapshotContext.drawImage(canvas, 0, 0)
@@ -131,9 +133,10 @@ export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, 
     const visibility = () => { if (document.hidden) setPlaying(false) }
     document.addEventListener('visibilitychange', visibility)
     return () => { drawAbort.abort(); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility) }
-  }, [prepared, playing, reduced, seekMs, audioUrl, pausedPosition])
+  }, [prepared, playing, reduced, seekMs, audioUrl, pausedPosition, showPoster])
 
   function seek(value: number) {
+    setOpenedPoster(poster)
     rippleRef.current = null
     if (rippleCanvasRef.current) rippleCanvasRef.current.style.visibility = 'hidden'
     positionRef.current = Math.max(0, Math.min(value, composition.durationMs - 1))
@@ -142,6 +145,7 @@ export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, 
 
   }
   function togglePlayback() {
+    setOpenedPoster(poster)
     rippleRef.current = null
     if (rippleCanvasRef.current) rippleCanvasRef.current.style.visibility = 'hidden'
     if (positionRef.current >= composition.durationMs - 1) seek(0)
@@ -155,7 +159,8 @@ export function VideoCompositionPlayer({ prepared, composition, seekMs, onTime, 
         <div className={styles.videoSurface} data-theme={composition.theme}>
           <canvas ref={canvasRef} width={previewSize.width} height={previewSize.height} className={styles.videoCanvas} role="img" aria-label={`Video preview: ${composition.title}`} />
           <canvas ref={rippleCanvasRef} width={previewSize.width} height={previewSize.height} aria-hidden="true" className={styles.waveCanvas} style={{ visibility: 'hidden' }} />
-          <AnimatePresence initial={false}>{(!prepared || paintedVideo!==prepared) && !playbackError?<motion.div key="preview-loading" className={styles.previewSkeleton} role="status" aria-label="Preparing video preview" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.22}}>
+          {showPoster ? <img className={styles.videoPoster} src={poster} alt={`Thumbnail: ${composition.title}`} /> : null}
+          <AnimatePresence initial={false}>{!showPoster && (!prepared || paintedVideo!==prepared) && !playbackError?<motion.div key="preview-loading" className={styles.previewSkeleton} role="status" aria-label="Preparing video preview" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.22}}>
             <div className={styles.skeletonCaption}><SkeletonBox width="88%" height="18px" radius="7px"/><SkeletonBox width="65%" height="18px" radius="7px"/></div>
             <div className={styles.skeletonFigure}><SkeletonBox width="100%" height="100%" radius="46% 46% 20% 20%"/></div>
             <div className={styles.skeletonMetric}><SkeletonBox width="100%" height="6px" radius="4px"/><SkeletonBox width="38%" height="12px" radius="5px"/></div>

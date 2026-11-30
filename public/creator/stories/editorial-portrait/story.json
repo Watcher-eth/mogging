@@ -1,0 +1,33 @@
+{
+  "images": [
+    {
+      "id": "moglabs-the-crop-changes-the-jaw-0",
+      "name": "moglabs the crop changes the jaw 0",
+      "dataUrl": "/creator/stories/editorial-portrait/moglabs-the-crop-changes-the-jaw-0.webp",
+      "width": 622,
+      "height": 629,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-the-crop-changes-the-jaw",
+  "title": "One Photo, Two Jawlines? Watch the Crop",
+  "kind": "feature-story",
+  "recording": "/creator/stories/editorial-portrait/moglabs-the-crop-changes-the-jaw-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-the-crop-changes-the-jaw-0"
+  ],
+  "portraitImageIds": [
+    "moglabs-the-crop-changes-the-jaw-0"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-the-crop-changes-the-jaw-0",
+    "comparisonId": "moglabs-the-crop-changes-the-jaw-0",
+    "topic": "jaw",
+    "revealLabel": "",
+    "photoComparison": false
+  }
+}

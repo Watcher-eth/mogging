@@ -1,0 +1,41 @@
+.hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+  align-items: start;
+  gap: clamp(16px, 2vw, 28px);
+  margin-bottom: 26px;
+  scroll-margin-top: 94px;
+}
+.art {
+  display: grid;
+  place-items: center;
+  width: clamp(70px, 8vw, 112px);
+  aspect-ratio: 1;
+  border-radius: 24%;
+  background: linear-gradient(150deg, hsl(var(--campaign-hue) 62% 96%), hsl(calc(var(--campaign-hue) + 17) 60% 86%));
+  border: 1px solid hsl(var(--campaign-hue) 44% 88%);
+}
+.art img { width: 66%; height: 66%; object-fit: contain; mix-blend-mode: multiply; }
+.identity { min-width: 0; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 26px; color: #657384; font-size: 12px; }
+.identity h1 { margin-top: 4px; font-size: clamp(1.7rem, 3vw, 2.65rem); font-weight: 650; letter-spacing: -.05em; line-height: 1.08; }
+.platforms, .platforms span { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.platforms { gap: 12px; margin-top: 9px; color: #5b6878; font-size: 12px; }
+.details { display: grid; justify-items: end; gap: 12px; max-width: 330px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.budget { text-align: right; }
+.budget dt { color: #647181; font-size: 12px; }
+.budget dd { margin-top: 3px; color: #182230; font-size: clamp(18px, 2vw, 24px); font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.budget dd span { color: #627081; font-size: .7em; font-weight: 500; }
+@media (max-width: 1100px) {
+  .hero { grid-template-columns: auto minmax(0, 1fr); }
+  .details { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; max-width: none; }
+  .actions { justify-self: start; justify-content: flex-start; }
+  .budget { grid-column: 2; }
+  .details > :last-child:not(.budget) { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .hero { margin-bottom: 20px; }
+  .details { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .budget { grid-column: 1; text-align: left; }
+}

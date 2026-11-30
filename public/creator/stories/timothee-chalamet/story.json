@@ -1,0 +1,44 @@
+{
+  "images": [
+    {
+      "id": "moglabs-chalamet-five-edits-0",
+      "name": "moglabs chalamet five edits 0",
+      "dataUrl": "/creator/stories/timothee-chalamet/moglabs-chalamet-five-edits-0.webp",
+      "width": 941,
+      "height": 1672,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-chalamet-five-edits-1",
+      "name": "moglabs chalamet five edits 1",
+      "dataUrl": "/creator/stories/timothee-chalamet/moglabs-chalamet-five-edits-1.webp",
+      "width": 941,
+      "height": 1672,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-chalamet-five-edits",
+  "title": "What Would Make Timothée Chalamet Look More Masculine?",
+  "kind": "feature-story",
+  "recording": "/creator/stories/timothee-chalamet/moglabs-chalamet-five-edits-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-chalamet-five-edits-0",
+    "moglabs-chalamet-five-edits-1"
+  ],
+  "portraitImageIds": [
+    "moglabs-chalamet-five-edits-0",
+    "moglabs-chalamet-five-edits-1"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-chalamet-five-edits-0",
+    "comparisonId": "moglabs-chalamet-five-edits-1",
+    "topic": "jaw",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

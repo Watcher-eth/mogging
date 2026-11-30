@@ -7,6 +7,7 @@ export const adminNavigation = [
     { href: '/admin/directory', title: 'Creators', description: 'Registrations, setup progress, and creator profiles.', section: 'creators', icon: 'people' },
     { href: '/admin/accounts', title: 'Social accounts', description: 'Verify account ownership and audience recordings.', section: 'accounts', icon: 'social-accounts' },
     { href: '/admin/submissions', title: 'Video submissions', description: 'Review uploads, published posts, and creator feedback.', section: 'submissions', icon: 'submitted-video' },
+    { href: '/admin/messages', title: 'Messages', description: 'Reply to creator submission conversations.', section: 'submissions', icon: 'mail' },
     { href: '/admin/campaigns', title: 'Campaigns', description: 'Budgets, schedules, and creative briefs.', section: 'sprints', icon: 'campaign' },
     { href: '/admin/payments', title: 'Payments', description: 'Track and manage creator payouts.', section: 'payments', icon: 'payout' },
   ] },

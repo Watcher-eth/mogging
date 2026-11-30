@@ -90,7 +90,7 @@ export async function sendAndroidPush(input: {
   body: string;
   target: string;
   collapseId: string;
-  ttlSeconds?: number;
+  ttlSeconds?: number; deliveryId?: string;
 }) {
   const authorization = await accessToken();
   const response = await fetch(
@@ -106,7 +106,7 @@ export async function sendAndroidPush(input: {
       body: JSON.stringify({
         message: {
           token: input.token,
-          data: { title: input.title, body: input.body, target: input.target },
+          data: { title: input.title, body: input.body, target: input.target, ...(input.deliveryId ? { push_id: input.deliveryId } : {}) },
           android: {
             priority: "HIGH",
             ttl: `${input.ttlSeconds ?? 0}s`,

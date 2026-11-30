@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import { revenueReportCTEs, APP_STORE_COMMISSION_RATE } from './revenue-report'
+import { revenueReportCTEs, revenueReportingCTEs, revenueSubscriptionChargeCTE, subscriptionChargeTotal, APP_STORE_COMMISSION_RATE } from './revenue-report'
 
 const dialect = new PgDialect()
 const query = dialect.sqlToQuery(revenueReportCTEs(7, '2026-10-21T00:00:00Z', '2026-10-28T00:00:00Z'))
@@ -95,5 +95,55 @@ test.skipIf(!integrationAddress)('MRR separates renewal intent, currency and mis
     expect(missing.renewing_mrr).toBeNull()
     expect(Number(missing.known_renewing_mrr)).toBe(30)
     expect(Number(missing.missing_price_subscriptions)).toBe(1)
+  } finally { await client.end() }
+})
+
+test.skipIf(!integrationAddress)('daily subscription revenue separates first-time payers, trial conversions and recurring charges', async () => {
+  const { default: postgres } = await import('postgres')
+  const client = postgres(integrationAddress!, { max: 1 })
+  const rows = [
+    ['scan','scan-then-sub','one_time_purchase','2026-10-01',12],
+    ['old','returning','subscription_started','2026-10-01',5],
+    ['new','scan-then-sub','subscription_started','2026-10-27',10],
+    ['retry','scan-then-sub','subscription_started','2026-10-27',10],
+    ['renew','returning','subscription_renewed','2026-10-27',8],
+    ['restart','returning','subscription_started','2026-10-27',3],
+    ['trial','trial-ios','trial_converted','2026-10-27',7],
+    ['missing-old','unknown-history','subscription_renewed','2026-10-27',6],
+    ['unlinked',null,'subscription_started','2026-10-27',4],
+    ['stripe-free','trial-stripe','trial_started','2026-10-25',0],
+    ['stripe-paid','trial-stripe','subscription_renewed','2026-10-27',11],
+    ['stripe-new','new-stripe','invoice_paid','2026-10-27',13],
+    ['stripe-change','first-seen-upgrade','invoice_paid','2026-10-27',2],
+    ['refund','scan-then-sub','subscription_refunded','2026-10-27',-10],
+    ['missing-fx','renewal-fx','subscription_renewed','2026-10-28',9],
+  ]
+  try {
+    const compiled = dialect.sqlToQuery(sql`with billing_history as (
+      select id,case when id like 'stripe-%' then 'stripe' else 'revenuecat' end as provider,
+        id as provider_event_id,event_name as provider_type,event_name,'production' as environment,
+        account_id,null::text as external_user_id,
+        case when id in ('stripe-free','stripe-paid') then 'stripe-trial-sub' else id end as subscription_id,
+        case when id='retry' then 'new' else id end as transaction_id,
+        'weekly' as product_id,
+        case when id='stripe-change' then '{"billing_reason":"subscription_update"}'::jsonb else '{}'::jsonb end as properties,
+        at as occurred_at,at as received_at,case when id='missing-fx' then 'EUR' else 'USD' end as currency,amount
+      from jsonb_to_recordset(${JSON.stringify(rows.map(([id,account_id,event_name,at,amount]) => ({id,account_id,event_name,at,amount})))}::text::jsonb)
+        as r(id text,account_id text,event_name text,at timestamp,amount numeric)
+    ), purchase_order_history as (
+      select distinct on (provider,transaction_id) *, 'account:' || account_id as customer,
+        case when event_name='one_time_purchase' then 'other' else 'subscription' end as kind
+      from billing_history where amount>0 and event_name in ('subscription_started','trial_converted','subscription_renewed','invoice_paid','one_time_purchase')
+      order by provider,transaction_id,occurred_at,received_at,id
+    ), ${revenueReportingCTEs('2026-10-27')}, ${revenueSubscriptionChargeCTE()}
+    select occurred_at::date::text as day, currency, ${subscriptionChargeTotal('new')} as new_revenue,
+      ${subscriptionChargeTotal('renewal')} as renewals, ${subscriptionChargeTotal('other')} as other
+    from revenue_reporting_period left join revenue_subscription_charge_types using(id) group by 1,2`)
+    const report = await client.unsafe(compiled.sql, compiled.params as Parameters<typeof client.unsafe>[1])
+    expect(report.find(row => row.day === '2026-10-27' && row.currency === 'USD_TOTAL')).toMatchObject({
+      new_revenue: '41', renewals: '14', other: '9',
+    })
+    expect(report.find(row => row.day === '2026-10-28' && row.currency === 'USD_TOTAL')).toMatchObject({ new_revenue: '0', renewals: null })
+    expect(report.find(row => row.day === '2026-10-28' && row.currency === 'EUR')).toMatchObject({ renewals: '9' })
   } finally { await client.end() }
 })

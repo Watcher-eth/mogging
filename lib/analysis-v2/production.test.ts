@@ -20,6 +20,12 @@ test('new web reports preserve the original exact mobile report schema', () => {
   expect(compatible.categories.some(category => String(category.id) === 'hair')).toBe(false)
   expect(web.categories).toHaveLength(12)
 })
+test('skin age stays optional and invalid estimates cannot invalidate a scan', () => {
+  expect(web.skinAgeYears).toBeUndefined()
+  expect(webReportSchema.parse({ ...web, skinAgeYears: 26 }).skinAgeYears).toBe(26)
+  expect(webReportSchema.parse({ ...web, skinAgeYears: null }).skinAgeYears).toBeNull()
+  expect(webReportSchema.parse({ ...web, skinAgeYears: 108 }).skinAgeYears).toBeUndefined()
+})
 test('web scans cannot overwrite legacy images or another scan or owner', () => {
   const hash = 'a'.repeat(64)
   expect(webPhotoHash(hash, 'owner-a', 'scan-1')).not.toBe(hash)

@@ -503,8 +503,8 @@ export const EvaluationPreview = memo(function EvaluationPreview({ startAt = 0, 
   return <Frame chrome={false} label={t("demo.evaluationFrame")}>{active => <EvaluationContent active={playback === 'auto' && active} startAt={startAt} playback={playback} />}</Frame>;
 });
 
-export const ProgressPreview = memo(function ProgressPreview() {
-  return <Frame dark chrome={false} label="Progress dashboard example">{active => <ProgressContent active={active} />}</Frame>;
+export const ProgressPreview = memo(function ProgressPreview({ liftGauge = false }: { liftGauge?: boolean }) {
+  return <Frame dark chrome={false} label="Progress dashboard example">{active => <ProgressContent active={active} liftGauge={liftGauge} />}</Frame>;
 });
 
 type PreviewTask = { title: keyof typeof resources.en.translation; detail: keyof typeof resources.en.translation; color: string; icon: MoggingIconName; hour: number };

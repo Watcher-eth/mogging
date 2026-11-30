@@ -4,7 +4,6 @@ import { monitorBackend } from '@/lib/reliability/monitor'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
 import { handleApiError, json, methodNotAllowed, parseBody } from '@/lib/api/http'
-import { enforceRateLimit } from '@/lib/api/rateLimit'
 import { analyticsEventSchema, recordAnalyticsEvents } from '@/lib/analytics/events'
 import { getRequestUserId } from '@/lib/auth/mobile-session'
 import { db, schema } from '@/lib/db'
@@ -21,11 +20,6 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST'])
 
   try {
-    await enforceRateLimit(req, res, {
-      key: 'analytics_events',
-      limit: 120,
-      windowMs: 60 * 1000,
-    })
     const input = parseBody(requestSchema, req.body)
     const accountId = await getRequestUserId(req, res)
     const now = Date.now()
@@ -54,10 +48,21 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
       } : event.properties,
     }))
 
-    await recordAnalyticsEvents(events)
-    const links = events.filter(event => event.eventName === 'identity_linked' && event.accountId && event.anonymousId)
-      .map(event => ({ accountId: event.accountId!, anonymousId: event.anonymousId!, platform: event.platform }))
-    if (links.length) await db.insert(schema.analyticsIdentityLinks).values(links).onConflictDoNothing()
+    if (events.length) {
+      events.sort((left, right) => left.eventId.localeCompare(right.eventId))
+      const links = events.flatMap(event => event.eventName === 'identity_linked' && event.accountId && event.anonymousId
+        ? [{ accountId: event.accountId, anonymousId: event.anonymousId, platform: event.platform }]
+        : [])
+      if (links.length) {
+        links.sort((left, right) => left.accountId.localeCompare(right.accountId) || left.anonymousId.localeCompare(right.anonymousId))
+        await db.transaction(async tx => {
+          await recordAnalyticsEvents(events, tx)
+          await tx.insert(schema.analyticsIdentityLinks).values(links).onConflictDoNothing()
+        })
+      } else {
+        await recordAnalyticsEvents(events)
+      }
+    }
     return json(res, 202, { accepted: events.length, rejected: input.events.length - events.length })
   } catch (error) {
     return handleApiError(error, res)

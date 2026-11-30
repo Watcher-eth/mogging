@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight } from '@/components/ui/mogging-glyphs'
+import { ArrowRight, ChevronLeft, ChevronRight, Download } from '@/components/ui/mogging-glyphs'
 import type { LaunchCampaign } from '@/lib/creator/campaign-launch'
 import styles from './launch-campaign-detail.module.css'
 
@@ -10,6 +10,10 @@ export function ExampleCarousel({ campaign, className = '', caption = 'campaign'
   const frames = useRef(new Map<number, HTMLIFrameElement>());
   const touchStart = useRef<number | null>(null);
   const count = campaign.examples.length;
+  const currentExample = campaign.examples[active];
+  const thumbnail = caption === 'example' && currentExample.poster
+    ? (currentExample.thumbnail ?? currentExample.poster)
+    : undefined;
   function change(index: number) {
     setActive((index + count) % count);
   }
@@ -74,7 +78,7 @@ export function ExampleCarousel({ campaign, className = '', caption = 'campaign'
             >
               {/\.(?:mp4|webm)(?:$|\?)/.test(example.url) ? <video
                 ref={video=>{if(video)videos.current.set(index,video);else videos.current.delete(index)}}
-                src={example.url} poster={example.poster} controls playsInline preload={selected?'auto':'none'}
+                src={example.url} poster={example.poster} controls playsInline preload={selected && caption === 'campaign' ? 'metadata' : 'none'}
                 aria-label={`${campaign.name} — ${example.label}`} tabIndex={selected?0:-1}
               /> : <iframe
                 ref={(frame) => {
@@ -114,14 +118,17 @@ export function ExampleCarousel({ campaign, className = '', caption = 'campaign'
         aria-live="polite"
         aria-atomic="true"
       >
-        <a
-          href={campaign.examples[active].url}
+        {currentExample.downloadable ? (
+          <a href={currentExample.url} download>Download video <Download size={14} /></a>
+        ) : <a
+          href={currentExample.url}
           target="_blank"
           rel="noreferrer"
         >
           {/\.(?:mp4|webm)(?:$|\?)/.test(campaign.examples[active].url) ? 'Open example video' : 'View original post'} <ArrowRight size={14} />
-        </a>
-        <h3>{campaign.name}</h3>
+        </a>}
+        {thumbnail ? <div className={styles.thumbnailDownload}><a href={thumbnail} download>Download thumbnail <Download size={14} /></a></div> : null}
+        {caption === 'campaign' ? <h3>{campaign.name}</h3> : null}
         <p>{caption==='example'?campaign.examples[active].label:campaign.description}</p>
       </div>
       <div className={styles.dots} aria-label="Choose an example">

@@ -4002,7 +4002,7 @@
     },
     {
       "id": "johnson-studio-three-quarter-20261027",
-      "name": "johnson \u00b7 three-quarter \u00b7 AI editorial portrait \u00b7 upscaled 4K export",
+      "name": "johnson · three-quarter · AI editorial portrait · upscaled 4K export",
       "dataUrl": "/creator/examples/johnson-studio-20261027/johnson-three-quarter-4k.jpg",
       "width": 2160,
       "height": 3840,
@@ -5278,7 +5278,7 @@
     },
     {
       "id": "johnson-studio-profile-20261027",
-      "name": "johnson \u00b7 profile \u00b7 AI editorial portrait \u00b7 upscaled 4K export",
+      "name": "johnson · profile · AI editorial portrait · upscaled 4K export",
       "dataUrl": "/creator/examples/johnson-studio-20261027/johnson-profile-4k.jpg",
       "width": 2160,
       "height": 3840,
@@ -6303,6 +6303,24 @@
           "yawRadians": -1.131188678422243
         }
       }
+    },
+    {
+      "id": "moglabs-dwayne-johnson-jaw-angle-0",
+      "name": "moglabs dwayne johnson jaw angle 0",
+      "dataUrl": "/creator/stories/johnson/moglabs-dwayne-johnson-jaw-angle-0.webp",
+      "width": 1440,
+      "height": 1791,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-dwayne-johnson-jaw-angle-1",
+      "name": "moglabs dwayne johnson jaw angle 1",
+      "dataUrl": "/creator/stories/johnson/moglabs-dwayne-johnson-jaw-angle-1.webp",
+      "width": 1440,
+      "height": 960,
+      "status": "ready",
+      "landmarks": null
     }
   ],
   "analysis": "/creator/stories/johnson/analysis.json",
@@ -6313,6 +6331,29 @@
     "revealLabel": "Beard border"
   },
   "alternatives": [
+    {
+      "id": "moglabs-dwayne-johnson-jaw-angle",
+      "title": "Why The Rock’s Jaw Looks Different When He Turns",
+      "kind": "feature-story",
+      "recording": "/creator/stories/johnson/moglabs-dwayne-johnson-jaw-angle-recording.json",
+      "featuredRecording": true,
+      "imageIds": [
+        "moglabs-dwayne-johnson-jaw-angle-0",
+        "moglabs-dwayne-johnson-jaw-angle-1"
+      ],
+      "portraitImageIds": [
+        "moglabs-dwayne-johnson-jaw-angle-0",
+        "moglabs-dwayne-johnson-jaw-angle-1"
+      ],
+      "evidence": {
+        "baselineId": "moglabs-dwayne-johnson-jaw-angle-0",
+        "comparisonId": "moglabs-dwayne-johnson-jaw-angle-1",
+        "topic": "jaw",
+        "revealLabel": "",
+        "photoComparison": true
+      },
+      "directions": {}
+    },
     {
       "id": "johnson-report-a",
       "title": "The Rock: a nine, but not everywhere",

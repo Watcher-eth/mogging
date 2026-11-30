@@ -21,6 +21,7 @@ export function creatorRetainerTerms(terms: SprintTerms, agreement: CreatorRetai
   return {
     ...terms,
     retainer,
+    preferredPayout: undefined,
     bonusBudgetCents: 0,
     minimumTier1Percent: retainer.minimumTier1Percent,
     maximumTier1Percent: maximum,

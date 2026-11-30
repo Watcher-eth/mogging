@@ -1,4 +1,4 @@
-import { ANCHOR_GRACE_ACKNOWLEDGEMENT, campaignPublishingChecklistRules } from '@/lib/creator/campaign-publishing-policy'
+import { ANCHOR_GRACE_ACKNOWLEDGEMENT, BIO_LINK_GRACE_ACKNOWLEDGEMENT, CAMPAIGN_BIO_LINK_REQUIREMENT, campaignPublishingChecklistRules } from '@/lib/creator/campaign-publishing-policy'
 import { useRouter } from 'next/router'
 import { successCue, useQuietCue } from '@/lib/audio/sounds'
 import { CampaignAnchorLink, ImmediateSubmissionNotice } from './campaign-publishing-requirements'
@@ -14,7 +14,8 @@ import { TikTokAnchorPriorityCheckbox } from './tiktok-anchor-priority-checkbox'
 import { publishingTikTokHandle, tiktokAnchorEligible } from '@/lib/creator/tiktok-anchor'
 import { detectPostingAccount } from '@/lib/creator/post-account'
 import { creatorContentRestriction } from '@/lib/creator/content-policy'
-import { creatorCampaignRules, CREATOR_REREVIEW_GUIDANCE } from '@/lib/creator/post-guidance'
+import { CreatorReferralBioGuidance, CreatorReferralBioLink } from './referral-details'
+import { creatorCampaignRules, creatorSubmissionRules, CREATOR_REREVIEW_GUIDANCE } from '@/lib/creator/post-guidance'
 import { campaignAnalyticsRecordingRules, TIKTOK_ANALYTICS_RECORDING_RULES } from '@/lib/creator/analytics-recording-rules'
 import { PublishedPostPlayer } from './published-post-player'
 import { SocialPlatformLogo } from '@/components/brand/social-platform-logo'
@@ -87,6 +88,7 @@ export function SubmissionDialog({
   existingSubmission,
   onSubmitted,
   previewOnly = false,
+  afterDownload = false,
 }: {
   open: boolean
   onOpenChange: (value: boolean) => void
@@ -94,6 +96,7 @@ export function SubmissionDialog({
   existingSubmission?: CreatorSubmission
   onSubmitted: () => Promise<void>
   previewOnly?: boolean
+  afterDownload?: boolean
 }) {
   const analyticsRequest = existingSubmission?.analyticsVideoRequest
   const { data: campaigns, error: sprintError, mutate: refreshCampaigns } = useSWR<{
@@ -151,7 +154,7 @@ export function SubmissionDialog({
   const activeSprints =
     campaigns?.sprints.filter(
       (item) =>
-        sprintPhase(item) === 'active',
+        sprintPhase(item) === 'active' && (!afterDownload || item.id === initialSprintId),
     ) || []
   useEffect(() => {
     if (initialSprintId) setSprintId(initialSprintId)
@@ -289,6 +292,7 @@ export function SubmissionDialog({
       setBusy(false)
     }
   }
+  const postingStep = afterDownload && step === 1 && !existingSubmission
   return (
     <>
     <Dialog
@@ -305,8 +309,8 @@ export function SubmissionDialog({
           <p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
             {analyticsRequest ? 'Requested update' : existingSubmission ? 'Update analytics' : 'Submit a post'}
           </p>
-          <DialogTitle ref={headingRef} tabIndex={-1} className="creator-dialog-title pr-7 text-xl outline-none">{analyticsRequest ? 'Upload new analytics video' : titles[step - 1]}</DialogTitle>
-          <DialogDescription>{analyticsRequest ? 'Show the requested details for the same post and send the recording back for review.' : existingSubmission ? CREATOR_REREVIEW_GUIDANCE : earlySubmission ? 'Submit immediately after upload. Add fresh analytics at each view milestone.' : step === 1 ? 'Choose an active campaign below. Follow the selected campaign’s publishing and analytics requirements.' : descriptions[step - 1]}</DialogDescription>
+          <DialogTitle ref={headingRef} tabIndex={-1} className="creator-dialog-title pr-7 text-xl outline-none">{analyticsRequest ? 'Upload new analytics video' : postingStep ? 'Post it, then submit' : titles[step - 1]}</DialogTitle>
+          <DialogDescription>{analyticsRequest ? 'Show the requested details for the same post and send the recording back for review.' : existingSubmission ? CREATOR_REREVIEW_GUIDANCE : postingStep ? 'Publish your downloaded video, then follow the campaign’s submission requirements.' : earlySubmission ? 'Submit immediately after upload. Add fresh analytics at each view milestone.' : step === 1 ? 'Choose an active campaign below. Follow the selected campaign’s publishing and analytics requirements.' : descriptions[step - 1]}</DialogDescription>
         </DialogHeader>
         {!analyticsRequest && (!data || !campaigns) ? (
           <div className="min-h-48 p-8 text-center">
@@ -400,8 +404,8 @@ export function SubmissionDialog({
                             ))}
                           </div>
                           <ul className="mt-4 list-inside list-disc space-y-2 text-sm text-zinc-500">
-                            {[...campaignAnalyticsRecordingRules(sprint.terms), ...creatorCampaignRules(sprint.terms.rules)].map((rule) => (
-                              <li key={rule}>{rule}</li>
+                            {[...campaignAnalyticsRecordingRules(sprint.terms), ...creatorSubmissionRules(sprint.terms.rules)].map((rule) => (
+                              <li key={rule}>{rule === CAMPAIGN_BIO_LINK_REQUIREMENT ? <CreatorReferralBioGuidance newTab /> : rule}</li>
                             ))}
                           </ul>
                         </AccordionContent></Disclosure>
@@ -584,26 +588,26 @@ export function SubmissionDialog({
                         {canCheckAll ? <button type="button" disabled={!checklist.length || confirmed.length === checklist.length} onClick={() => setConfirmed(checklist.map((_, i) => String(i)))} className="min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black disabled:cursor-default disabled:text-zinc-400 disabled:hover:bg-transparent">Check all</button> : null}
                       </div>
                       {checklist.map((rule, i) => (
-                        <label
-                          key={i}
-                          className="flex items-start gap-3 text-sm leading-6 text-zinc-600"
-                        >
-                          <input
-                            type="checkbox"
-                            className="mt-1 size-4 shrink-0 accent-black"
-                            checked={confirmed.includes(String(i))}
-                            onChange={(e) =>
-                              setConfirmed((current) =>
-                                e.target.checked
-                                  ? [...current, String(i)]
-                                  : current.filter(
-                                      (item) => item !== String(i),
-                                    ),
-                              )
-                            }
-                          />
-                          <span>{rule}{(rule === ANCHOR_REQUIREMENT || rule === ANCHOR_GRACE_ACKNOWLEDGEMENT) ? <> <a href={TIKTOK_ANCHOR_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Open anchor link ↗</a></> : null}</span>
-                        </label>
+                        <div key={i} className="text-sm leading-6 text-zinc-600">
+                          <label className="flex items-start gap-3">
+                            <input
+                              type="checkbox"
+                              className="mt-1 size-4 shrink-0 accent-black"
+                              checked={confirmed.includes(String(i))}
+                              onChange={(e) =>
+                                setConfirmed((current) =>
+                                  e.target.checked
+                                    ? [...current, String(i)]
+                                    : current.filter(
+                                        (item) => item !== String(i),
+                                      ),
+                                )
+                              }
+                            />
+                            <span>{rule}{(rule === ANCHOR_REQUIREMENT || rule === ANCHOR_GRACE_ACKNOWLEDGEMENT) ? <> <a href={TIKTOK_ANCHOR_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Open anchor link ↗</a></> : null}</span>
+                          </label>
+                          {rule === CAMPAIGN_BIO_LINK_REQUIREMENT || rule === BIO_LINK_GRACE_ACKNOWLEDGEMENT ? <div className="pl-7"><CreatorReferralBioLink newTab /></div> : null}
+                        </div>
                       ))}
                       <p className="text-xs text-zinc-500">
                         Your campaign terms are saved with this submission.

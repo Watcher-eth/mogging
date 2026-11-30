@@ -1,0 +1,114 @@
+{
+  "photoBeats": [
+    {
+      "match": "brow color",
+      "imageId": "moglabs-brow-thickness-0"
+    },
+    {
+      "match": "soft blonde",
+      "imageId": "moglabs-brow-thickness-2"
+    },
+    {
+      "match": "cool taupe",
+      "imageId": "moglabs-brow-thickness-3"
+    },
+    {
+      "match": "warm brown",
+      "imageId": "moglabs-brow-thickness-4"
+    },
+    {
+      "match": "deep espresso",
+      "imageId": "moglabs-brow-thickness-5"
+    },
+    {
+      "match": "arch peaks",
+      "imageId": "moglabs-brow-thickness-1"
+    }
+  ],
+  "images": [
+    {
+      "id": "moglabs-brow-thickness-0",
+      "name": "moglabs brow thickness 0",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-0.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-brow-thickness-1",
+      "name": "moglabs brow thickness 1",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-1.webp",
+      "width": 1024,
+      "height": 1536,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-brow-thickness-2",
+      "name": "moglabs brow thickness 2",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-2.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-brow-thickness-3",
+      "name": "moglabs brow thickness 3",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-3.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-brow-thickness-4",
+      "name": "moglabs brow thickness 4",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-4.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    },
+    {
+      "id": "moglabs-brow-thickness-5",
+      "name": "moglabs brow thickness 5",
+      "dataUrl": "/creator/stories/margot-robbie/moglabs-brow-thickness-5.webp",
+      "width": 1086,
+      "height": 1448,
+      "status": "ready",
+      "landmarks": null
+    }
+  ],
+  "alternatives": [],
+  "id": "moglabs-brow-thickness",
+  "title": "How Your Brows Frame You",
+  "kind": "feature-story",
+  "recording": "/creator/stories/margot-robbie/moglabs-brow-thickness-recording.json",
+  "featuredRecording": true,
+  "directions": {},
+  "imageIds": [
+    "moglabs-brow-thickness-0",
+    "moglabs-brow-thickness-1",
+    "moglabs-brow-thickness-2",
+    "moglabs-brow-thickness-3",
+    "moglabs-brow-thickness-4",
+    "moglabs-brow-thickness-5"
+  ],
+  "portraitImageIds": [
+    "moglabs-brow-thickness-0",
+    "moglabs-brow-thickness-1",
+    "moglabs-brow-thickness-2",
+    "moglabs-brow-thickness-3",
+    "moglabs-brow-thickness-4",
+    "moglabs-brow-thickness-5"
+  ],
+  "evidence": {
+    "baselineId": "moglabs-brow-thickness-0",
+    "comparisonId": "moglabs-brow-thickness-1",
+    "topic": "brows",
+    "revealLabel": "",
+    "photoComparison": true
+  }
+}

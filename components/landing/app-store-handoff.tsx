@@ -14,7 +14,7 @@ const ScanReportPreview = dynamic(() => import('./mobile-preview').then(module =
 
 const storeAttemptKey = 'mogging.handoff.store-attempted'
 
-export function AppStoreHandoff({ assignment, autoRedirect = true, destination = 'store' }: { assignment: LandingAssignment; autoRedirect?: boolean; destination?: 'web' | 'store' }) {
+export function AppStoreHandoff({ assignment, autoRedirect = true, destination = 'store', storeHref = appStoreUrl, webHref = '/analysis?entry=scan' }: { assignment: LandingAssignment; autoRedirect?: boolean; destination?: 'web' | 'store'; storeHref?: string; webHref?: string }) {
   const router = useRouter()
   const leavingForWeb = useRef(false)
   const storeAttempted = useRef(false)
@@ -31,18 +31,17 @@ export function AppStoreHandoff({ assignment, autoRedirect = true, destination =
       try { sessionStorage.setItem(storeAttemptKey, '1') } catch {}
       trackWebEvent('app_store_redirected', properties)
       void flushWebAnalytics()
-      try { location.assign(appStoreUrl) } catch { choose('web', 'store_fallback') }
+      try { location.assign(storeHref) } catch { choose('web', 'store_fallback') }
       return
     }
     if (!automatic) document.cookie = homepageDestinationCookie('web', location.protocol === 'https:')
-    const analysisEntry = automatic ? '/analysis' : '/analysis?entry=scan'
     leavingForWeb.current = true
     if (storeAttempted.current) window.stop()
     void flushWebAnalytics()
-    void router.push(analysisEntry).then(navigated => {
-      if (!navigated) location.assign(analysisEntry)
-    }).catch(() => location.assign(analysisEntry))
-  }, [assignment, router])
+    void router.push(webHref).then(navigated => {
+      if (!navigated) location.assign(webHref)
+    }).catch(() => location.assign(webHref))
+  }, [assignment, router, storeHref, webHref])
 
   useEffect(() => {
     if (!autoRedirect) return
@@ -88,13 +87,13 @@ export function AppStoreHandoff({ assignment, autoRedirect = true, destination =
         <div className={styles.preview}><LazyMotion features={domAnimation}><ScanReportPreview /></LazyMotion></div>
       </div>
       <div className={styles.actions}>
-        <a href={appStoreUrl} onClick={(event) => { event.preventDefault(); choose('store') }} className={styles.store}>
+        <a href={storeHref} onClick={(event) => { event.preventDefault(); choose('store') }} className={styles.store}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="size-6 shrink-0">
             <path d="m8 3 9 16M16 3 7 19M4 15h12M18 15h2M5 19l-1 2M18 21l-1-2" />
           </svg>
           Open App Store
         </a>
-        <button type="button" onClick={() => choose('web')} className={styles.continue}>Get your Report now</button>
+        <button type="button" onClick={() => choose('web')} className={styles.continue}>Continue on web</button>
       </div>
     </main>
   </>

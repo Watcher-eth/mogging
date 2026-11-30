@@ -13,6 +13,7 @@ import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
 import { createCreatorAttributionClick, setCreatorAttributionCookie } from '@/lib/creator/attribution'
 import { EvaluationChoices } from '@/components/landing/evaluation-choices'
 import { creatorLinkPlatform } from '@/lib/creator/link-routing'
+import { installCampaignUrl } from '@/lib/homepage-routing'
 import { appStoreUrl, siteUrl } from '@/lib/seo'
 
 type CreatorLinkPageProps = {
@@ -140,8 +141,8 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   if (!attribution) return { notFound: true }
   setCreatorAttributionCookie(res as NextApiResponse, attribution.token)
   const device = creatorLinkPlatform(userAgent)
-  const storeUrl = device === 'android' ? attribution.link.androidAppStoreUrl : attribution.link.iosAppStoreUrl
-  const webUrl = new URL('/analysis?start=1', siteUrl)
+  const storeUrl = device === 'ios' ? attribution.link.iosAppStoreUrl : null
+  const webUrl = new URL('/analysis', siteUrl)
   const account = await import('@/lib/db').then(({ db }) => db.query.creatorSocialAccounts.findFirst({
     where: (accounts, { eq }) => eq(accounts.id, attribution.link.socialAccountId),
     columns: { handle: true, displayName: true, platform: true, avatarUrl: true },
@@ -154,7 +155,9 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
 
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
   if (!attribution.isBot && !query.fallback && !query.login && !query.next) {
-    return { redirect: { destination: webUrl.pathname + webUrl.search, permanent: false } }
+    const installUrl = /iPhone|iPod/i.test(userAgent) ? installCampaignUrl(storeUrl || appStoreUrl, query.install) : null
+    if (device === 'android') webUrl.searchParams.set('entry', 'scan')
+    return { redirect: { destination: installUrl || webUrl.pathname + webUrl.search, permanent: false } }
   }
 
   return {

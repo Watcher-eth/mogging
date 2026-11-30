@@ -32,7 +32,7 @@
   "faq.public.question": "¿Mis fotos e informes son públicos?",
   "faq.public.answer": "No. Tus fotos e informes son privados. Puedes exportar una imagen de tu propio informe cuando quieras.",
   "faq.devices.question": "¿Puedo usar Mogging sin un iPhone?",
-  "faq.devices.answer": "Puedes iniciar un análisis facial de pago en el navegador. La app está disponible para iPhone y próximamente llegará a Android.",
+  "faq.devices.answer": "Sí. Puedes usar la app completa de Mogging en tu navegador o descargarla para iPhone o Android.",
   "stats.categories": "Categorías detalladas",
   "stats.metrics": "Métricas de rasgos",
   "stats.anchors": "Puntos faciales identificados",
@@ -347,5 +347,7 @@
   "membership.unlockReport": "Desbloquear mi informe",
   "membership.examplePreview": "Vista previa de un informe de ejemplo",
   "membership.exampleNote": "Tu propia evaluación se genera después del pago.",
-  "membership.annualSavings": "Ahorra un {{percent}}%"
+  "membership.annualSavings": "Ahorra un {{percent}}%",
+  "faq.cancel.question": "¿Puedo cancelar mi suscripción?",
+  "faq.cancel.answer": "Puedes cancelarla en cualquier momento desde Ajustes. Si te suscribiste en el App Store, cancélala desde los ajustes de Apple. Mantendrás el acceso hasta el final del periodo de facturación actual y tu suscripción no se renovará en la próxima fecha de facturación."
 }

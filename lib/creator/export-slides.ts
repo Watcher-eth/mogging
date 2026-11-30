@@ -1,3 +1,4 @@
+import { aacPrimingPackets } from './aac-priming'
 import { createRenderEstimator } from './export-progress'
 import { drawGlamourGuidance, prepareGlamourImage } from './glamour-guidance'
 import { drawPortraitCover, loadShareFont, prepareCoverArtwork } from './legacy-posters'
@@ -17,7 +18,7 @@ export function slideDuration(slide: ContentSlide) {
   return slide.templateId === 'mock-report' ? 4000 : CTA_CLIP_DURATION_MS
 }
 
-type RenderArgs = { slide: ContentSlide; images: GeneratorImage[]; width: number; height: number }
+type RenderArgs = { slide: ContentSlide; images: GeneratorImage[]; width: number; height: number; accent?: string; signal?: AbortSignal }
 
 export async function renderSlidePng(args: RenderArgs) {
   await document.fonts.ready
@@ -25,9 +26,10 @@ export async function renderSlidePng(args: RenderArgs) {
     const scale = mockReportFormat.width / args.width
     args = { ...args, width: mockReportFormat.width, height: Math.round(args.height * scale) }
   }
-  const { canvas, ctx, image, overlay, brand } = await prepareCanvas(args)
-  await drawSlideFrame(ctx, args.slide, image, overlay, args.width, args.height, slideDuration(args.slide), brand)
-  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('PNG export failed')), 'image/png'))
+  const prepared = await prepareCanvas(args)
+  args.signal?.throwIfAborted()
+  drawPreparedSlide(args, prepared, slideDuration(args.slide))
+  return await new Promise<Blob>((resolve, reject) => prepared.canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('PNG export failed')), 'image/png'))
 }
 
 export async function renderSlideMp4(args: RenderArgs, onProgress?: (progress: number) => void) {
@@ -36,6 +38,7 @@ export async function renderSlideMp4(args: RenderArgs, onProgress?: (progress: n
   try {
     return await encodeMp4(args, prepared, onProgress)
   } catch (error) {
+    args.signal?.throwIfAborted()
     const mimeType = typeof MediaRecorder !== 'undefined'
       ? ['video/mp4;codecs=avc1.42E028', 'video/mp4'].find((type) => MediaRecorder.isTypeSupported(type))
       : undefined
@@ -47,11 +50,26 @@ export async function renderSlideMp4(args: RenderArgs, onProgress?: (progress: n
 
 type PreparedCanvas = Awaited<ReturnType<typeof prepareCanvas>>
 
-async function encodeMp4(args: RenderArgs, prepared: PreparedCanvas, onProgress?: (progress: number) => void) {
-  return encodeCanvasMp4(prepared.canvas, time => drawSlideFrame(prepared.ctx, args.slide, prepared.image, prepared.overlay, args.width, args.height, time, prepared.brand), slideDuration(args.slide), onProgress)
+export function drawPreparedSlide(args: Pick<RenderArgs, 'slide' | 'width' | 'height' | 'accent'>, prepared: PreparedCanvas, time: number) {
+  const { ctx, image, overlay, brand } = prepared
+  const { slide, width, height, accent } = args
+  drawSlideFrame(ctx, slide, image, overlay, width, height, time, brand)
+  if (!accent) return
+
+  // A print-style accent keyline preserves the original photograph and landmarks.
+  const inset = width * .033
+  ctx.save()
+  ctx.strokeStyle = accent
+  ctx.lineWidth = width * .004
+  ctx.strokeRect(inset, inset, width - inset * 2, height - inset * 2)
+  ctx.restore()
 }
 
-export async function encodeCanvasMp4(canvas: HTMLCanvasElement, drawFrame: (timeMs: number) => void | Promise<void>, durationMs: number, onProgress?: (progress: number) => void, signal?: AbortSignal, audio?: AudioBuffer, bitrate = 8_000_000, onRemaining?: (seconds: number | null) => void) {
+async function encodeMp4(args: RenderArgs, prepared: PreparedCanvas, onProgress?: (progress: number) => void) {
+  return encodeCanvasMp4(prepared.canvas, time => drawPreparedSlide(args, prepared, time), slideDuration(args.slide), onProgress, args.signal)
+}
+
+export async function encodeCanvasMp4(canvas: HTMLCanvasElement, drawFrame: (timeMs: number) => void | Promise<void>, durationMs: number, onProgress?: (progress: number) => void, signal?: AbortSignal, audio?: AudioBuffer, bitrate = 8_000_000, onRemaining?: (seconds: number | null) => void, { trimAacPriming = false } = {}) {
   signal?.throwIfAborted()
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') throw new Error('Video export is not supported in this browser. Open this page in an up-to-date Safari or Chrome browser and try again.')
   const frameRate = 30
@@ -70,6 +88,8 @@ export async function encodeCanvasMp4(canvas: HTMLCanvasElement, drawFrame: (tim
   if (audioConfig && (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined' || !(await AudioEncoder.isConfigSupported(audioConfig)).supported)) throw new Error('This browser cannot encode voiceover audio. Use a browser with AAC WebCodecs support.')
   if (audio && Math.abs(audio.duration * 1000 - durationMs) > 1) throw new Error('Align the timeline to this voiceover before exporting')
 
+  let audioLeadPackets = trimAacPriming && audioConfig ? await aacPrimingPackets(audioConfig) : 0
+  signal?.throwIfAborted()
   const { Muxer, ArrayBufferTarget } = await import('mp4-muxer')
   const target = new ArrayBufferTarget()
   const muxer = new Muxer({ target, video: { codec: 'avc', width: canvas.width, height: canvas.height, frameRate }, ...(audio ? { audio: { codec: 'aac' as const, numberOfChannels: audio.numberOfChannels, sampleRate: audio.sampleRate } } : {}), fastStart: 'in-memory', firstTimestampBehavior: 'offset' })
@@ -84,6 +104,7 @@ export async function encodeCanvasMp4(canvas: HTMLCanvasElement, drawFrame: (tim
     encoder.configure(supportedConfig)
     if (audio) audioEncoder = new AudioEncoder({
       output: chunk => {
+        if (audioLeadPackets > 0) { audioLeadPackets--; return }
         try {
           // The muxer already writes AAC-LC config from our sample rate and channel count.
           // Some Safari versions supply an invalid AudioSpecificConfig in the callback.
@@ -144,7 +165,8 @@ export async function encodeCanvasMp4(canvas: HTMLCanvasElement, drawFrame: (tim
 }
 
 async function recordMp4(args: RenderArgs, prepared: PreparedCanvas, mimeType: string, onProgress?: (progress: number) => void) {
-  await drawSlideFrame(prepared.ctx, args.slide, prepared.image, prepared.overlay, args.width, args.height, 0, prepared.brand)
+  args.signal?.throwIfAborted()
+  drawPreparedSlide(args, prepared, 0)
   const stream = prepared.canvas.captureStream(30)
   let recorder: MediaRecorder | undefined
   try {
@@ -159,9 +181,10 @@ async function recordMp4(args: RenderArgs, prepared: PreparedCanvas, mimeType: s
     const duration = slideDuration(args.slide)
     let elapsed = 0
     while (elapsed < duration) {
+      args.signal?.throwIfAborted()
       if (recordingError) throw recordingError
       if (recorder.state === 'inactive') throw new Error('Video recording stopped before it finished. Keep this tab open and try again.')
-      await drawSlideFrame(prepared.ctx, args.slide, prepared.image, prepared.overlay, args.width, args.height, elapsed, prepared.brand)
+      drawPreparedSlide(args, prepared, elapsed)
       onProgress?.(Math.min(elapsed / duration, .99))
       await new Promise<void>((resolve) => window.setTimeout(resolve, 1000 / 30))
       elapsed = performance.now() - start

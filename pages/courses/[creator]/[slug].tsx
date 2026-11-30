@@ -1,8 +1,7 @@
 import { coursePageProps, type CoursePageProps } from '@/lib/courses/pages'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
-import { SkeletonImage } from '@/components/ui/skeleton-image'
-import { ArrowLeft, ArrowUpRight, Check, Play } from '@/components/ui/mogging-glyphs'
+import { ArrowLeft, ArrowUpRight, Check, FileText, Play } from '@/components/ui/mogging-glyphs'
 import {
   CourseHero,
   CourseLayout,
@@ -34,11 +33,7 @@ function CourseDetail({ course, sample = false }: { course: DemoCourse; sample?:
       <section className="c-about">
         <div>
           <span className="c-eyebrow">ABOUT THE COURSE</span>
-          <h2>
-            A new perspective.
-            <br />
-            At your own pace.
-          </h2>
+          <h2>What you’ll learn</h2>
         </div>
         <div>
           <p className="c-about-description">
@@ -57,14 +52,14 @@ function CourseDetail({ course, sample = false }: { course: DemoCourse; sample?:
       <section className="c-curriculum-section">
         <div className="c-section-heading">
           <div>
-            <h2>One lesson at a time.</h2>
+            <h2>Curriculum</h2>
             <p>
               {content.sections.length} chapters ·{' '}
               {courseLessons(content).length} lessons
             </p>
           </div>
           <Link className="c-text-link" href={`/courses/learn/${course.id}`}>
-            Start exploring <ArrowUpRight size={16} />
+            Open course reader <ArrowUpRight size={16} />
           </Link>
         </div>
         {content.sections.map((section, index) => (
@@ -73,27 +68,14 @@ function CourseDetail({ course, sample = false }: { course: DemoCourse; sample?:
               <span>{String(index + 1).padStart(2, '0')}</span>
               <h3>{section.title}</h3>
             </div>
-            <div className="c-lesson-tiles">
+            <div className="c-curriculum-lessons">
               {section.lessons.map((lesson, lessonIndex) => (
-                <Link
-                  href={`/courses/learn/${course.id}?lesson=${lesson.id}`}
-                  key={lesson.id}
-                  className="c-lesson-tile"
-                >
-                  <div className="c-lesson-tile-photo">
-                    <CourseTileImage course={course} index={lessonIndex} />
-                    <span className="c-lesson-tile-play c-glass-control">
-                      <Play size={14} fill="currentColor" />
-                    </span>
-                  </div>
-                  <span className="c-eyebrow">
-                    LESSON {lessonIndex + 1} ·{' '}
-                    {lesson.kind === 'text' ? 'READ' : 'VIDEO'}
-                  </span>
-                  <h4>{lesson.title}</h4>
-                  {lesson.preview && (
-                    <span className="c-lesson-free">Free preview</span>
-                  )}
+                <Link href={`/courses/learn/${course.id}?lesson=${lesson.id}`} key={lesson.id}
+                  className="c-curriculum-lesson" prefetch={false}>
+                  <span className="c-curriculum-index">{String(lessonIndex + 1).padStart(2, '0')}</span>
+                  <span className="c-curriculum-icon" aria-hidden="true">{lesson.kind === 'text' ? <FileText size={16} /> : <Play size={15} />}</span>
+                  <span className="c-curriculum-title"><strong>{lesson.title}</strong><small>{lesson.kind === 'text' ? 'Reading' : 'Video'}{lesson.preview ? ' · Free preview' : ''}</small></span>
+                  <ArrowUpRight className="c-curriculum-arrow" size={17} aria-hidden="true" />
                 </Link>
               ))}
             </div>
@@ -114,28 +96,6 @@ function CourseDetail({ course, sample = false }: { course: DemoCourse; sample?:
           ))}
       </CourseShelf>}
     </CourseLayout>
-  )
-}
-
-function CourseTileImage({
-  course,
-  index,
-}: {
-  course: DemoCourse
-  index: number
-}) {
-  const src = index === 1 ? course.avatar : course.image
-  return (
-    <SkeletonImage
-      src={src}
-      alt=""
-      unoptimized={src.startsWith('https:')}
-      sizes="(max-width: 700px) 75vw, 300px"
-      style={{
-        objectFit: 'cover',
-        objectPosition: `center ${index === 1 ? '25%' : '40%'}`,
-      }}
-    />
   )
 }
 

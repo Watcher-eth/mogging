@@ -20,8 +20,9 @@ const fields = {
 }
 const surfaces = z.enum(['mobile', 'desktop', 'both'])
 const configSchema = z.discriminatedUnion('kind', [
+  z.object({ ...fields, kind: z.literal('value'), surface: surfaces }).strict(),
   z.object({ ...fields, kind: z.literal('length'), surface: surfaces }).strict(),
-  z.object({ ...fields, kind: z.literal('onboarding'), surface: surfaces, focus: z.literal('entry').optional() }).strict(),
+  z.object({ ...fields, kind: z.literal('onboarding'), surface: surfaces, focus: z.enum(['entry', 'scan_value', 'mobile_story', 'desktop_ethnicity']).optional() }).strict(),
   z.object({
     ...fields, kind: z.literal('price'), surface: z.enum(['mobile', 'desktop']),
     stripePriceId: z.string().regex(/^price_[A-Za-z0-9]+$/), unitAmount: z.number().int().min(50).max(100_000),
@@ -33,6 +34,9 @@ export function parsePaywallExperiment(raw?: string) {
   const config = configSchema.parse(JSON.parse(raw))
   const duration = Date.parse(config.endsAt) - Date.parse(config.startsAt)
   if (duration < 4 * day || duration > 5 * day) throw new Error('Web analysis experiments must run for four to five days')
+  if (config.kind === 'onboarding' &&
+    ((['entry', 'scan_value', 'mobile_story'].includes(config.focus ?? '') && config.surface !== 'mobile')
+      || (config.focus === 'desktop_ethnicity' && config.surface !== 'desktop'))) throw new Error('Invalid onboarding experiment surface')
   return config
 }
 
@@ -49,11 +53,28 @@ export function assignPaywallExperiment(config: Config, visitor: string, surface
   }
 }
 
-function configuration() {
-  try { return parsePaywallExperiment(process.env.WEB_PAYWALL_EXPERIMENT) }
-  catch (error) {
-    console.error('Invalid WEB_PAYWALL_EXPERIMENT configuration', error instanceof Error ? error.name : 'invalid')
-    return null
+function configurations(): Config[] {
+  try {
+    const raw = process.env.WEB_PAYWALL_EXPERIMENT
+    const declared: unknown = raw ? JSON.parse(raw) : []
+    const configs = (Array.isArray(declared) ? declared : [declared])
+      .map(value => parsePaywallExperiment(JSON.stringify(value))!)
+    const overlaps = (previous: Config, config: Config) => previous.id === config.id
+      || ((previous.surface === 'both' || config.surface === 'both' || previous.surface === config.surface)
+        && Date.parse(previous.startsAt) < Date.parse(config.endsAt) && Date.parse(config.startsAt) < Date.parse(previous.endsAt))
+    if (configs.some((config, index) => configs.slice(0, index).some(previous => overlaps(previous, config)))) {
+      throw new Error('Overlapping web experiments on the same surface')
+    }
+    try {
+      const rollout = parsePaywallExperiment(process.env.WEB_PAYWALL_VALUE_ROLLOUT)
+      if (rollout?.kind === 'value' && !configs.some(config => overlaps(config, rollout))) configs.push(rollout)
+    } catch {
+      console.error('Invalid web paywall value rollout configuration')
+    }
+    return configs
+  } catch (error) {
+    console.error('Invalid web paywall experiment configuration', error instanceof Error ? error.name : 'invalid')
+    return []
   }
 }
 
@@ -64,9 +85,10 @@ function setVisitor(res: ServerResponse, id: string) {
 }
 
 export function quotePaywallExperiment(req: Pick<NextApiRequest, 'cookies'>, res: ServerResponse, surface: PaywallSurface, secret: string, placement: 'paywall' | 'onboarding' = 'paywall', manualScanEntry = false): Assignment | null {
-  const config = configuration()
   const now = Date.now()
-  if (!config || (placement === 'onboarding') !== (config.kind === 'onboarding') || (config.surface !== 'both' && config.surface !== surface) || now < Date.parse(config.startsAt) || now >= Date.parse(config.endsAt)) return null
+  const config = configurations().find(config => (placement === 'onboarding') === (config.kind === 'onboarding')
+    && (config.surface === 'both' || config.surface === surface) && now >= Date.parse(config.startsAt) && now < Date.parse(config.endsAt))
+  if (!config) return null
   if (config.kind === 'onboarding' && config.focus === 'entry' && (surface !== 'mobile' || !manualScanEntry)) return null
   const existing = visitorId.safeParse(req.cookies[cookieName])
   const id = existing.success ? existing.data : randomUUID()
@@ -75,7 +97,7 @@ export function quotePaywallExperiment(req: Pick<NextApiRequest, 'cookies'>, res
 }
 
 export function checkoutPaywallExperiment(req: NextApiRequest, id: string, surface: PaywallSurface, secret: string): Assignment {
-  const config = configuration()
+  const config = configurations().find(config => config.id === id)
   const visitor = visitorId.safeParse(req.cookies[cookieName])
   const now = Date.now()
   // Honor a previously opened paywall for up to one day after enrollment closes.

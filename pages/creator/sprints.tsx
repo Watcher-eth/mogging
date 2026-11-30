@@ -1,6 +1,7 @@
+import { CreateBeatEditLink } from '@/components/creator/create-beat-edit-link'
+import { ExampleCarousel } from '@/components/creator/campaign-examples'
+import { campaignStudioKind, generalLooksmaxxingExamples, usesBeatStudioSubmissionFlow } from '@/lib/creator/beat-edit-campaign'
 import { campaignPublishingCopy } from '@/lib/creator/campaign-publishing-policy'
-import { campaignBudgetState } from '@/lib/creator/campaign-budget-state'
-import { CampaignSubmissionBudget } from '@/components/creator/campaign-submission-budget'
 import { campaignVersionGroups } from '@/lib/creator/campaign-versions'
 import { CampaignVersionToggle } from '@/components/creator/campaign-version-toggle'
 import { ContentRestrictions } from '@/components/creator/content-restrictions'
@@ -8,7 +9,9 @@ import { LaunchCampaignDetail } from '@/components/creator/launch-campaign-detai
 import { launchCampaign } from '@/lib/creator/campaign-launch'
 import NumberFlow from '@number-flow/react'
 import { CreatorEssentials } from '@/components/creator/creator-essentials'
-import { creatorCampaignRules, creatorFormatElement } from '@/lib/creator/post-guidance'
+import { CAMPAIGN_BIO_LINK_REQUIREMENT } from '@/lib/creator/campaign-publishing-policy'
+import { CreatorReferralBioGuidance } from '@/components/creator/referral-details'
+import { creatorCampaignRules, creatorSubmissionRules, creatorFormatElement } from '@/lib/creator/post-guidance'
 import { campaignAnalyticsRecordingRules } from '@/lib/creator/analytics-recording-rules'
 import { CampaignRegionHelp } from '@/components/creator/campaign-region-help'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -22,10 +25,10 @@ import { campaignTimeLabel, type CampaignPreview } from '@/lib/creator/campaign-
 import { siteUrl } from '@/lib/seo'
 import { CREATOR_AUDIENCE_BANDS, campaignHasAudienceBands, campaignRegionRates } from '@/lib/creator/sprint-defaults'
 import { useRouter } from 'next/router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { CampaignOverview } from '@/components/creator/campaign-overview'
 import useSWR from 'swr'
-import { ArrowLeft, ArrowRight, FileText, Loader2, Plus } from '@/components/ui/mogging-glyphs'
-import { Button } from '@/components/ui/button'
+import { ArrowLeft, ArrowRight, FileText, Loader2 } from '@/components/ui/mogging-glyphs'
 import {
   Dialog,
   DialogContent,
@@ -91,7 +94,7 @@ function SprintsContent() {
   const router = useRouter()
   const { data, error, isLoading, mutate } = useSWR<{
     sprints: ListedCreatorSprint[]
-  }>('/api/creator/sprints', apiGet)
+  }>('/api/creator/sprints', apiGet, { refreshInterval: 30_000 })
   const phase = typeof router.query.phase === 'string' && ['active', 'scheduled', 'past'].includes(router.query.phase) ? router.query.phase : 'active'
   const [versionId, setVersionId] = useState('')
   const selected = data?.sprints.find((item) => item.id === router.query.id)
@@ -116,7 +119,7 @@ function SprintsContent() {
     const campaign = launchCampaign(selected.terms)
     const versions = campaignVersionGroups(data?.sprints || []).find(group => group.some(item => item.id === selected.id)) || [selected]
     return <>
-      <div className="mb-6"><CampaignVersionToggle campaigns={versions} selectedId={selected.id} onChange={id => void router.push({ pathname: '/creator/sprints', query: { id } }, undefined, { shallow: true })} /></div>
+      <div className="mb-4 empty:hidden"><CampaignVersionToggle campaigns={versions} selectedId={selected.id} onChange={id => void router.push({ pathname: '/creator/sprints', query: { id } }, undefined, { shallow: true })} /></div>
       {campaign ? <LaunchCampaignDetail key={selected.id} sprint={selected} campaign={campaign} contentAllocatedCents={selected.cardTotals?.contentAllocatedCents} /> : <SprintDetail sprint={selected} />}
     </>
   }
@@ -205,6 +208,27 @@ function SprintsContent() {
 }
 function SprintDetail({ sprint }: { sprint: ListedCreatorSprint }) {
   const [tab, setTab] = useState('overview')
+  const beatStudioFlow = usesBeatStudioSubmissionFlow(sprint.id)
+  const active = sprintPhase(sprint) === 'active'
+  const studioKind = active ? campaignStudioKind(sprint) : null
+  const sectionToReveal = useRef<string | null>(null)
+  useEffect(() => {
+    if (tab === 'overview') {
+      if (sectionToReveal.current) document.getElementById(sectionToReveal.current)?.scrollIntoView()
+      sectionToReveal.current = null
+      return
+    }
+    const navigation = document.querySelector('.workspace-section-navigation')
+    function revealSection(event: Event) {
+      if (!(event instanceof MouseEvent) || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a') : null
+      if (!link?.hash || link.hash === '#campaign-overview') return
+      sectionToReveal.current = link.hash.slice(1)
+      setTab('overview')
+    }
+    navigation?.addEventListener('click', revealSection)
+    return () => navigation?.removeEventListener('click', revealSection)
+  }, [tab])
   const [audienceTier, setAudienceTier] = useState<string>('A')
   const hasAudienceBands = campaignHasAudienceBands(sprint.terms)
   const audienceBand = CREATOR_AUDIENCE_BANDS.find((band) => band.tier === audienceTier)!
@@ -221,25 +245,7 @@ function SprintDetail({ sprint }: { sprint: ListedCreatorSprint }) {
         <ArrowLeft className="size-4" />
         Active campaigns
       </Link>
-      <CampaignSubmissionBudget sprint={sprint} />
-      <CreatorHeader
-        eyebrow="Campaign"
-        title={sprint.name}
-        description={sprint.description}
-        action={
-          sprintPhase(sprint) === 'active' &&
-          !campaignBudgetState(sprint).locked ? (
-            <Button asChild>
-              <Link href={`/creator/submissions?new=1&sprint=${sprint.id}`}>
-                <Plus />
-                Submit a video
-              </Link>
-            </Button>
-          ) : (
-            <SprintStatus sprint={sprint} />
-          )
-        }
-      />
+      <CampaignOverview sprint={sprint} contentAllocatedCents={sprint.cardTotals?.contentAllocatedCents} />
       <StudioTabs
         value={tab}
         onChange={setTab}
@@ -250,8 +256,7 @@ function SprintDetail({ sprint }: { sprint: ListedCreatorSprint }) {
       >
         <StudioTabContent value="overview">
           <div className="creator-surface p-5 sm:p-7">
-            <SprintBudget sprint={sprint} contentAllocatedCents={sprint.cardTotals?.contentAllocatedCents} />
-            <div className="mt-7 rounded-2xl border border-[#e8ebee] p-5">
+            <div id="campaign-payouts" className="scroll-mt-24 rounded-2xl border border-[#e8ebee] p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold">Milestone payouts</h2>
                 {hasAudienceBands ? <Select value={audienceTier} onValueChange={setAudienceTier}>
@@ -340,7 +345,7 @@ function SprintDetail({ sprint }: { sprint: ListedCreatorSprint }) {
             </div>
             <div className="mt-7 grid gap-7 lg:grid-cols-2">
               <section>
-                <h2 className="mb-3 text-sm font-semibold">Formats & briefs</h2>
+                <h2 id="campaign-formats" className="mb-3 scroll-mt-24 text-sm font-semibold">Formats & briefs</h2>
                 {sprintFormats(sprint.terms)
                   .map((format) => (
                     <Dialog key={format.id}>
@@ -420,19 +425,23 @@ function SprintDetail({ sprint }: { sprint: ListedCreatorSprint }) {
                   </li>
                   {[
                     ...campaignAnalyticsRecordingRules(sprint.terms),
-                    ...creatorCampaignRules(sprint.terms.rules),
+                    ...creatorSubmissionRules(sprint.terms.rules),
                   ].map((rule) => (
                     <li
                       key={rule}
                       className="rounded-xl bg-[#f5f6f7] px-4 py-3 text-sm leading-6 text-zinc-600"
                     >
-                      {rule}
+                      {rule === CAMPAIGN_BIO_LINK_REQUIREMENT ? <CreatorReferralBioGuidance /> : rule}
                     </li>
                   ))}
                 </ul>
               </section>
             </div>
           </div>
+          {beatStudioFlow && <div className="mt-7">
+            <ExampleCarousel campaign={generalLooksmaxxingExamples} />
+            {studioKind && <CreateBeatEditLink sprint={sprint} />}
+          </div>}
           <div className="mt-7"><CreatorEssentials /></div>
         </StudioTabContent>
         <StudioTabContent value="submissions">

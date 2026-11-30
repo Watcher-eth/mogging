@@ -1,6 +1,4 @@
-import type { GetServerSideProps } from 'next'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { getAuthSession } from '@/lib/auth/session'
 import { db, schema } from '@/lib/db'
 import { getEntitlementSummary } from '@/lib/payments/entitlements'
 import { deriveProtocolProfile } from '@/lib/creator/protocol-tasks'
@@ -48,53 +46,51 @@ function validScore(score: unknown): score is number {
   return typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 10
 }
 
-export function memberPage(page: 'protocol' | 'progress'): GetServerSideProps {
-  return async ({ req, res }) => {
-    res.setHeader('Cache-Control', 'private, no-store')
-    const session = await getAuthSession(req, res)
-    const userId = session?.user?.id
-    if (!userId) return { redirect: { destination: `/?login=1&next=%2F${page}`, permanent: false } }
+export async function getMemberFeature(userId: string, page: 'protocol' | 'progress' | 'all') {
+  const { subscription } = await getEntitlementSummary({ userId })
+  if (!subscription.active) return { subscription }
+  const rows = await db.select({
+    id: analyses.id, date: analyses.createdAt, psl: analyses.pslScore, metrics: analyses.metrics, gender: photos.gender,
+  }).from(analyses).innerJoin(photos, eq(analyses.photoId, photos.id))
+    .where(savedEvaluations(userId))
+    .orderBy(desc(analyses.createdAt), desc(analyses.id)).limit(100)
 
-    const access = await getEntitlementSummary({ userId })
-    if (!access.subscription.active) return { notFound: true }
-
-    const rows = await db.select({
-      id: analyses.id, date: analyses.createdAt, psl: analyses.pslScore, metrics: analyses.metrics, gender: photos.gender,
-    }).from(analyses).innerJoin(photos, eq(analyses.photoId, photos.id))
-      .where(savedEvaluations(userId))
-      .orderBy(desc(analyses.createdAt), desc(analyses.id)).limit(100)
-
-    const evaluations: ProgressEvaluation[] = []
-    let latest: Record<string, unknown> | null = null
-    for (const row of rows) {
-      const { expanded, report, detail, categories } = evaluationMetrics(row.metrics)
-      if (!latest && categories.length) latest = detail
-      const scores: Record<string, number> = Object.create(null)
-      for (const value of categories) {
-        const entry = record(value)
-        if (typeof entry?.id !== 'string' || !validScore(entry.score)) continue
-        scores[metricAliases.get(entry.id) ?? entry.id] = entry.score
-      }
-      const overall = overallScore(expanded, categories, row.psl)
-      if (overall !== null) scores.overall = overall
-      const measurements = page === 'progress' ? readFeatureMeasurements(expanded?.entries) : undefined
-      if (Object.keys(scores).length || measurements) {
-        const potential = record(report?.potential)?.score ?? record(expanded?.potential)?.score
-        evaluations.push({
-          id: row.id,
-          date: row.date.toISOString(),
-          scores: { ...scores },
-          ...(measurements ? { measurements } : {}),
-          ...(page === 'progress' && typeof potential === 'number' && potential >= 1 && potential <= 8
-            ? { potential: pslToOverallScore(potential) } : {}),
-        })
-      }
+  const evaluations: ProgressEvaluation[] = []
+  let latest: Record<string, unknown> | null = null
+  let earliestScoredDate: string | undefined
+  for (const row of rows) {
+    const { expanded, report, detail, categories } = evaluationMetrics(row.metrics)
+    if (!latest && categories.length) latest = detail
+    const scores: Record<string, number> = Object.create(null)
+    for (const value of categories) {
+      const entry = record(value)
+      if (typeof entry?.id !== 'string' || !validScore(entry.score)) continue
+      scores[metricAliases.get(entry.id) ?? entry.id] = entry.score
     }
+    const overall = overallScore(expanded, categories, row.psl)
+    if (overall !== null) scores.overall = overall
+    const date = row.date.toISOString()
+    const scored = Object.keys(scores).length > 0
+    if (scored) earliestScoredDate = date
+    const measurements = page !== 'protocol' ? readFeatureMeasurements(expanded?.entries) : undefined
+    if (scored || measurements) {
+      const potential = record(report?.potential)?.score ?? record(expanded?.potential)?.score
+      evaluations.push({
+        id: row.id,
+        date,
+        scores: { ...scores },
+        ...(measurements ? { measurements } : {}),
+        ...(page !== 'protocol' && typeof potential === 'number' && potential >= 1 && potential <= 8
+          ? { potential: pslToOverallScore(potential) } : {}),
+      })
+    }
+  }
 
-    const profile = deriveProtocolProfile({ report: latest, startedOn: evaluations.at(-1)?.date.slice(0, 10) })
-    if (page === 'protocol') return { props: { userId, profile, hasEvaluation: evaluations.length > 0, gender: rows[0]?.gender ?? null } }
-
-    return { props: { evaluations, focusIds: profile.focusIds, userId } }
+  const profile = deriveProtocolProfile({ report: latest, startedOn: earliestScoredDate?.slice(0, 10) })
+  return {
+    subscription,
+    ...(page !== 'progress' && { protocol: { userId, profile, hasEvaluation: Boolean(earliestScoredDate), gender: rows[0]?.gender ?? null } }),
+    ...(page !== 'protocol' && { progress: { userId, evaluations, focusIds: profile.focusIds } }),
   }
 }
 

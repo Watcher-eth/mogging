@@ -1,5 +1,37 @@
 import type { ParsedUrlQuery } from 'node:querystring'
 
+const campaignPages = {
+  'face-analysis': 'a107f85a-974a-4d0e-9fff-ed5b8c63f755',
+  'skincare-routine': 'f071187a-181b-4d21-ad42-6bb43abbb3fa',
+} as const
+
+export function installCampaignUrl(storeUrl: string, intent: ParsedUrlQuery[string]) {
+  if (intent !== '1' && intent !== 'face-analysis' && intent !== 'skincare-routine') return null
+  if (!URL.canParse(storeUrl)) return null
+  const url = new URL(storeUrl)
+  if (url.origin !== 'https://apps.apple.com' || !url.pathname.endsWith('/id6771414050')) return null
+  if (intent !== '1') url.searchParams.set('ppid', campaignPages[intent])
+  return url.href
+}
+
+export function iphoneHomepageStoreUrl(storeUrl: string, arm?: string) {
+  if (arm !== 'iphone_install_a' && arm !== 'iphone_install_b') return storeUrl
+  const url = new URL(storeUrl)
+  url.searchParams.set('pt', '127053121')
+  url.searchParams.set('ct', arm === 'iphone_install_a' ? 'mog-iphone-home-control' : 'mog-iphone-home-handoff')
+  url.searchParams.set('mt', '8')
+  return url.href
+}
+
+export function mobileWebEntryPath(query: ParsedUrlQuery) {
+  const params = new URLSearchParams({ entry: 'scan' })
+  for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid', 'ttclid']) {
+    const value = query[key]
+    if (typeof value === 'string') params.set(key, value)
+  }
+  return `/analysis?${params}`
+}
+
 export function phonePwaEntryPath(query: ParsedUrlQuery) {
   if (query.checkout === 'success' && typeof query.session_id === 'string') {
     return `/app/handoff?session_id=${encodeURIComponent(query.session_id)}`
@@ -18,6 +50,17 @@ export function phonePwaEntryPath(query: ParsedUrlQuery) {
     return `/analysis?${params}`
   }
   return '/analysis'
+}
+
+export function signedInHomepagePath(query: ParsedUrlQuery) {
+  if (query.checkout === 'success' && typeof query.session_id === 'string') return phonePwaEntryPath(query)
+  if (query.checkout === 'cancelled') return null
+  if (query.login === '1' && typeof query.next === 'string') {
+    const next = query.next
+    if (next.startsWith('/') && !next.startsWith('//') && !/[\\\s]/.test(next) &&
+      new URL(next, 'https://www.mogging.com').pathname !== '/') return next
+  }
+  return '/app/home'
 }
 
 export function homepageDestinationCookie(destination: 'web' | 'store', secure: boolean) {

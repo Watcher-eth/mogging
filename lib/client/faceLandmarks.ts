@@ -212,6 +212,20 @@ function pickMany(points: Array<{ x: number; y: number }>, indices: number[]): N
   return selected.every((point): point is NormalizedPoint => Boolean(point)) ? selected : []
 }
 
+export async function createFaceGuideReader() {
+  const detector = await getFaceLandmarker()
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas unavailable')
+  return (source: HTMLCanvasElement, width = 480) => {
+    const height = Math.round(source.height * width / source.width)
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+    const result = landmarksFromFaces(detector.detect(canvas).faceLandmarks ?? [], canvas)
+    return result.status === 'detected' ? result.landmarks : null
+  }
+}
+
 export async function createWebCameraPoseReader() {
   const detector = await getFaceLandmarker()
   const canvas = document.createElement('canvas')

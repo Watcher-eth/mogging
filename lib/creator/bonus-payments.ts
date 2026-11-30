@@ -1,4 +1,5 @@
-import { campaignBonusTargets, AUDIENCE_BONUS_MAX_CLAIMS, type ApprovedBonusPost, type BonusTarget } from './campaign-bonuses'
+import { campaignBonusTargets, AUDIENCE_BONUS_MAX_CLAIMS, type ApprovedBonusPost, type AudienceBonusEvidence, type BonusTarget } from './campaign-bonuses'
+import { usesReplacementReviewPolicy } from './campaign-publishing-policy'
 import { hasLaunchCampaignBonuses } from './campaign-launch'
 import type { CreatorPayment } from '@/components/creator/types'
 
@@ -39,6 +40,7 @@ export function bonusPaymentStatus(payment: BonusPayment) {
 export function reviewAudienceBonuses(
   post: ApprovedBonusPost & { creatorProfileId: string; status: string; sprintId?: string | null; sprintTerms?: import('./sprints').SprintTerms | null },
   payments: readonly (BonusPayment & { creatorProfileId: string })[],
+  evidence?: AudienceBonusEvidence,
 ): BonusTarget[] {
   if (!hasLaunchCampaignBonuses(post) || post.status === 'rejected' || (post.approvedAmountCents ?? 0) <= 0) return []
   const creatorPayments = payments.filter(payment => payment.creatorProfileId === post.creatorProfileId)
@@ -46,5 +48,8 @@ export function reviewAudienceBonuses(
   if (creatorPayments.some(payment => payment.bonusKey?.startsWith(`audience:${post.id}:`))) return []
   if (creatorPayments.filter(payment => payment.bonusKey?.startsWith('audience:') && payment.status !== 'cancelled').length >= AUDIENCE_BONUS_MAX_CLAIMS) return []
   const committed = payments.filter(payment => payment.bonusSprintId === post.sprintId && payment.status !== 'cancelled').reduce((sum, payment) => sum + payment.amountCents, 0)
-  return campaignBonusTargets([post], false, new Map()).filter(target => target.subject === `audience:${post.id}` && target.cents <= (post.sprintTerms?.bonusBudgetCents ?? 0) - committed)
+  const replacement = usesReplacementReviewPolicy(post.sprintTerms)
+    ? evidence ?? { viewerRatio: null, bioVerified: false }
+    : undefined
+  return campaignBonusTargets([post], false, new Map(), post.creatorProfileId, () => replacement).filter(target => target.subject === `audience:${post.id}` && target.cents <= (post.sprintTerms?.bonusBudgetCents ?? 0) - committed)
 }

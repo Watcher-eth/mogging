@@ -5,8 +5,8 @@ export type PaywallExposure = {
   unit: string
   arm: 'control' | 'treatment'
   surface: PaywallSurface
-  kind: 'length' | 'price' | 'onboarding'
-  focus?: 'entry'
+  kind: 'length' | 'price' | 'onboarding' | 'value'
+  focus?: 'entry' | 'scan_value' | 'mobile_story' | 'desktop_ethnicity'
   endsAt: number
   minimumPerArm: number
 }

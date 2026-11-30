@@ -11,10 +11,10 @@ export const resources = {
       "nav.analysis": "Analysis",
       "nav.leaderboard": "Leaderboard",
       "nav.battle": "Battle",
-      "landing.title": "Ascend to your true potential.",
+      "landing.title": "Your face. Your potential",
       "landing.description": "Better skin. A stronger look. More confidence. Discover what’s holding your looks back—and start ascending with a Mogging evaluation and a Protocol built for you.",
       "landing.tagline": "Your face. Your potential.",
-      "landing.download": "Download for iPhone",
+      "landing.download": "Download iPhone",
       "landing.get": "Get Mogging",
       "landing.availability": "Available on the App Store · In-app purchases",
       "landing.browser": "Prefer your browser? Start an analysis",
@@ -35,7 +35,7 @@ export const resources = {
       "faq.public.question": "Are my photos and reports public?",
       "faq.public.answer": "No. Your photos and reports are private. You can export an image of your own report when you choose.",
       "faq.devices.question": "Can I use Mogging without an iPhone?",
-      "faq.devices.answer": "You can start a paid facial analysis in your browser. The mobile app is available for iPhone, with an Android app coming soon.",
+      "faq.devices.answer": "Yes. Use the full Mogging app in your browser, or download it for iPhone or Android.",
       "stats.categories": "Detailed categories",
       "stats.metrics": "Feature metrics",
       "stats.anchors": "Facial anchors mapped",
@@ -350,7 +350,9 @@ export const resources = {
       "membership.unlockReport": "Unlock my report",
       "membership.examplePreview": "Example report preview",
       "membership.exampleNote": "Your own evaluation is generated after payment.",
-      "membership.annualSavings": "Save {{percent}}%"
+      "membership.annualSavings": "Save {{percent}}%",
+      "faq.cancel.question": "Can I cancel my subscription?",
+      "faq.cancel.answer": "You can cancel anytime in Settings. If you subscribed through the App Store, cancel in Apple Settings. You’ll keep access through your current billing period, and your subscription won’t renew on the next billing date."
     }
   },
   "de": {
@@ -388,7 +390,7 @@ export const resources = {
       "faq.public.question": "Sind meine Fotos und Berichte öffentlich?",
       "faq.public.answer": "Nein. Deine Fotos und Berichte sind privat. Du kannst auf Wunsch ein Bild deines eigenen Berichts exportieren.",
       "faq.devices.question": "Kann ich Mogging auch ohne iPhone nutzen?",
-      "faq.devices.answer": "Du kannst eine kostenpflichtige Gesichtsanalyse im Browser starten. Die App ist für iPhone verfügbar; eine Android-Version folgt.",
+      "faq.devices.answer": "Ja. Du kannst die vollständige Mogging-App im Browser nutzen oder sie für iPhone oder Android herunterladen.",
       "stats.categories": "Detaillierte Kategorien",
       "stats.metrics": "Gesichtsmerkmale",
       "stats.anchors": "Erfasste Gesichtspunkte",
@@ -703,7 +705,9 @@ export const resources = {
       "membership.unlockReport": "Meinen Bericht freischalten",
       "membership.examplePreview": "Beispielbericht als Vorschau",
       "membership.exampleNote": "Deine eigene Analyse wird nach der Zahlung erstellt.",
-      "membership.annualSavings": "{{percent}}% sparen"
+      "membership.annualSavings": "{{percent}}% sparen",
+      "faq.cancel.question": "Kann ich mein Abonnement kündigen?",
+      "faq.cancel.answer": "Du kannst jederzeit in den Einstellungen kündigen. Wenn du dein Abonnement über den App Store abgeschlossen hast, kündige es in den Apple-Einstellungen. Dein Zugang bleibt bis zum Ende des laufenden Abrechnungszeitraums bestehen und dein Abonnement verlängert sich am nächsten Abrechnungstermin nicht."
     }
   },
   "es": {
@@ -741,7 +745,7 @@ export const resources = {
       "faq.public.question": "¿Mis fotos e informes son públicos?",
       "faq.public.answer": "No. Tus fotos e informes son privados. Puedes exportar una imagen de tu propio informe cuando quieras.",
       "faq.devices.question": "¿Puedo usar Mogging sin un iPhone?",
-      "faq.devices.answer": "Puedes iniciar un análisis facial de pago en el navegador. La app está disponible para iPhone y próximamente llegará a Android.",
+      "faq.devices.answer": "Sí. Puedes usar la app completa de Mogging en tu navegador o descargarla para iPhone o Android.",
       "stats.categories": "Categorías detalladas",
       "stats.metrics": "Métricas de rasgos",
       "stats.anchors": "Puntos faciales identificados",
@@ -1056,7 +1060,9 @@ export const resources = {
       "membership.unlockReport": "Desbloquear mi informe",
       "membership.examplePreview": "Vista previa de un informe de ejemplo",
       "membership.exampleNote": "Tu propia evaluación se genera después del pago.",
-      "membership.annualSavings": "Ahorra un {{percent}}%"
+      "membership.annualSavings": "Ahorra un {{percent}}%",
+      "faq.cancel.question": "¿Puedo cancelar mi suscripción?",
+      "faq.cancel.answer": "Puedes cancelarla en cualquier momento desde Ajustes. Si te suscribiste en el App Store, cancélala desde los ajustes de Apple. Mantendrás el acceso hasta el final del periodo de facturación actual y tu suscripción no se renovará en la próxima fecha de facturación."
     }
   },
   "fr": {
@@ -1094,7 +1100,7 @@ export const resources = {
       "faq.public.question": "Mes photos et rapports sont-ils publics ?",
       "faq.public.answer": "Non. Vos photos et rapports sont privés. Vous pouvez exporter une image de votre propre rapport quand vous le souhaitez.",
       "faq.devices.question": "Puis-je utiliser Mogging sans iPhone ?",
-      "faq.devices.answer": "Tu peux lancer une analyse du visage payante dans ton navigateur. L’app est disponible sur iPhone ; une version Android arrive prochainement.",
+      "faq.devices.answer": "Oui. Tu peux utiliser l’app Mogging complète dans ton navigateur ou la télécharger pour iPhone ou Android.",
       "stats.categories": "Catégories détaillées",
       "stats.metrics": "Mesures des traits",
       "stats.anchors": "Repères du visage identifiés",
@@ -1409,7 +1415,9 @@ export const resources = {
       "membership.unlockReport": "Débloquer mon rapport",
       "membership.examplePreview": "Aperçu d’un exemple de rapport",
       "membership.exampleNote": "Ta propre évaluation est générée après le paiement.",
-      "membership.annualSavings": "Économisez {{percent}}%"
+      "membership.annualSavings": "Économisez {{percent}}%",
+      "faq.cancel.question": "Puis-je résilier mon abonnement ?",
+      "faq.cancel.answer": "Tu peux résilier à tout moment dans les réglages. Si tu t’es abonné via l’App Store, passe par les réglages Apple. Tu gardes ton accès jusqu’à la fin de la période de facturation en cours et ton abonnement ne se renouvelle pas à la prochaine échéance."
     }
   },
   "zh-Hans": {
@@ -1447,7 +1455,7 @@ export const resources = {
       "faq.public.question": "我的照片和报告会公开吗？",
       "faq.public.answer": "不会。你的照片和报告都是私密的。你可以自行选择导出个人报告的图片。",
       "faq.devices.question": "没有 iPhone 也能使用 Mogging 吗？",
-      "faq.devices.answer": "你可以在浏览器中进行付费面部分析。移动 App 目前支持 iPhone，Android 版即将推出。",
+      "faq.devices.answer": "可以。你可以在浏览器中使用完整的 Mogging 应用，也可以下载 iPhone 或 Android 版。",
       "stats.categories": "详细类别",
       "stats.metrics": "特征指标",
       "stats.anchors": "已定位面部关键点",
@@ -1762,7 +1770,9 @@ export const resources = {
       "membership.unlockReport": "解锁我的报告",
       "membership.examplePreview": "示例报告预览",
       "membership.exampleNote": "付款后将生成你本人的评估。",
-      "membership.annualSavings": "节省 {{percent}}%"
+      "membership.annualSavings": "节省 {{percent}}%",
+      "faq.cancel.question": "我可以取消订阅吗？",
+      "faq.cancel.answer": "你可以随时在设置中取消订阅。如果你通过 App Store 订阅，请在 Apple 设置中取消。当前计费周期内仍可继续使用，订阅不会在下一个扣费日续订。"
     }
   },
   "de-CH": {
@@ -1800,7 +1810,7 @@ export const resources = {
       "faq.public.question": "Sind meine Fotos und Berichte öffentlich?",
       "faq.public.answer": "Nein. Deine Fotos und Berichte sind privat. Du kannst auf Wunsch ein Bild deines eigenen Berichts exportieren.",
       "faq.devices.question": "Kann ich Mogging auch ohne iPhone nutzen?",
-      "faq.devices.answer": "Du kannst eine kostenpflichtige Gesichtsanalyse im Browser starten. Die App ist für iPhone verfügbar; eine Android-Version folgt.",
+      "faq.devices.answer": "Ja. Du kannst die vollständige Mogging-App im Browser nutzen oder sie für iPhone oder Android herunterladen.",
       "stats.categories": "Detaillierte Kategorien",
       "stats.metrics": "Gesichtsmerkmale",
       "stats.anchors": "Erfasste Gesichtspunkte",
@@ -2115,7 +2125,9 @@ export const resources = {
       "membership.unlockReport": "Meinen Bericht freischalten",
       "membership.examplePreview": "Beispielbericht als Vorschau",
       "membership.exampleNote": "Deine eigene Analyse wird nach der Zahlung erstellt.",
-      "membership.annualSavings": "{{percent}}% sparen"
+      "membership.annualSavings": "{{percent}}% sparen",
+      "faq.cancel.question": "Kann ich mein Abonnement kündigen?",
+      "faq.cancel.answer": "Du kannst jederzeit in den Einstellungen kündigen. Wenn du dein Abonnement über den App Store abgeschlossen hast, kündige es in den Apple-Einstellungen. Dein Zugang bleibt bis zum Ende des laufenden Abrechnungszeitraums bestehen und dein Abonnement verlängert sich am nächsten Abrechnungstermin nicht."
     }
   },
   "es-419": {
@@ -2153,7 +2165,7 @@ export const resources = {
       "faq.public.question": "¿Mis fotos e informes son públicos?",
       "faq.public.answer": "No. Tus fotos e informes son privados. Puedes exportar una imagen de tu propio informe cuando quieras.",
       "faq.devices.question": "¿Puedo usar Mogging sin un iPhone?",
-      "faq.devices.answer": "Puedes iniciar un análisis facial de pago en el navegador. La app está disponible para iPhone y próximamente llegará a Android.",
+      "faq.devices.answer": "Sí. Puedes usar la app completa de Mogging en tu navegador o descargarla para iPhone o Android.",
       "stats.categories": "Categorías detalladas",
       "stats.metrics": "Métricas de rasgos",
       "stats.anchors": "Puntos faciales identificados",
@@ -2468,7 +2480,9 @@ export const resources = {
       "membership.unlockReport": "Desbloquear mi informe",
       "membership.examplePreview": "Vista previa de un informe de ejemplo",
       "membership.exampleNote": "Tu propia evaluación se genera después del pago.",
-      "membership.annualSavings": "Ahorra un {{percent}}%"
+      "membership.annualSavings": "Ahorra un {{percent}}%",
+      "faq.cancel.question": "¿Puedo cancelar mi suscripción?",
+      "faq.cancel.answer": "Puedes cancelarla en cualquier momento desde Ajustes. Si te suscribiste en el App Store, cancélala desde los ajustes de Apple. Mantendrás el acceso hasta el final del periodo de facturación actual y tu suscripción no se renovará en la próxima fecha de facturación."
     }
   },
   "de-AT": {
@@ -2506,7 +2520,7 @@ export const resources = {
       "faq.public.question": "Sind meine Fotos und Berichte öffentlich?",
       "faq.public.answer": "Nein. Deine Fotos und Berichte sind privat. Du kannst auf Wunsch ein Bild deines eigenen Berichts exportieren.",
       "faq.devices.question": "Kann ich Mogging auch ohne iPhone nutzen?",
-      "faq.devices.answer": "Du kannst eine kostenpflichtige Gesichtsanalyse im Browser starten. Die App ist für iPhone verfügbar; eine Android-Version folgt.",
+      "faq.devices.answer": "Ja. Du kannst die vollständige Mogging-App im Browser nutzen oder sie für iPhone oder Android herunterladen.",
       "stats.categories": "Detaillierte Kategorien",
       "stats.metrics": "Gesichtsmerkmale",
       "stats.anchors": "Erfasste Gesichtspunkte",
@@ -2821,7 +2835,9 @@ export const resources = {
       "membership.unlockReport": "Meinen Bericht freischalten",
       "membership.examplePreview": "Beispielbericht als Vorschau",
       "membership.exampleNote": "Deine eigene Analyse wird nach der Zahlung erstellt.",
-      "membership.annualSavings": "{{percent}}% sparen"
+      "membership.annualSavings": "{{percent}}% sparen",
+      "faq.cancel.question": "Kann ich mein Abonnement kündigen?",
+      "faq.cancel.answer": "Du kannst jederzeit in den Einstellungen kündigen. Wenn du dein Abonnement über den App Store abgeschlossen hast, kündige es in den Apple-Einstellungen. Dein Zugang bleibt bis zum Ende des laufenden Abrechnungszeitraums bestehen und dein Abonnement verlängert sich am nächsten Abrechnungstermin nicht."
     }
   }
 } as const

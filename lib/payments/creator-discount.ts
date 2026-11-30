@@ -56,9 +56,7 @@ export async function getWebCreatorCoupon() {
     && Object.values(webAnalysisStripeProducts).every(product => coupon.applies_to?.products.includes(product)) ? coupon : null
 }
 
-export async function getWebCreatorOffer(req: NextApiRequest, userId: string | null, installId?: string) {
-  const attribution = await resolveCheckoutCreator(req, userId, userId ? installId : undefined)
-  if (!attribution) return null
+export async function getWebCreatorOfferIdentity(trackingLinkId: string) {
   const { creatorProfiles, creatorSocialAccounts, creatorTrackingLinks } = schema
   const [creator] = await db.select({
     name: creatorSocialAccounts.displayName, handle: creatorSocialAccounts.handle,
@@ -66,16 +64,24 @@ export async function getWebCreatorOffer(req: NextApiRequest, userId: string | n
   }).from(creatorTrackingLinks)
     .innerJoin(creatorSocialAccounts, eq(creatorTrackingLinks.socialAccountId, creatorSocialAccounts.id))
     .innerJoin(creatorProfiles, eq(creatorSocialAccounts.creatorProfileId, creatorProfiles.id))
-    .where(and(eq(creatorTrackingLinks.id, attribution.trackingLinkId), eq(creatorTrackingLinks.isActive, true)))
+    .where(and(eq(creatorTrackingLinks.id, trackingLinkId), eq(creatorTrackingLinks.isActive, true)))
+  if (!creator) return null
+  return {
+    name: creator.name?.trim() || creator.handle?.trim() || creator.profileName,
+    avatarUrl: creator.avatarUrl?.startsWith('https://') ? creator.avatarUrl : null,
+    percent: WEB_ANALYSIS_CREATOR_PERCENT,
+  }
+}
+
+export async function getWebCreatorOffer(req: NextApiRequest, userId: string | null, installId?: string) {
+  const attribution = await resolveCheckoutCreator(req, userId, userId ? installId : undefined)
+  if (!attribution) return null
+  const creator = await getWebCreatorOfferIdentity(attribution.trackingLinkId)
   if (!creator || (userId && !await isFirstSubscriptionEligible(userId))) return null
   const [coupon, customer] = await Promise.all([
     getWebCreatorCoupon(),
     userId ? findCreatorStripeCustomer(userId) : null,
   ])
   if (!coupon || (customer && await hasStripeSubscriptionHistory(customer))) return null
-  return {
-    name: creator.name?.trim() || creator.handle?.trim() || creator.profileName,
-    avatarUrl: creator.avatarUrl?.startsWith('https://') ? creator.avatarUrl : null,
-    percent: WEB_ANALYSIS_CREATOR_PERCENT,
-  }
+  return creator
 }

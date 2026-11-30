@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { conservativeScore, displayRating, initialSkillRating } from '@/lib/ratings/trueskill'
 import { db, schema } from '@/lib/db'
 
@@ -21,18 +21,14 @@ export async function setMemberVisibility(userId: string, isPublic: boolean) {
 }
 
 export async function getMemberLeaderboard(page: number, limit: number, { gender = 'all', viewerId, battle = false }: { gender?: 'all' | 'female' | 'male'; viewerId?: string; battle?: boolean } = {}) {
-  // An opt-in shares the display name and score. Only the legacy photo publication permits a portrait.
+  // Only explicit profile opt-ins share a display name and score; evaluation photos stay private.
   const webScore = sql`case when jsonb_typeof(${analyses.metrics}->'webReportV2'->'overallScore') = 'number'
     then (${analyses.metrics}->'webReportV2'->>'overallScore')::numeric end`
   const score = sql<number>`(case when ${webScore} between 0 and 10 then ${webScore}
     when ${analyses.pslScore} between 0 and 8 then ${analyses.pslScore} * 1.25 end)::real`.as('score')
-  const identity = sql`case when ${photos.userId} is null then 'photo:' || ${photos.id} else 'member:' || ${photos.userId} end`
-  const name = sql<string | null>`case when ${memberPublicProfiles.userId} is not null then ${users.name} else ${photos.name} end`.as('display_name')
-  const imageUrl = sql<string | null>`case when ${photos.isPublic} then ${photos.imageUrl} else (
-    select published.image_url from photos as published
-    where published.user_id = ${photos.userId} and published.photo_type = 'face' and published.is_public = true
-    order by published.created_at desc, published.id desc limit 1
-  ) end`.as('public_image')
+  const identity = photos.userId
+  const name = users.name
+  const imageUrl = sql<null>`null`.as('public_image')
   const rating = sql<number | null>`case when ${photos.isPublic} then coalesce(${photoRatings.displayRating}, ${displayRating(initialRating)})::integer end`.as('battle_rating')
   const strength = sql<number | null>`case when ${photos.isPublic} then coalesce(${photoRatings.conservativeScore}, ${conservativeScore(initialRating)})::real end`.as('battle_strength')
   const latest = db.selectDistinctOn([identity], { userId: photos.userId, photoId: photos.id, gender: photos.gender, score, name,
@@ -40,13 +36,12 @@ export async function getMemberLeaderboard(page: number, limit: number, { gender
     rating: battle ? rating : sql<number | null>`null`.as('battle_rating'),
     strength: battle ? strength : sql<number | null>`null`.as('battle_strength'),
   })
-    .from(photos).leftJoin(memberPublicProfiles, eq(memberPublicProfiles.userId, photos.userId))
+    .from(photos).innerJoin(memberPublicProfiles, eq(memberPublicProfiles.userId, photos.userId))
     .leftJoin(users, eq(users.id, photos.userId))
     .innerJoin(analyses, eq(analyses.photoId, photos.id))
     .$dynamic()
   if (battle) latest.leftJoin(photoRatings, eq(photoRatings.photoId, photos.id))
   const ranked = latest.where(and(eq(photos.photoType, 'face'), eq(analyses.status, 'complete'),
-      or(isNotNull(memberPublicProfiles.userId), eq(photos.isPublic, true)),
       sql`${analyses.metrics}->>'presentation' IS DISTINCT FROM 'face-study'`,
       viewerId ? sql`(${photos.userId} = ${viewerId} or exists (
         select 1 from referral_signups

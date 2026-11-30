@@ -76,3 +76,18 @@ test('a qualifying unsaved review includes the automatic bonus in the total and 
   expect(html).toContain('Additional to pay</dt><dd class="text-xl font-semibold tracking-tight">$40.00')
   expect(html).not.toContain('Added to balance')
 })
+
+test('shows a provisional milestone independently of the amount payable while reach awaits verification', () => {
+  const html = renderToStaticMarkup(<SubmissionPayoutSummary totalCents={null} payments={[]} pendingReach={{ estimateCents: 400 }} />)
+  expect(html).toContain('Estimated milestone total')
+  expect(html).toContain('$4.00')
+  expect(html).toContain('Awaiting verification')
+  expect(html).toContain('Enter the missing or unreadable counts')
+
+  const missing = renderToStaticMarkup(<SubmissionPayoutSummary totalCents={null} payments={[]} pendingReach={{ estimateCents: null }} />)
+  expect(missing).toContain('Awaiting analytics')
+
+  const confirmed = renderToStaticMarkup(<SubmissionPayoutSummary totalCents={340} payments={[]} />)
+  expect(confirmed).toContain('$3.40')
+  expect(confirmed).not.toContain('Awaiting verification')
+})

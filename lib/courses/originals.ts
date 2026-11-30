@@ -1,3 +1,54 @@
+// Generated from mogging-mobile/src/data/courses.ts by scripts/sync-original-courses.ts.
+const katePhotoBase = "https://cdn.shopify.com/s/files/1/0772/3129/2701/files/";
+
+export const kateToloCase = {
+  author: "Kate Tolo",
+  adaptation: "First-person adaptation by Mogging from Kate Tolo’s published account.",
+  protocol: "https://katetolo.com/protocol/",
+  article: "https://blueprint.bryanjohnson.com/blogs/news/kate-tolo-skin-protocol",
+  essay: "https://katetolo.substack.com/p/im-30-and-my-skin-age-is-21-heres",
+  study: "https://www.egms.de/static/en/journals/iprs/2023-12/iprs000177.shtml",
+  photos: katePhotoBase + "kate-tolo-skin-transformation-age-23-vs-30.webp?v=1784740031",
+  scan: katePhotoBase + "kate-tolo-visia-skin-age-analysis.webp?v=1784762945",
+  disclaimer: "Kate Tolo’s results are self-reported and reflect several changes made together. VISIA estimates visible skin features. This course is educational and is not medical advice.",
+  photoCredit: "Kate Tolo / Blueprint · April 2019 and June 2026",
+  scanCredit: "Kate Tolo / Blueprint · June 2023 VISIA baseline",
+} as const;
+
+export const kateProtocolPhotos = {
+  "tolo-acne": {
+    file: "kate-tolo-acne-progression-comparison.webp?v=1784765668",
+    caption: "Kate Tolo’s published close-ups of her cheek and jaw during acne flares.",
+  },
+  "tolo-uv": {
+    file: "kate-tolo-bryan-johnson-sun-protection.webp?v=1784765681",
+    caption: "Kate Tolo and Bryan Johnson demonstrate sun protection outdoors and in the car.",
+  },
+} as const;
+
+export function kateProtocolPhotoFor(id: string) {
+  const photo = kateProtocolPhotos[id as keyof typeof kateProtocolPhotos];
+  if (!photo) return undefined;
+  return { uri: katePhotoBase + photo.file, caption: photo.caption };
+}
+
+export const coursePortraitFrames = {
+  lighting: {
+    alt: ["Portrait lit from the side", "Portrait lit from the front", "Portrait lit from above"],
+    focus: [[67, 57, 24, 23], [50, 53, 54, 24], [50, 41, 57, 17]],
+  },
+  protection: {
+    alt: ["Woman in shade", "Woman wearing a sun hat and sunglasses", "Uncovered ears and neck"],
+    focus: [[50, 47, 76, 78], [50, 34, 76, 23], [50, 72, 69, 26]],
+  },
+  hair: {
+    alt: ["Natural center part", "Soft side part", "Hair swept back"],
+    focus: [[50, 28, 61, 30], [39, 32, 48, 30], [53, 25, 62, 24]],
+  },
+} as const;
+
+export type CoursePortrait = keyof typeof coursePortraitFrames;
+
 export type CourseLesson = {
   id: string;
   title: string;
@@ -16,6 +67,8 @@ export type CourseLesson = {
       | "trend"
       | "journal";
     afterSection: number;
+    values?: [string, string, string];
+    portrait?: CoursePortrait;
   };
   controls: [string, string, string];
   captions: [string, string, string];
@@ -25,11 +78,42 @@ export type CourseLesson = {
   correct: 0 | 1;
   explanation: string;
   source?: { title: string; url: string };
+  references?: { title: string; url: string }[];
+  practice?: string;
+  clip?: { file: string; title: string; description: string; silent?: true };
+
 };
+export const courseStudies = {
+  "capture-light": { file: "lighting", title: "One face, three lights", times: [0.6, 2.9, 5.2] },
+  "capture-position": { file: "camera-distance", title: "Same face, different camera setup", times: [0.6, 2.9, 5.2], credit: "Illustrative portrait and perspective simulation" },
+  "capture-expression": { file: "resting-pose", title: "Three places to release a pose", times: [0.6, 2.9, 5.2], credit: "Generated portrait with feature guides" },
+  "skin-foundation": { file: "routine", title: "Three jobs in a skin routine", times: [0.6, 2.9, 5.2] },
+  "skin-protect": { file: "protection", title: "Shade, clothing and exposed skin", times: [0.6, 2.9, 5.2] },
+  "skin-change": { file: "skin-check-in", title: "Keep the same area in view", times: [0.6, 2.9, 5.2], credit: "Generated portrait. No treatment outcome is simulated." },
+  "style-frame": { file: "frame-fit", title: "Inspect frame fit in three places", times: [0.6, 2.9, 5.2], credit: "Generated portrait with fit guides" },
+  "style-hair": { file: "hair", title: "How the part changes the frame", times: [0.6, 2.9, 5.2] },
+  "tolo-scan": { file: "cheek-tone", title: "How cheek tone changes in matched lighting", times: [0.6, 2.9], credit: "Generated demonstration. Kate Tolo’s original photos appear separately." },
+  "tolo-uv": { file: "sun-exposure", title: "See where exposure can reach", times: [0.6, 2.9, 5.2], credit: "Generated illustration. Visible light and shadows do not measure UV exposure." },
+  "tolo-procedures": { file: "skin-markers", title: "Fine lines, UV spots and brown spots", times: [0.6, 2.9, 5.2], credit: "Generated portrait with illustrative overlays. UV spots require appropriate imaging." },
+} as const;
+
+export type CourseStudy = (typeof courseStudies)[keyof typeof courseStudies] & { credit?: string };
+
+export function courseStudyFor(id: string): CourseStudy | undefined {
+  return courseStudies[id as keyof typeof courseStudies];
+}
+
+export function courseStudyPhase(times: readonly number[], time: number, duration = 8) {
+  const returnAt = times.length === 2 ? duration * .8 : (times[times.length - 1] + duration) / 2;
+  if (time >= returnAt) return 0;
+  return times.reduce((phase, mark, index) => index > 0 && time >= (mark + times[index - 1]) / 2 ? index : phase, 0);
+}
+
 export type Course = {
   id: string;
   title: string;
   subtitle: string;
+  category: string;
   publishedAt: string;
 
   lessons: CourseLesson[];
@@ -37,7 +121,379 @@ export type Course = {
 
 export const courses: Course[] = [
   {
+    "id": "kate-tolo",
+    "category": "Skin care",
+    "publishedAt": "2026-11-27T00:00:00Z",
+    "title": "How to DeAge your Skin",
+    "subtitle": "Follow Kate Tolo’s five-step skin protocol, from treating persistent acne to the VISIA results she reported at 27 and 30.",
+    "lessons": [
+      {
+        "id": "tolo-scan",
+        "title": "How I got a skin-age reading of 21",
+        "minutes": 5,
+        "intro": "I was 30 when VISIA estimated my skin age at 21. My earliest scan showed 26 when I was 27. Those two numbers are the starting point for understanding what changed.",
+        "guide": {
+          "title": "Compare my VISIA readings",
+          "kind": "timeline",
+          "values": [
+            "26",
+            "21",
+            "9"
+          ],
+          "afterSection": 0
+        },
+        "controls": [
+          "Age 27",
+          "Age 30",
+          "Nine-year gap"
+        ],
+        "captions": [
+          "My earliest published scan was taken June 23, 2023. It estimated a skin age of 26.",
+          "I later reported a reading of 21 at age 30, five points below my baseline.",
+          "At follow-up, my reported reading was nine years below my chronological age."
+        ],
+        "sections": [
+          {
+            "title": "The starting line I can document",
+            "body": "My April 2019 photo shows my skin at 23. My earliest available scan is from June 2023, at 27. I shared another photo from June 2026, at 30. The photos tell the visible story, and the scans give me a separate way to compare the readings. I have no VISIA value for the 2019 photo."
+          },
+          {
+            "title": "What went into my number",
+            "body": "The camera uses visible, polarized and UV light. It tracks eight features: general spots, wrinkles, texture, pores, UV spots, brown spots, red areas and porphyrins, which are compounds associated with bacteria. The age estimate summarizes what this imaging method sees. Collagen, elasticity and bone structure fall outside that measurement."
+          },
+          {
+            "title": "The two comparisons I make",
+            "body": "My scan reading went from 26 to 21. The nine-year gap comes from comparing that last reading with my chronological age of 30. Several parts of my routine changed in the same period, so my published result gives the combined picture without assigning a share of it to any one change."
+          }
+        ],
+        "question": "How much did my reported VISIA estimate change between scans?",
+        "answers": [
+          "Five points, from 26 to 21",
+          "Nine points, from 30 to 21"
+        ],
+        "correct": 0,
+        "explanation": "The two scans gave readings of 26 and 21. The gap of nine years compares the follow-up reading with my age of 30.",
+        "practice": "Use my baseline scan and the three readings above. Write down the change between scans and the age gap at follow-up. Then name one thing you care about that VISIA can track and one that needs another measurement.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Henseler · Reproducibility of VISIA measurements",
+            "url": kateToloCase.study
+          }
+        ],
+        "clip": {
+          "file": "skin-age",
+          "title": "26, 21 and the nine-year gap",
+          "description": "A silent, captioned comparison of the two reported VISIA scores.",
+          "silent": true
+        }
+      },
+      {
+        "id": "tolo-acne",
+        "title": "Step 1 · Why I took my acne seriously",
+        "minutes": 5,
+        "intro": "I lived with acne for years. When I finally treated it as a medical condition, the change felt transformative. That experience is why acne comes before wrinkle scores in my protocol.",
+        "guide": {
+          "title": "Separate the problems I started with",
+          "kind": "timeline",
+          "afterSection": 0
+        },
+        "controls": [
+          "Active breakouts",
+          "Marks left behind",
+          "Treatment review"
+        ],
+        "captions": [
+          "My published close-ups show inflamed spots along my cheek and jaw.",
+          "Marks can remain after an individual breakout settles. Record them separately.",
+          "I reported low-dose isotretinoin under physician supervision. The appropriate treatment depends on the diagnosis."
+        ],
+        "sections": [
+          {
+            "title": "The problem I had put up with for years",
+            "body": "I had struggled with acne for years and kept underestimating how much it mattered to me. The cheek and jaw close-ups I published alongside the protocol show the inflamed breakouts I’d been dealing with. Faced with recurring breakouts, the first thing I wanted to improve was the active acne."
+          },
+          {
+            "title": "What I tried and how it felt",
+            "body": "I took low-dose oral isotretinoin, which I referred to as Accutane, with my physician overseeing treatment. In my write-up I described the change as life-changing. I put this first because another person’s starting point could be acne, rosacea, eczema or something else entirely. The diagnosis determines which treatment conversation to have."
+          },
+          {
+            "title": "Research note · Who isotretinoin is for",
+            "body": "The American Academy of Dermatology guideline recommends oral isotretinoin for acne that is severe, causes scarring or significant distress, or persists despite standard therapy. A clinician can choose among treatment options and explain monitoring, side effects and pregnancy precautions."
+          }
+        ],
+        "question": "What did I put first in my published process?",
+        "answers": [
+          "Improving my age estimate with a cosmetic treatment",
+          "Getting care for the skin condition I’d been struggling with"
+        ],
+        "correct": 1,
+        "explanation": "Persistent acne was the issue I addressed with my physician. I put treatment of active conditions first in my framework.",
+        "practice": "Make a short note for a clinician. Record when the breakouts began, where they recur, whether they hurt or scar, and which treatments you’ve already tried. Log new inflamed spots separately from existing marks.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Reynolds et al. · American Academy of Dermatology acne guideline",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/38300170/"
+          }
+        ]
+      },
+      {
+        "id": "tolo-uv",
+        "title": "Step 2 · What I changed day to day",
+        "minutes": 5,
+        "intro": "A few years before I published my result, I was eating McDonald’s daily and doing very little specifically for my skin. Working with Bryan Johnson changed how I approached sleep, food, exercise and sun exposure.",
+        "guide": {
+          "title": "Audit the protection I use",
+          "kind": "timeline",
+          "afterSection": 0
+        },
+        "controls": [
+          "Outside",
+          "In the car",
+          "Daily routine"
+        ],
+        "captions": [
+          "My protocol photos show a wide-brimmed hat, face covering and UV umbrella.",
+          "I shared photos of covering up in the car and listed window tint as an option.",
+          "My baseline list includes gentle cleansing and moisturizing. Red light was also part of my personal routine."
+        ],
+        "sections": [
+          {
+            "title": "The UV protection you can see in my photos",
+            "body": "I take sun protection into situations that are easy to overlook. I wrote about wearing sunscreen and using hats, face coverings and a UV umbrella outdoors. I also included a photo of wearing a hat, sunglasses and a face covering in the car. In my framework, protecting skin from future exposure is a basic step even when a scan already shows UV spots."
+          },
+          {
+            "title": "What else changed at the same time",
+            "body": "I improved my sleep, nutrition and exercise, and I included cleansing, moisturizing and red light in my own baseline. My longer list also includes things I tried or used alongside those changes, such as collagen peptides, hyaluronic acid and vitamin C. Some products in the list came from Blueprint, the business I’m part of. My result came from a period with many overlapping changes, so I can’t give those products individual credit."
+          },
+          {
+            "title": "Research note · Why prioritize sun protection",
+            "body": "In a randomized Australian trial, people assigned to daily sunscreen had 24% less measured progression of skin aging over about 4½ years than those allowed to use it at their discretion. The researchers graded skin impressions from the back of the hand. That study gives independent evidence for regular sunscreen use, with a different endpoint from my facial scan."
+          }
+        ],
+        "question": "Which result gives independent evidence for everyday sunscreen?",
+        "answers": [
+          "The randomized daily-use trial",
+          "My personal VISIA score after several changes"
+        ],
+        "correct": 0,
+        "explanation": "The trial compared sunscreen-use patterns directly. My protocol included sun protection alongside many other changes.",
+        "practice": "List where you actually get sun in a typical week. Pick one recurring exposure you currently miss and plan the protection you’ll have on hand there. Save your plan beside your baseline routine.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Hughes et al. · Randomized sunscreen and skin aging trial",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/23732711/"
+          }
+        ]
+      },
+      {
+        "id": "tolo-retinoids",
+        "title": "Step 3 · How I read a baseline scan",
+        "minutes": 5,
+        "intro": "I’d get a VISIA scan before picking the next treatment. Photograph the report while you’re there. The individual measurements are what I’d use to work out which question to take to a clinician.",
+        "guide": {
+          "title": "Read my example scorecard",
+          "kind": "timeline",
+          "values": ["28th", "19th", "12th"],
+          "afterSection": 1
+        },
+        "controls": [
+          "Brown spots",
+          "Wrinkles",
+          "UV spots"
+        ],
+        "captions": [
+          "28th percentile in my worked example. Ask what is causing the brown spots.",
+          "19th percentile in the example. The next question is what kind of lines the scan is detecting.",
+          "12th percentile in the example. Review ongoing UV exposure and protection."
+        ],
+        "sections": [
+          {
+            "title": "Save the feature report",
+            "body": "When I explain how to start, I suggest finding a clinic with VISIA and keeping a photo of the results. Write down the date and save both the overall estimate and the feature table. At follow-up you’ll want the exact labels used for texture, redness or spots, especially if the overall number moves in a different direction."
+          },
+          {
+            "title": "Use my example without mistaking it for my scan",
+            "body": "In the example I published, red areas came in at the 98th percentile, porphyrins at the 90th, pores at the 88th and texture at the 76th. Brown spots were at the 28th, wrinkles at the 19th and UV spots at the 12th. I made that example to show how a report can reveal several distinct questions even when some features score well. A percentile ranks a feature against the device’s comparison group. Take the other example from my essay. A red-area reading of 55 puts that feature at the 55th percentile for the device’s comparison group, close to the middle."
+          },
+          {
+            "title": "How I get from a number to a question",
+            "body": "I’d take the feature to a clinician and ask what could be causing it. Brown spots and red areas can each have several causes. The scan helps point out what to examine, while an examination can tell you whether the finding needs treatment, monitoring or a different kind of assessment."
+          }
+        ],
+        "question": "In my worked example, what does the 12 beside UV spots represent?",
+        "answers": [
+          "A 12th-percentile result for UV spots",
+          "Twelve percent of the face damaged by UV"
+        ],
+        "correct": 0,
+        "explanation": "It’s a relative rank for that feature. The device displays it separately from the measurements for brown spots or wrinkles.",
+        "practice": "Use the example tabs to choose one area to investigate. Write the exact feature, the percentile, what you notice in real life and the first question you’d ask at a visit. If you have a report, attach a photo.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Henseler · Reproducibility of VISIA measurements",
+            "url": kateToloCase.study
+          }
+        ]
+      },
+      {
+        "id": "tolo-procedures",
+        "title": "Step 4 · How I choose what to target",
+        "minutes": 5,
+        "intro": "I’ve used prescriptions, topicals and in-clinic procedures. When I explain how to pick one, I start with the specific skin concern and work back to the evidence for treating it.",
+        "guide": {
+          "title": "Match my examples to a specific concern",
+          "kind": "timeline",
+          "afterSection": 0
+        },
+        "controls": [
+          "Fine lines",
+          "UV exposure",
+          "Brown spots"
+        ],
+        "captions": [
+          "I used tretinoin and gave wrinkles as an example target. Ask whether the evidence fits your concern.",
+          "In my example, UV spots point back to the protection habits I use outdoors and in the car.",
+          "I named hydroquinone as a treatment to discuss for brown spots. The diagnosis comes first."
+        ],
+        "sections": [
+          {
+            "title": "My examples and the topicals I actually used",
+            "body": "I listed a BHA, niacinamide, azelaic acid and tretinoin among the things I’ve used. In my example scorecard, I matched a wrinkle concern to a discussion about tretinoin, UV damage to sun protection and brown spots to a discussion about hydroquinone. Hydroquinone appears as an example in the decision process. My published list of personal treatments includes tretinoin."
+          },
+          {
+            "title": "What I tried in clinic",
+            "body": "Across the period I’ve written about, I listed microneedling, IPL (BBL), Sculptra, a 1550-nm laser, Sofwave and a 595-nm pulsed dye laser. I reported reaching the scan result before trying Botox and filler for facial balancing. My write-up records what I used across the period. It gives no session-by-session feature scores, so I can’t put a percentage of my improvement on any device."
+          },
+          {
+            "title": "Research note · Match the study to the diagnosis",
+            "body": "A two-year controlled trial of topical tretinoin measured facial photodamage. A separate randomized split-face study compared pulsed dye laser and IPL in patients with diagnosed rosacea, tracking redness and visible vessels. Those designs tell you which outcomes were studied and who was studied. Ask a clinician how closely the participants and outcomes match your concern, plus what downtime and side effects to expect."
+          }
+        ],
+        "question": "What can I conclude about the device that contributed most to my VISIA change?",
+        "answers": [
+          "The most recent device deserves the largest share",
+          "My published readings cannot isolate a device’s contribution"
+        ],
+        "correct": 1,
+        "explanation": "I reported a combined result and a list of interventions. Choosing a device requires evidence for the specific condition you’re treating.",
+        "practice": "Build a one-line treatment brief using my process. Start with a concern and the diagnosis you want clarified. Ask what clinical evidence applies to your skin, which outcome to track and what tradeoff would make you choose a different option.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Kang et al. · Two-year controlled tretinoin study",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/16060712/"
+          },
+          {
+            "title": "Neuhaus et al. · Randomized split-face trial of pulsed dye laser and IPL",
+            "url": "https://pubmed.ncbi.nlm.nih.gov/19397667/"
+          }
+        ]
+      },
+      {
+        "id": "tolo-retest",
+        "title": "Step 5 · How I retest and decide what’s next",
+        "minutes": 5,
+        "intro": "I end the protocol by going back for another scan. My own comparison went from 26 to 21. For the next decision, I’d give just as much attention to the individual feature I set out to change.",
+        "guide": {
+          "title": "Build a follow-up you can use",
+          "kind": "timeline",
+          "afterSection": 0
+        },
+        "controls": [
+          "Save the before",
+          "Record the change",
+          "Compare the feature"
+        ],
+        "captions": [
+          "Save your dated report and the feature you’re following.",
+          "Record what you changed and when, alongside other changes and side effects.",
+          "Rescan under comparable conditions and bring the two feature reports to your review."
+        ],
+        "sections": [
+          {
+            "title": "Go back to the question you started with",
+            "body": "My suggestion is to rescan after trying a treatment. Start by reopening the report you saved at baseline. If your concern was brown spots, compare that feature and photos of the same area. Ask the clinic to reproduce the setup as closely as possible and ask your clinician when to expect a meaningful change."
+          },
+          {
+            "title": "What my own result can tell you",
+            "body": "My reported result is a comparison between two VISIA age estimates over three years. During that time I changed daily habits and used several treatments. I can point to the size of the change in the estimate while leaving the contribution of each intervention open. A dated record of what changed gives you a better chance of working that out in your own follow-up."
+          },
+          {
+            "title": "Use the result to make a decision",
+            "body": "Compare the chosen feature, whether you can see or feel a difference, and the burden of keeping up the treatment. If you can’t interpret the result, first check the capture conditions and what happened between visits. Take those details to the review before spending money on another product or procedure. I shared this process because I wanted people to have a way to evaluate what skincare marketing promises and make their own decisions with evidence."
+          }
+        ],
+        "question": "Your overall reading improves while your target feature is unchanged. What should guide the next review?",
+        "answers": [
+          "The overall number alone",
+          "The target feature, comparable photos and how you tolerated the plan"
+        ],
+        "correct": 1,
+        "explanation": "I use the retest to answer the question that led to treatment. The overall number and the target feature can move differently.",
+        "practice": "Write a baseline date, one feature, what you plan to change with your clinician and when to review it. Add one side effect or burden you’ll track. At the review, choose whether to continue, adjust the plan or gather a cleaner comparison.",
+        "references": [
+          {
+            "title": "Kate Tolo · Skin protocol and published images",
+            "url": kateToloCase.article
+          },
+          {
+            "title": "Kate Tolo · Original Substack essay",
+            "url": kateToloCase.essay
+          },
+          {
+            "title": "Henseler · Precision of standardized skin imaging",
+            "url": "https://www.egms.de/static/en/journals/iprs/2022-11/iprs000169.shtml"
+          },
+          {
+            "title": "Henseler · Reproducibility of VISIA measurements",
+            "url": kateToloCase.study
+          }
+        ]
+      }
+    ]
+  },
+  {
     id: "capture",
+    category: "Analysis",
     publishedAt: "2026-10-20T00:00:00Z",
     title: "The repeatable scan.",
     subtitle:
@@ -45,13 +501,17 @@ export const courses: Course[] = [
     lessons: [
       {
         id: "capture-light",
+        clip: { file: "cheek-study", title: "Watch light and surface detail change the read", description: "A captioned MogLabs cheek study. Follow the shadows, color and outline around the point of the cheek." },
+        practice: "Take two reference shots 30 seconds apart with the same expression. Turn just the light or turn your body and move the camera with it. Circle whichever cheek detail changes. Give that detail less weight in older photos with a mismatched setup.",
+        references: [{"title": "Henseler · Precision of standardized skin imaging", "url": "https://www.egms.de/static/en/journals/iprs/2022-11/iprs000169.shtml"}],
         guide: {
           title: "See what light changes",
           kind: "light",
+          portrait: "lighting",
           afterSection: 0,
         },
         title: "Find your light",
-        minutes: 4,
+        minutes: 5,
         intro:
           "A different light can look like a different result. Start with conditions you can repeat.",
         controls: ["Side light", "Front light", "Overhead"],
@@ -85,25 +545,27 @@ export const courses: Course[] = [
       },
       {
         id: "capture-position",
+        practice: "Use the same camera at about 30 cm and 1.5 m. Keep it level and use the same light. Crop the farther image to match the eye-to-eye width, then compare how wide the nose looks relative to the cheekbones. Note which distance you can reproduce for future check-ins.",
+        references: [{"title": "Ward et al. · Short-distance photographic distortion", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5876805/"}],
         guide: {
           title: "Find a neutral angle",
           kind: "position",
           afterSection: 1,
         },
         title: "Keep your position",
-        minutes: 4,
+        minutes: 5,
         intro:
           "Use the eye line as a guide, not a target to force your face into.",
         controls: ["Too close", "Eye level", "Tilted"],
         captions: [
-          "A close wide-angle camera can change proportions.",
-          "Eye-level framing keeps the view neutral.",
-          "Tilting changes the apparent eye line and jaw.",
+          "Watch the nose relative to the cheeks as the simulated center expands. A closer camera makes nearer features project larger.",
+          "Use the eye line and centerline to reset the comparison. Match eye-to-eye width when you crop.",
+          "The diagonal guide follows the tilt. Compare with the level view before attributing asymmetry to your face.",
         ],
         sections: [
           {
             title: "Start at eye level",
-            body: "Set the camera around the height of your eyes and look straight ahead. Keep the phone upright instead of pointing it up from your lap. A stable support or a short timer is useful if holding the phone makes your head follow your hand.\n\nGive the camera enough space to show your whole face. A very close view changes the relationship between features near the lens and features farther away. Moving closer for one scan and farther away for the next makes comparison harder, even if both images are clear.",
+            body: "Set the camera around eye height, look straight ahead, and use a stand or timer if holding the phone makes you tip your head. Record the distance from your face to the lens before you crop. A crop can make the face larger in the frame while preserving the perspective chosen at capture.\n\nWard and colleagues modeled facial projection at different distances. At 30 cm their model made the nose look roughly 30% wider relative to cheekbone width than in an orthographic view. At 1.5 m the modeled distortion was negligible by that comparison. Use the study as a reason to fix your setup. The loop reproduces the direction of the effect with an illustrative edit.",
           },
           {
             title: "Use the guide without posing",
@@ -125,13 +587,15 @@ export const courses: Course[] = [
       },
       {
         id: "capture-expression",
+        practice: "Take three neutral shots with a breath between them, then one with a tight jaw. Compare lip width and lower-face outline before picking your neutral reference. Note which feature moves when you tense.",
+        references: [{"title": "Henseler · Precision of standardized skin imaging", "url": "https://www.egms.de/static/en/journals/iprs/2022-11/iprs000169.shtml"}],
         guide: {
           title: "Relax, one area at a time",
           kind: "focus",
           afterSection: 1,
         },
         title: "Keep your expression neutral",
-        minutes: 4,
+        minutes: 5,
         intro:
           "The same relaxed expression makes your check-ins easier to compare.",
         controls: ["Jaw", "Eyes", "Shoulders"],
@@ -165,13 +629,15 @@ export const courses: Course[] = [
       },
       {
         id: "capture-baseline",
+        practice: "Record camera, distance, height, light direction and processing settings alongside your reference. Try recreating the setup from the note alone the next day and repair any ambiguous instruction.",
+        references: [{"title": "Henseler · Precision of standardized skin imaging", "url": "https://www.egms.de/static/en/journals/iprs/2022-11/iprs000169.shtml"}, {"title": "Ward et al. · Short-distance photographic distortion", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5876805/"}],
         guide: {
           title: "Your capture checklist",
           kind: "checklist",
           afterSection: 1,
         },
         title: "Save your baseline",
-        minutes: 4,
+        minutes: 5,
         intro:
           "Bring light, position and expression together into one setup you can repeat.",
         controls: ["Light", "Position", "Save"],
@@ -205,13 +671,15 @@ export const courses: Course[] = [
       },
       {
         id: "capture-trends",
+        practice: "Do three same-session captures before deciding what change to trust. If the movement between weeks is smaller than those repeat readings, treat the direction as uncertain and collect another comparable check-in.",
+        references: [{"title": "Henseler · Precision of standardized skin imaging", "url": "https://www.egms.de/static/en/journals/iprs/2022-11/iprs000169.shtml"}],
         guide: {
           title: "One point becomes a pattern",
           kind: "trend",
           afterSection: 1,
         },
         title: "Read a trend, not a verdict",
-        minutes: 4,
+        minutes: 5,
         intro: "One image is a starting point. Your history gives it context.",
         controls: ["Baseline", "Check-in", "Trend"],
         captions: [
@@ -246,6 +714,7 @@ export const courses: Course[] = [
   },
   {
     id: "skin",
+    category: "Skin care",
     publishedAt: "2026-10-20T00:00:00Z",
     title: "The everyday skin routine.",
     subtitle:
@@ -253,13 +722,15 @@ export const courses: Course[] = [
     lessons: [
       {
         id: "skin-foundation",
+        practice: "Choose a primary outcome and a burden measure. For acne, count newly inflamed lesions weekly and record irritation. A single age or texture score can hide improvement in one area and a setback elsewhere.",
+        references: [{"title": "Reynolds et al. · Acne clinical guideline", "url": "https://pubmed.ncbi.nlm.nih.gov/38300170/"}],
         guide: {
           title: "Give each step a job",
           kind: "routine",
           afterSection: 0,
         },
         title: "Start with a foundation",
-        minutes: 4,
+        minutes: 5,
         intro:
           "A short routine you can follow is more useful than a shelf full of products.",
         controls: ["Cleanse", "Moisturize", "Protect"],
@@ -297,9 +768,10 @@ export const courses: Course[] = [
       },
       {
         id: "skin-cleanse",
+        practice: "Log tightness five minutes after washing and visible residue at the same time. Change just the amount of cleanser or washing technique for several days. Keeping the rest stable helps isolate which step affects comfort.",
         guide: { title: "A gentler wash", kind: "routine", afterSection: 1 },
         title: "Cleanse without overdoing it",
-        minutes: 4,
+        minutes: 5,
         intro: "Start the routine with a gentle wash, then keep moisture in.",
         controls: ["Wet", "Cleanse", "Moisturize"],
         captions: [
@@ -336,13 +808,16 @@ export const courses: Course[] = [
       },
       {
         id: "skin-protect",
+        practice: "Use your actual routine as an exposure map. Identify one repeatedly uncovered zone and one time you end up outside longer than expected. Choose a repeatable fix for each before comparing SPF labels again.",
+        references: [{"title": "Hughes et al. · Randomized sunscreen trial", "url": "https://pubmed.ncbi.nlm.nih.gov/23732711/"}],
         guide: {
           title: "Protection, in layers",
           kind: "focus",
+          portrait: "protection",
           afterSection: 1,
         },
         title: "Make protection a daily step",
-        minutes: 4,
+        minutes: 5,
         intro: "Complete your daytime basics with a sun-protection plan.",
         controls: ["Shade", "Clothing", "Sunscreen"],
         captions: [
@@ -379,19 +854,21 @@ export const courses: Course[] = [
       },
       {
         id: "skin-change",
+        practice: "When evaluating an active, record meaningful dates, frequency, the first sign of benefit and the first sign of irritation. For photoaging evidence, see how the tretinoin trial compared a prescription cream with its vehicle over two years.",
+        references: [{"title": "Kang et al. · Two-year, vehicle-controlled tretinoin trial", "url": "https://pubmed.ncbi.nlm.nih.gov/16060712/"}],
         guide: {
           title: "One change at a time",
           kind: "timeline",
           afterSection: 1,
         },
         title: "Introduce one change",
-        minutes: 4,
+        minutes: 5,
         intro: "Make it easier to understand what agrees with your skin.",
         controls: ["Baseline", "One change", "Observe"],
         captions: [
-          "Note how your skin feels before changing products.",
-          "Introduce one product at a time, following its label.",
-          "Pause a product that causes irritation and seek advice when needed.",
+          "Choose one area you can find again. Save a photo and note comfort before the change.",
+          "Write down the product and the start date. Test new products as directed. The portrait stays the same.",
+          "Return to the same area and lighting. Record irritation and visible change separately.",
         ],
         sections: [
           {
@@ -400,11 +877,11 @@ export const courses: Course[] = [
           },
           {
             title: "Test tolerance before routine use",
-            body: "The American Academy of Dermatology suggests testing a new skin-care product on a small area before applying it widely. Follow its testing guidance and the product instructions, especially for products that are meant to be rinsed off.\n\nStop using a product if it causes a reaction, and seek appropriate advice for persistent or serious symptoms. The guide’s stages represent the decision process—your existing routine, one change, then observation—not a prediction of how quickly your skin will respond.",
+            body: "The American Academy of Dermatology outlines a small-area test for a new skincare product. It recommends an area such as the inner arm, with repeated applications over seven to ten days. Follow the product’s directions for how long it stays on, especially for rinse-off products. Keep prescription changes under your clinician’s instructions.\n\nIf itching, redness or swelling starts during testing, stop using the product. Persistent or serious symptoms warrant medical advice. The loop follows the same facial region for later observation, once you know whether the new product agrees with you.",
           },
           {
-            title: "Record enough to learn from it",
-            body: "Save the product name, start date, how often you used it, and whether your skin felt comfortable. Keep your capture setup consistent if you also take check-in photos. These notes are more useful than a long list of ingredients without dates.\n\nReview comfort and visible observations together. A small score movement is not a reason to push through pain or irritation, and a photo cannot tell you whether a treatment is appropriate for you.",
+            title: "Compare a spot you can find again",
+            body: "Choose a small region you can locate by a fixed landmark, such as the upper cheek beside the outer corner of your eye. Save an uncropped baseline with the reference region in view, then use the same room and camera at follow-up. Use the loop to see how the close-up relates back to the full portrait.\n\nWrite down changes you can see and changes you can feel in two separate fields. If your routine became uncomfortable before the region looked different, that timing matters. Bring both observations to a clinician if the concern persists.",
           },
         ],
         question: "Why change one product at a time?",
@@ -422,13 +899,15 @@ export const courses: Course[] = [
       },
       {
         id: "skin-track",
+        practice: "Retake the same target area under fixed lighting. Enter your observation before pulling up the older photo. This makes the target and conditions do more of the work than your memory of the last result.",
+        references: [{"title": "Henseler · Reproducibility of VISIA measurements", "url": "https://www.egms.de/static/en/journals/iprs/2023-12/iprs000177.shtml"}],
         guide: {
           title: "A check-in with context",
           kind: "journal",
           afterSection: 0,
         },
         title: "Make a useful check-in",
-        minutes: 4,
+        minutes: 5,
         intro: "Pair a consistent photo with what you actually notice.",
         controls: ["Photo", "Routine", "Review"],
         captions: [
@@ -467,6 +946,7 @@ export const courses: Course[] = [
   },
   {
     id: "style",
+    category: "Grooming",
     publishedAt: "2026-10-20T00:00:00Z",
     title: "Grooming, considered.",
     subtitle:
@@ -474,56 +954,60 @@ export const courses: Course[] = [
     lessons: [
       {
         id: "style-frame",
-        guide: { title: "Find your frame", kind: "focus", afterSection: 0 },
-        title: "Understand your frame",
-        minutes: 4,
+        practice: "Try two frame widths from the same camera distance and in the same light. Check whether the glasses slide, catch on the cheeks when smiling, or sit unevenly from the front. Save the dimensions of the pair that stays put.",
+        references: [{"title": "Canadian Association of Optometrists · Pupillary distance and lens fitting", "url": "https://opto.ca/eye-health-library/interpupillary-distance-pd"}],
+        guide: { title: "Inspect the fit", kind: "focus", afterSection: 0 },
+        title: "Find eyeglass frames that fit",
+        minutes: 5,
         intro:
-          "Your hair and grooming frame your features. Explore options without chasing a ranking.",
-        controls: ["Hair", "Brows", "Outline"],
+          "A frame can look right head-on and still slide, squeeze or touch your cheeks. Use three points on the same face to see where each fit problem starts.",
+        controls: ["Bridge", "Hinges", "Brow line"],
         captions: [
-          "Notice how hair frames your forehead and temples.",
-          "Use the eye line to understand your natural brow position.",
-          "Look at the whole outline instead of one isolated feature.",
+          "Check where the bridge actually makes contact. Look down and speak normally to see if the frame slips.",
+          "Follow the two hinges out toward the temples. Ask an optician to check pressure and adjustment here.",
+          "Compare the upper rim with the brow line. Smile normally and check whether the lower rim moves against your cheeks.",
         ],
         sections: [
           {
-            title: "Decide what you want to emphasize",
-            body: "Start with a preference you can describe: a softer outline, less height at the front, more visible brows, or hair that stays away from your eyes. These are styling choices, not rules about correcting your face.\n\nLook at the whole frame around your face before changing a single feature. Hair volume, a part, and facial hair can affect the visible outline. Use the guide to compare regions of the same photograph while keeping the person and lighting fixed.",
+            title: "Check contact before silhouette",
+            body: "Put on the glasses and wait long enough to see where they settle. Look down, turn your head, and smile as you normally would. Pay attention to whether the frame slips, presses at the temples or lifts on your cheeks. The loop moves from bridge to hinges to brow so you can locate each part before trying it on yourself.",
           },
           {
-            title: "Use a reference as a conversation",
-            body: "Choose a few references that share your hair texture and roughly the amount of hair or facial hair you have. Identify the element you like rather than asking for an exact copy of someone else’s appearance.\n\nTell a barber or stylist how much time you want to spend each day and which tools you already use. Ask what the choice looks like without studio lighting or a long styling session. That makes the plan easier to live with.",
+            title: "Compare two pairs at the same distance",
+            body: "Take a level photo from the same spot with each pair. Compare where the rims sit relative to your brows and how much of your eyes you can see. Then take a three-quarter photo to see where the temples meet the sides of your head. A close selfie can change the apparent relation between bridge and hinges, so keep the capture consistent.",
           },
           {
-            title: "Try a reversible adjustment",
-            body: "Before a major cut, try a different part, a small change in volume, or moving hair away from the face. Photograph the options under the same conditions if comparison helps you choose.\n\nNotice comfort, upkeep, and your own preference. A style does not need to raise a score to be a good choice for you. Keep the version you want to wear and can reasonably maintain.",
+            title: "Save the dimensions of a pair you wear",
+            body: "Many frames have lens width, bridge width and temple length printed inside the arm. Write down the numbers from a pair that stays comfortable through your day, and use them to narrow your next try-on. The measurements for placing prescription lenses come from where your eyes sit in the adjusted frame. An optician can check the optical centers and, for multifocals, the fitting height once the frame is sitting correctly.",
           },
         ],
-        question: "What should guide a styling choice?",
+        question: "What is a useful check after comparing the frames head-on?",
         answers: [
-          "Your preferences, hair, and upkeep",
-          "A promise to change your bone structure",
+          "Look down and smile to check for slipping or cheek contact",
+          "Choose entirely from how wide the frame looks in a selfie",
         ],
         correct: 0,
         explanation:
-          "Styling changes presentation. It does not alter facial bone structure.",
+          "Checking the fit in motion catches movement and contact a still photo can miss.",
       },
       {
         id: "style-hair",
+        practice: "Photograph one side of your normal part and one alternate direction. Repeat after hair has dried and after moving around for ten minutes. Choose the option based on shape you can reproduce and how it behaves over time.",
         guide: {
-          title: "Your haircut brief",
+          title: "See how the part changes the frame",
           kind: "journal",
+          portrait: "hair",
           afterSection: 1,
         },
         title: "Choose a haircut you can maintain",
-        minutes: 4,
+        minutes: 5,
         intro:
           "Translate the frame you noticed into a practical conversation with your barber.",
-        controls: ["Texture", "Reference", "Upkeep"],
+        controls: ["Center part", "Side part", "Swept back"],
         captions: [
-          "Start with your natural texture and growth pattern.",
-          "Bring a few examples, including views from the side.",
-          "Choose a finish you can recreate at home.",
+          "The center part brings hair down around both sides of the forehead. Check where your hair already falls.",
+          "A softer side part exposes one brow and shifts the visible weight of the hair.",
+          "Sweeping the hair back clears the forehead. Test whether the shape holds after your hair dries.",
         ],
         sections: [
           {
@@ -532,7 +1016,7 @@ export const courses: Course[] = [
           },
           {
             title: "Describe the everyday version",
-            body: "Decide how long you want to spend getting ready and whether you prefer a style that air-dries. Explain the environments it needs to work in, such as a helmet, exercise, or a workplace dress code.\n\nUse the haircut brief to prepare three parts of the conversation: your natural texture, a useful reference, and the upkeep you can manage. It is a prompt for your barber, not a simulation of how a haircut will look on you.",
+            body: "Decide how long you want to spend getting ready and whether you prefer a style that air-dries. Explain the environments it needs to work in, such as a helmet, exercise, or a workplace dress code.\n\nUse the three parting examples to choose what you want to show your barber. Bring your natural texture, a reference with the shape you want, and an honest estimate of how much styling time you can manage.",
           },
           {
             title: "Leave with clear maintenance steps",
@@ -550,13 +1034,15 @@ export const courses: Course[] = [
       },
       {
         id: "style-brows",
+        practice: "Try a washable pencil at the tail on one side and leave the other side as it is. Check both at conversational distance with your forehead relaxed. Wash it off and swap sides before committing to trimming or shaping.",
+        clip: {"file": "eyeliner-wing", "title": "See how a small eye-area change reads", "description": "A Creator Studio Qoves example. Follow the eyeliner line and keep the rest of the face as your visual reference."},
         guide: {
           title: "Keep the natural outline",
           kind: "focus",
           afterSection: 0,
         },
         title: "Keep the natural brow",
-        minutes: 4,
+        minutes: 5,
         intro:
           "A few restrained details can keep brows tidy without chasing a new shape.",
         controls: ["Observe", "Brush", "Keep"],
@@ -590,13 +1076,18 @@ export const courses: Course[] = [
       },
       {
         id: "style-groom",
+        practice: "Change one boundary at a time. For facial hair, take before and after photos at eye level and three-quarter view with the same camera distance. Check whether a choice that works from the front also follows the jaw in profile.",
+        references: [
+          { title: "Ward et al. · Short-distance photographic distortion", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5876805/" },
+          { title: "Daniel et al. · Randomized shaving-regimen study", url: "https://pubmed.ncbi.nlm.nih.gov/23652888/" },
+        ],
         guide: {
           title: "Three finishing touches",
           kind: "focus",
           afterSection: 1,
         },
         title: "Keep grooming intentional",
-        minutes: 4,
+        minutes: 5,
         intro:
           "Small, comfortable details can make a routine easier to maintain.",
         controls: ["Hair", "Brows", "Beard"],
@@ -618,6 +1109,10 @@ export const courses: Course[] = [
             title: "Build a small maintenance kit",
             body: "Keep only the tools you understand how to use and the products you tolerate. Put them together, clean them as directed, and replace worn parts according to the manufacturer’s guidance.\n\nTake a normal-distance photo of a result you like and make a short note of the tool or guard used. That gives your next grooming session a practical reference without requiring you to recreate a dramatic studio image.",
           },
+          {
+            title: "Separate closeness from comfort",
+            body: "If shaving triggers repeated bumps, track how many new bumps appear along your usual shave line and how long they last. A randomized study of 90 men with pseudofolliculitis barbae compared three shaving regimens. It found different patterns for ingrown hairs and other symptoms, so pick an outcome before deciding whether a closer shave is worth it. Bring the pattern and your routine to a dermatologist if the area stays inflamed or scars.",
+          },
         ],
         question: "Should a grooming step hurt?",
         answers: [
@@ -630,13 +1125,14 @@ export const courses: Course[] = [
       },
       {
         id: "style-routine",
+        practice: "Time the routine on an ordinary day. Keep the two changes you can verify in a matched photo or repeatable comfort check. Defer steps that add time without an observable effect.",
         guide: {
           title: "Make room for one habit",
           kind: "timeline",
           afterSection: 1,
         },
         title: "Make it your routine",
-        minutes: 4,
+        minutes: 5,
         intro: "Choose one small action you can carry into the coming week.",
         controls: ["Choose", "Repeat", "Reflect"],
         captions: [

@@ -19,7 +19,7 @@ const client = postgres(url ?? 'postgres://test@127.0.0.1:1/unused', { max: 3, p
 mock.module('@/lib/db', () => ({ db: drizzle(client, { schema }), schema }))
 mock.module('@/lib/env', () => ({ env: { CREATOR_ACCOUNT_REQUIRED_FOR_SUBMISSION: true } }))
 mock.module('@/lib/storage/videos', () => ({ creatorAssetPublicUrl: (key: string) => `https://media.example/${key}`, verifyCreatorRecordingUpload: async () => {} }))
-const { studioCampaignMatches, claimStudioRequirementsReminder, registerStudioGeneration, submitStudioPost } = await import('./studio-submission')
+const { studioCampaignMatches, claimStudioRequirementsReminder, listStudioHistory, registerStudioGeneration, submitStudioPost } = await import('./studio-submission')
 const { requestSubmissionReview, createCreatorSubmission } = await import('./service')
 const { reviewCreatorResource } = await import('@/lib/admin/creator-service')
 const { listCreatorSprints } = await import('./sprint-service')
@@ -61,7 +61,10 @@ integration('enforces creator and campaign access, including export ownership', 
   await expect(submitStudioPost(userId,post(receipt.id))).rejects.toThrow('access')
   await client`update creator_profiles set video_studio_access=true where id=${creatorId}`
   await client`update creator_sprints set audience=${JSON.stringify({mode:'selected',creatorIds:[]})} where id=${campaignId}`
-  await expect(registerStudioGeneration(userId,exported())).rejects.toThrow('assigned campaign')
+  const standalone = await registerStudioGeneration(userId,exported())
+  expect(standalone).not.toHaveProperty('campaignName')
+  expect((await listStudioHistory(userId)).find(item => item.id === standalone.id)).toMatchObject({ campaign: null, submitted: false })
+  await expect(submitStudioPost(userId,post(standalone.id))).rejects.toThrow('not associated with a campaign')
   await client`update creator_sprints set audience=${JSON.stringify({mode:'selected',creatorIds:[creatorId]})} where id=${campaignId}`
   await expect(submitStudioPost(userId,post(crypto.randomUUID()))).rejects.toThrow('not found')
 })
@@ -121,7 +124,7 @@ integration('retainer snapshots govern Studio and regular submissions, budget re
     const campaigns = await listCreatorSprints(false,userId)
     expect(campaigns.find(campaign=>campaign.id===campaignId)?.terms.retainer?.id).toBe(agreement.id)
     const receipt = await registerStudioGeneration(userId,exported())
-    expect(receipt.minimumViews).toBe(0)
+    expect(receipt).toMatchObject({ minimumViews: 0 })
     const submission = await submitStudioPost(userId,post(receipt.id))
     expect(submission.sprintTerms?.retainer?.id).toBe(agreement.id)
     const reviewed = await requestSubmissionReview(userId,submission.id,{...evidence(0),usAudiencePercent:22.5})
@@ -132,7 +135,7 @@ integration('retainer snapshots govern Studio and regular submissions, budget re
     expect(regular.sprintTerms?.retainer?.id).toBe(agreement.id)
     expect(sprintPayoutCents(regular.sprintTerms!,0,22.5)).toBe(1000)
     await client`update creator_profiles set retainer_terms=${JSON.stringify({...agreement,endsAt:new Date(now-1000).toISOString()})}::text::jsonb where id=${creatorId}`
-    expect((await registerStudioGeneration(userId,exported())).minimumViews).toBe(5000)
+    expect(await registerStudioGeneration(userId,exported())).toMatchObject({ minimumViews: 5000 })
     await expect(createCreatorSubmission(userId,{...evidence(0),sprintId:campaignId,formatId:terms.formats[0].id,requirementsConfirmed:true,socialAccountId:accountId,postUrl:post(receipt.id).postUrl})).rejects.toThrow('at least')
     const approval = {resource:'submission' as const,id:submission.id,status:'approved' as const,adminViewCountThreshold:0,adminUsAudiencePercent:22.5,
       reviewChecklist:sprintReviewItems(reviewed.sprintTerms!,reviewed.formatId!).map(item=>({id:item.id,met:true,note:null}))}

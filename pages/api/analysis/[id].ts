@@ -5,6 +5,7 @@ import { ApiError, handleApiError, json, methodNotAllowed } from '@/lib/api/http
 import { getRequestUserId } from '@/lib/auth/mobile-session'
 import { getAnonymousActorId } from '@/lib/auth/anonymous'
 import { canReadPhoto, ownsPhoto } from '@/lib/photos/access'
+import { ImageStorageError, readStoredImage, storedImageKeyFromUrl } from '@/lib/storage/images'
 import { db, schema } from '@/lib/db'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -27,6 +28,18 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (!analysis || !canReadPhoto(analysis.photo, actor)) {
       throw new ApiError(404, 'Analysis not found')
+    }
+
+    if (req.query.view === 'share-portrait') {
+      if (analysis.status !== 'complete' || !ownsPhoto(analysis.photo, actor)) {
+        throw new ApiError(404, 'Report photo not found')
+      }
+      const key = analysis.photo.imageStorageKey ?? storedImageKeyFromUrl(analysis.photo.imageUrl)
+      if (!key) throw new ApiError(410, 'Report photo predates managed storage')
+      const { buffer, mime } = await readStoredImage(key)
+      res.setHeader('Content-Type', mime)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      return res.status(200).send(buffer)
     }
 
     if (req.query.view === 'heading') {
@@ -72,7 +85,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       deduped: true,
     })
   } catch (error) {
-    return handleApiError(error, res)
+    return handleApiError(error instanceof ImageStorageError ? new ApiError(error.status, error.message) : error, res)
   }
 }
 

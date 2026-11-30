@@ -1,7 +1,7 @@
 import { coursePageProps, type CoursePageProps } from '@/lib/courses/pages'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowUpRight, Search, X } from '@/components/ui/mogging-glyphs'
 import {
   CourseHero,
@@ -21,6 +21,7 @@ const categories = ['all', ...courseCategoryIds]
 
 export default function CoursesPage({ allowSamples }: CoursePageProps) {
   const [featured, setFeatured] = useState(0)
+  const reducedMotion = useReducedMotion()
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
@@ -53,23 +54,20 @@ export default function CoursesPage({ allowSamples }: CoursePageProps) {
     <CourseLayout>
       <div className="c-discover-intro">
         <div>
-          <span className="c-eyebrow">THE MOGGING COLLECTION</span>
-          <h2>Invest in yourself.</h2>
+          <h2>Find your next course.</h2>
         </div>
         <p>
-          A fresh perspective. A better routine.
-          <br />
-          Learn from people who know their craft.
+          Browse courses in style, grooming, fitness, and more.
         </p>
       </div>
       {activeHighlight && <div className="c-featured">
-        <AnimatePresence initial={false} mode="wait">
+        <AnimatePresence initial={false} mode="popLayout">
           <motion.div
             key={activeHighlight.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22 }}
           >
             <CourseHero course={activeHighlight} />
           </motion.div>

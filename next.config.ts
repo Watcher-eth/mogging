@@ -35,7 +35,8 @@ const nextConfig: NextConfig = {
     defaultLocale: 'en', localeDetection: false,
   },
   async redirects() {
-    return [{ source: '/analyze', destination: '/analysis', permanent: true }]
+    return [
+      { source: '/creator/conversions', destination: '/creator/progress', permanent: true },{ source: '/analyze', destination: '/analysis', permanent: true }]
   },
   async headers() {
     return [

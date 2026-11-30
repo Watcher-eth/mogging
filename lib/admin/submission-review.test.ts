@@ -5,7 +5,7 @@ import { beforeEach, expect, mock, test } from 'bun:test'
 import * as schema from '@/lib/db/schema'
 import { getCreatorSubmissionReviewItems, AUDIENCE_MINIMUM_REJECTION } from '@/lib/creator/submission-review'
 import { defaultCreatorSprintTerms } from '@/lib/creator/sprint-defaults'
-import { sprintReviewItems, sprintPayoutCents } from '@/lib/creator/sprints'
+import { rereviewRateCard, sprintReviewItems, sprintPayoutCents } from '@/lib/creator/sprints'
 import { TIKTOK_ANCHOR_REQUIREMENT } from '@/lib/creator/post-guidance'
 
 let submission: Record<string, any>
@@ -16,7 +16,7 @@ let poolBudgetCents = 100000
 const priorPayments = [{ status: 'paid', amountCents: 1300 }]
 const tx = {
   execute: async () => [{ id: 'budget-owner', budget_cents: poolBudgetCents, terms: {}, cents: submission.approvedAmountCents || 0, amount_cents: 0, other_pending_cents: otherPendingCents }],
-  query: { creatorSubmissions: { findFirst: async () => undefined, findMany: async () => [submission] }, creatorPayments: { findMany: async () => priorPayments.map(payment => ({ submissionId: submission.id, ...payment })), findFirst: async () => undefined }, creatorProfiles: { findFirst: async () => ({ id: 'creator', authStatus: 'pending', paymentOption: 'paypal', paypalEmail: 'creator@example.com', bundledPayouts: false }) } },
+  query: { creatorSocialAccounts: { findFirst: async () => ({ followers: { source: 'public', count: 768 } }) }, creatorSubmissions: { findFirst: async () => undefined, findMany: async () => [submission] }, creatorPayments: { findMany: async () => priorPayments.map(payment => ({ submissionId: submission.id, ...payment })), findFirst: async () => undefined }, creatorProfiles: { findFirst: async () => ({ id: 'creator', authStatus: 'pending', paymentOption: 'paypal', paypalEmail: 'creator@example.com', bundledPayouts: false }) } },
   select: (fields?: unknown) => ({ from: (table: unknown) => ({ where: () => fields
     ? Promise.resolve([{ cents: submission.approvedAmountCents || 0 }])
     : { for: async () => table === schema.creatorSprints ? [{ id: 'campaign', budgetCents: 100000 }] : table === schema.creatorProfiles ? [{ id: 'creator', authStatus: 'pending', paymentOption: 'paypal', paypalEmail: 'creator@example.com' }] : [submission] } }) }),
@@ -335,4 +335,110 @@ test('an outdated admin review cannot request a replacement for a newer recordin
   })).rejects.toThrow('recording changed')
   expect(writes).toBe(0)
   expect(messages).toEqual([])
+})
+
+test('a replacement rereview uses the current rate, allows publishing overrides, and preserves paid history', async () => {
+  const oldTerms = defaultCreatorSprintTerms()
+  const rate = (amountCents: number) => ({
+    views: 100_000, amountCents,
+    audienceRates: [{ audiencePercent: 15, amountCents: 900 }, { audiencePercent: 22.5, amountCents: 1500 }, { audiencePercent: 32, amountCents }, { audiencePercent: 40, amountCents }],
+  })
+  const savedTerms = { ...oldTerms, replacementPolicy: 'nov14-2026' as const, minimumTier1Percent: 15, maximumTier1Percent: 40, milestones: [rate(2100)] }
+  const terms = rereviewRateCard(savedTerms, { ...savedTerms, rules: ['New rules should apply to first submissions'], milestones: [rate(2700)] })
+  const reviewChecklist = sprintReviewItems(terms, 'custom-video-v1').map(({ id }) => ({ id, met: id !== 'publishing-bio-link', note: null }))
+  const request = { ...approval(null, null), adminViewCountThreshold: 100_000, adminUsAudiencePercent: 60.4, reviewChecklist }
+  submission = {
+    ...submission, sprintId: 'campaign', sprintTerms: terms, platform: 'TikTok', socialAccountId: 'tiktok-account',
+    approvedAmountCents: 1150, reviewRequestedAt: new Date(), analyticsScreenshotUrl: 'https://example.com/evidence.mp4',
+    manualReachViewCounts: { storageKey: submission.analyticsStorageKey, reach: 73_000, views: 100_000 },
+    bioLinkCheck: { status: 'needs_review' },
+  }
+  priorPayments.splice(0, priorPayments.length, { status: 'paid', amountCents: 1150 })
+  expect(terms.rules).toEqual(savedTerms.rules)
+  expect(sprintPayoutCents(savedTerms, 100_000, 60.4)).toBe(2100)
+  const original = { ...submission }
+  const unverified = await reviewCreatorResource(request)
+  expect(unverified).toMatchObject({ status: 'approved', approvedAmountCents: 2700 })
+  submission = original
+  const missing = await reviewCreatorResource({ ...request, bioLinkConfirmedMissing: true })
+  expect(missing).toMatchObject({ approvedAmountCents: 2295 })
+  submission = original
+  submission = { ...original, bioLinkCheck: { status: 'missing' } }
+  const reducedRequest = { ...request, approvedAmountCents: 2009, reviewNote: 'Reduced payout because the Mogging link was missing.' }
+  await expect(reviewCreatorResource({ ...reducedRequest, reviewNote: '  ' })).rejects.toThrow('Explain the payout adjustment')
+  const missingPublishingRules = reviewChecklist.map(item => item.id === 'publishing-anchor' ? { ...item, met: false } : item)
+  const reduced = await reviewCreatorResource({ ...reducedRequest, approvedAmountCents: null, payoutReductionPercent: 25, reviewChecklist: missingPublishingRules })
+  expect(reduced).toMatchObject({ status: 'approved', approvedAmountCents: 2009, reviewNote: reducedRequest.reviewNote })
+  expect(submission.reviewChecklist).toContainEqual({ id: 'publishing-bio-link', met: false, note: null })
+  expect(submission.reviewChecklist).toContainEqual({ id: 'publishing-anchor', met: false, note: null })
+  submission = { ...original, bioLinkCheck: { status: 'verified' } }
+  const anchorOnly = await reviewCreatorResource({
+    ...reducedRequest, reviewChecklist: missingPublishingRules, reviewNote: 'Reduced payout because the TikTok anchor was missing.',
+  })
+  expect(anchorOnly).toMatchObject({ status: 'approved', approvedAmountCents: 2009 })
+  submission = { ...original, bioLinkCheck: { status: 'missing' },
+    manualReachViewCounts: { storageKey: original.analyticsStorageKey, reach: 11_100, views: 129_700 } }
+  const lowReach = await reviewCreatorResource({
+    ...reducedRequest, approvedAmountCents: null, payoutReductionPercent: 25, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 68.8, bioLinkConfirmedMissing: true, reviewChecklist: missingPublishingRules,
+  })
+  expect(lowReach).toMatchObject({ status: 'approved', approvedAmountCents: 1244 })
+  submission = { ...original, status: 'pending', approvedAmountCents: null, reviewRequestedAt: null, bioLinkCheck: { status: 'missing' },
+    manualReachViewCounts: { storageKey: original.analyticsStorageKey, reach: 11_100, views: 129_700 } }
+  priorPayments.length = 0
+  const firstSubmission = { ...submission }
+  const manualOverride = await reviewCreatorResource({
+    ...reducedRequest, approvedAmountCents: 2025, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 68.8,
+    bioLinkConfirmedMissing: true, reviewChecklist: missingPublishingRules,
+  })
+  expect(manualOverride).toMatchObject({ status: 'approved', approvedAmountCents: 2025, reviewNote: reducedRequest.reviewNote })
+  submission = firstSubmission
+
+  const firstReduction = await reviewCreatorResource({
+    ...reducedRequest, approvedAmountCents: null, payoutReductionPercent: 25, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 68.8, bioLinkConfirmedMissing: true, reviewChecklist: missingPublishingRules,
+  })
+  expect(firstReduction).toMatchObject({ status: 'approved', approvedAmountCents: 956 })
+  submission = firstSubmission
+  const none = await reviewCreatorResource({
+    ...request, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 19, bioLinkConfirmedMissing: true, reviewNote: reducedRequest.reviewNote, reviewChecklist: missingPublishingRules,
+  })
+  expect(none).toMatchObject({ status: 'approved', approvedAmountCents: 0 })
+  priorPayments.push({ status: 'paid', amountCents: 1150 })
+
+  submission = original
+  const verified = await reviewCreatorResource({ ...request, reviewChecklist: reviewChecklist.map(item => ({ ...item, met: true })) })
+  expect(verified).toMatchObject({ approvedAmountCents: 2700 })
+  expect(priorPayments).toEqual([{ status: 'paid', amountCents: 1150 }])
+})
+
+test('campaign approval uses rounded counts read from the current recording and honors reviewer overrides', async () => {
+  const terms = { ...defaultCreatorSprintTerms(), replacementPolicy: 'nov14-2026' as const,
+    minimumTier1Percent: 15, maximumTier1Percent: 40, milestones: [{
+      views: 20_000, amountCents: 400, audienceRates: [
+        { audiencePercent: 15, amountCents: 200 },
+        { audiencePercent: 22.5, amountCents: 300 },
+        { audiencePercent: 32, amountCents: 400 },
+      ],
+    }] }
+  const check = { version: 1, storageKey: submission.analyticsStorageKey, status: 'verified', percent: 62.7, minimumPercent: 62.7, maximumPercent: 62.7,
+    metrics: { totalViewers: 32_100, totalViews: 42_900, totalViewsExact: false },
+    metricsVerified: { totalViewers: false, totalViews: false, totalViewsExact: false } }
+  const pending = { ...submission, sprintId: 'campaign', sprintTerms: terms, analyticsScreenshotUrl: 'https://example.com/evidence.mp4' }
+  const reviewChecklist = sprintReviewItems(terms, 'custom-video-v1').map(({ id }) => ({ id, met: true, note: null }))
+  const request = { ...approval(null, null), adminViewCountThreshold: 42_900, adminUsAudiencePercent: 62.7, manualAudienceConfirmed: false, reviewChecklist }
+  priorPayments.length = 0
+
+  submission = { ...pending, audienceCheck: { ...check, metrics: { ...check.metrics, totalViewers: null } } }
+  await expect(reviewCreatorResource(request)).rejects.toThrow('did not yield usable Total Viewers and Views')
+  expect(writes).toBe(0)
+
+  submission = { ...pending, audienceCheck: check }
+  const automatic = await reviewCreatorResource(request)
+  expect(automatic).toMatchObject({ approvedAmountCents: 400, adminViewCountThreshold: 42_900,
+    audienceCheck: { review: { viewsSource: 'automatic', viewerRatio: 32_100 / 42_900 } } })
+
+  submission = { ...pending, audienceCheck: check,
+    manualReachViewCounts: { storageKey: check.storageKey, reach: 16_000, views: 40_000 } }
+  const manual = await reviewCreatorResource({ ...request, adminViewCountThreshold: 40_000, approvedAmountCents: 275, reviewNote: 'Reviewer adjusted earnings.' })
+  expect(manual).toMatchObject({ approvedAmountCents: 275, adminViewCountThreshold: 40_000,
+    audienceCheck: { review: { viewsSource: 'manual', viewerRatio: 0.4 } } })
 })

@@ -12,7 +12,7 @@ import { enforceRateLimit } from '@/lib/api/rateLimit'
 import { hairColorSchema, normalizeApparentAge, skinColorSchema } from '@/lib/appearance/types'
 import { db, schema } from '@/lib/db'
 import { env } from '@/lib/env'
-import { reserveEvaluation, finishEvaluation } from '@/lib/payments/entitlements'
+import { reserveEvaluation, finishEvaluation, EvaluationProcessingError } from '@/lib/payments/entitlements'
 import { recordServerEvent } from '@/lib/analytics/events'
 
 export function createAnalyzeHandler(run: typeof analyzeAndSave = analyzeAndSave, bodySchema: ZodType<AnalyzeAndSaveInput> = analyzeAndSaveSchema, requestNamespace = '') {
@@ -89,13 +89,14 @@ return async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     if (userId) {
       try {
+        const legacyMobileRetry = requestNamespace === 'mobile-v2:' && header('x-mogging-report-recovery') !== '1'
         reservation = await reserveEvaluation({ userId, mobileInstallId: mobileInstallId ?? undefined }, requestId,
-          createHash('sha256').update(JSON.stringify(body)).digest('hex'))
+          createHash('sha256').update(JSON.stringify(body)).digest('hex'), legacyMobileRetry)
       } catch (error) {
-        if (error instanceof ApiError && error.code === 'evaluation_processing') {
+        if (error instanceof EvaluationProcessingError && header('x-mogging-report-recovery') !== '1') {
           // Existing mobile builds retry a dropped connection immediately. Wait
           // for their original request instead of returning a terminal-looking 409.
-          const completed = await waitForExistingEvaluation(`${userId}:${requestId}`, startedAt + 105_000)
+          const completed = await waitForExistingEvaluation(error.reservationId, startedAt + 105_000)
           if (completed) {
             const analysis = completed.analysis as { status?: string } | undefined
             await recordOutcome(analysis?.status === 'complete' ? 'evaluation_request_completed' : 'evaluation_request_failed', completed)

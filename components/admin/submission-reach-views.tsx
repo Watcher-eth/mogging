@@ -42,10 +42,11 @@ function parseCount(input: string) {
   return /^\d+$/.test(input.trim()) ? Number(input) : null
 }
 
-export function SubmissionReachViews({ id, storageKey, counts, onSaved }: {
+export function SubmissionReachViews({ id, storageKey, counts, usedForPayout, onSaved }: {
   id: string
   storageKey: string | null
   counts?: ReachViewCounts | null
+  usedForPayout?: boolean
   onSaved: () => Promise<void>
 }) {
   const heading = useId()
@@ -57,11 +58,11 @@ export function SubmissionReachViews({ id, storageKey, counts, onSaved }: {
   const usesSubmittedViews = displayedCounts?.source === 'creator_submitted_views'
   const countSource = displayedCounts?.source === 'manual' ? 'Entered by admin'
     : usesSubmittedViews ? 'OCR reach'
-    : displayedCounts?.unverified ? 'Unverified OCR' : 'OCR'
+    : 'Read from recording'
   const hasRatio = reachViewPercent(displayedCounts?.reach, displayedCounts?.views) !== null
   const defaults = {
     reach: isReachViewCount(displayedCounts?.reach) ? String(displayedCounts.reach) : '',
-    views: isReachViewCount(displayedCounts?.views) && !displayedCounts.approximate ? String(displayedCounts.views) : '',
+    views: isReachViewCount(displayedCounts?.views) ? String(displayedCounts.views) : '',
   }
   const fields = { ...defaults, ...draft }
   const reach = parseCount(fields.reach)
@@ -92,7 +93,7 @@ export function SubmissionReachViews({ id, storageKey, counts, onSaved }: {
       <h3 id={heading} className="text-sm font-semibold">Reach / views ratio</h3>
       {editing ? <span role="status" className="text-sm font-semibold tabular-nums text-zinc-700">{percent === null ? 'Ratio —' : `Ratio ${percentFormat.format(percent)}%`}</span> : <ReachViewTag counts={displayedCounts} />}
     </div>
-    <p className="mt-1 text-xs text-zinc-500">Reach is collected for analytics only.</p>
+    <p className="mt-1 text-xs text-zinc-500">{usedForPayout ? 'Counts from the recording are used automatically for earnings and Audience Excellence. Edit them if the recording shows different values.' : 'Reach is collected for analytics only.'}</p>
     {editing ? <form onSubmit={save} className="mt-3 grid gap-3">
       <p className="text-xs text-zinc-600">Enter the counts shown for the same video and reporting period.</p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -114,7 +115,7 @@ export function SubmissionReachViews({ id, storageKey, counts, onSaved }: {
       </div>
     </form> : <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs tabular-nums text-zinc-600"><strong className="font-semibold text-zinc-800">{displayedCounts?.reach?.toLocaleString()} total viewers</strong> · {displayedCounts?.approximate ? '≈' : ''}{displayedCounts?.views?.toLocaleString()} video views · {countSource}</p>
-      {usesSubmittedViews || displayedCounts?.source === 'manual' ? <Button size="sm" type="button" variant="outline" onClick={() => setDraft({})}>Edit counts</Button> : null}
+      <Button size="sm" type="button" variant="outline" onClick={() => setDraft({})}>Edit counts</Button>
     </div>}
     {error ? <p role="alert" className="mt-2 text-xs text-red-700">{error}</p> : null}
   </section>

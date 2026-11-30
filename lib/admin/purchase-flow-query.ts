@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { customerAccount } from './audience'
+import { purchaseAcquisitionCTEs } from './purchase-acquisition-query'
 import { reportingBucket } from './reporting-bucket'
 import { trackingDefinitions } from './tracking'
 import type { MetricRow } from './analytics'
 
 export type PurchaseFlowReport = {
   summary: MetricRow[]; daily: MetricRow[]; outcomes: MetricRow[]; surfaces: MetricRow[];
-  failures: MetricRow[]; feedback: MetricRow[]; support: MetricRow[]; coverage: MetricRow[]; handoffs: MetricRow[]; catalog?: MetricRow[]; interruptions?: MetricRow[]; builds?: MetricRow[]; stripeActivity?: MetricRow[]
+  failures: MetricRow[]; feedback: MetricRow[]; support: MetricRow[]; coverage: MetricRow[]; handoffs: MetricRow[]; catalog?: MetricRow[]; interruptions?: MetricRow[]; builds?: MetricRow[]; stripeActivity?: MetricRow[]; acquisition?: MetricRow[]
 }
 
 // Provider recovery requires one account/product/time-matched store request across all attempts,
@@ -15,7 +16,7 @@ export type PurchaseFlowReport = {
 // The parent e snapshot already applies platform, customer and runtime exclusions.
 export function purchaseFlowCTEs(start: string, end: string, days: number) {
   const events = trackingDefinitions.filter(row => row.section === 'Purchases').map(row => row.event)
-  return sql`purchase_flow_events as materialized (
+  return sql`${purchaseAcquisitionCTEs(end)}, purchase_flow_events as materialized (
     select * from e where platform in ('ios','android') and event_name in (${sql.join(events.map(event => sql`${event}`), sql`,`)})
   ), purchase_flow_attempt_events as materialized (
     select * from (
@@ -52,17 +53,38 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       and b.occurred_at < ${end}::timestamp
       and b.received_at < ${end}::timestamp and ${customerAccount(sql`coalesce(b.account_id,b.external_user_id)`)}
     group by a.actor,a.platform,a.attempt_id
-  ), purchase_flow_android_stripe as materialized (
-    select account_id, properties->>'attempt_id' as attempt_id, properties->>'product' as product,
-      bool_or(event_name='checkout_completed') as paid,
-      bool_or(event_name='purchase_activated') as activated,
-      max(received_at) filter(where event_name='checkout_completed') as latest_billing_receipt
+  ), purchase_flow_android_sessions as materialized (
+    select account_id, session_id, properties->>'attempt_id' as attempt_id, properties->>'product' as product,
+      bool_or(event_name='checkout_started' and source='android_direct_paywall') as created,
+      bool_or(event_name='checkout_completed' and source='stripe_verified') as paid,
+      bool_or(event_name='purchase_activated' and source='stripe_access_verified') as activated,
+      max(received_at) filter(where event_name='checkout_completed' and source='stripe_verified') as latest_billing_receipt
     from analytics_events where platform='server' and environment='production'
       and occurred_at>=${start}::timestamp and occurred_at<${end}::timestamp and received_at<${end}::timestamp
       and properties->>'surface'='android_direct_paywall' and properties->>'provider'='stripe'
-      and ((event_name='checkout_completed' and source='stripe_verified') or
-        (event_name='purchase_activated' and source='stripe_access_verified'))
-      and account_id is not null and nullif(properties->>'attempt_id','') is not null
+      and event_name in ('checkout_started','checkout_completed','purchase_activated')
+      and account_id is not null and session_id is not null and nullif(properties->>'attempt_id','') is not null
+    group by 1,2,3,4
+  ), purchase_flow_android_outcomes as materialized (
+    select properties->>'checkout_session_id' as session_id,
+      bool_or(event_name in ('checkout_confirmed','one_time_purchase') or
+        (event_name='checkout_status_observed' and properties->>'payment_status'='paid')) as paid,
+      bool_or(event_name='checkout_expired' or
+        (event_name='checkout_status_observed' and properties->>'status'='expired')) as expired,
+      bool_or(event_name='payment_failed') as failed,
+      bool_or(event_name='checkout_payment_pending' or
+        (event_name='checkout_status_observed' and properties->>'status'='complete' and properties->>'payment_status'='unpaid')) as pending,
+      max(received_at) filter(where event_name in ('checkout_confirmed','one_time_purchase')) as latest_billing_receipt
+    from subscription_events where provider='stripe' and environment='production'
+      and occurred_at>=${start}::timestamp and occurred_at<${end}::timestamp and received_at<${end}::timestamp
+      and properties->>'checkout_session_id' in (select session_id from purchase_flow_android_sessions)
+    group by 1
+  ), purchase_flow_android_stripe as (
+    select account_id,attempt_id,product,
+      bool_or(s.created) as created, bool_or(s.paid or coalesce(o.paid,false)) as paid,
+      bool_or(s.activated) as activated, bool_or(o.expired) as expired, bool_or(o.failed) as failed,
+      bool_or(o.pending) as pending, max(greatest(s.latest_billing_receipt,o.latest_billing_receipt)) as latest_billing_receipt
+    from purchase_flow_android_sessions s left join purchase_flow_android_outcomes o using(session_id)
     group by 1,2,3
   ), purchase_flow_flags as (
     select a.actor,a.platform,a.attempt_id,a.started,
@@ -72,7 +94,11 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       (array_agg(properties order by occurred_at desc,received_at desc))[1] as last_context,
       max(occurred_at) as last_observation,
       bool_or(event_name='purchase_recovered' or event_name='purchase_reconciled') as recovery_checked,
-      bool_or(event_name='checkout_started') as requested,
+      (bool_or(event_name='checkout_started') or coalesce(bool_or(stripe.created),false)) as requested,
+      coalesce(bool_or(stripe.created),false) as stripe_created,
+      coalesce(bool_or(stripe.expired),false) as stripe_expired,
+      coalesce(bool_or(stripe.failed),false) as stripe_failed,
+      coalesce(bool_or(stripe.pending),false) as stripe_pending,
       bool_or(event_name='purchase_completed' or (event_name='purchase_reconciled' and a.properties->>'result' in ('provider_purchase_observed','activated'))) or coalesce(m.verified,false) or coalesce(bool_or(stripe.paid),false) as purchased,
       bool_or(event_name='purchase_activated' or (event_name='purchase_reconciled' and a.properties->>'result'='activated')) or coalesce(bool_or(stripe.activated),false) as activated,
       coalesce(m.verified,false) or coalesce(bool_or(stripe.paid),false) as verified,coalesce(m.existing_purchase,false) as existing_purchase,
@@ -91,9 +117,12 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       when activated and purchased then 'activated'
       when activated then 'activation_only'
       when purchased then case when terminal='purchase_activation_failed' then 'purchased_access_failed' when terminal='purchase_account_required' then 'account_required' else 'purchased_access_pending' end
-      when terminal='purchase_pending' or terminal_context->>'reason_code'='payment_pending' then 'pending'
+      when stripe_expired then 'checkout_expired'
+      when stripe_failed then 'payment_failed'
+      when stripe_pending or terminal='purchase_pending' or terminal_context->>'reason_code'='payment_pending' then 'pending'
       when terminal='purchase_cancelled' then 'cancelled'
       when terminal='purchase_failed' then case when terminal_context->>'purchase_stage'='store_purchase' then 'store_failed' else 'preparation_failed' end
+      when stripe_created then 'checkout_open'
       when started > ${end}::timestamp - interval '2 minutes' then 'in_progress'
       else 'unresolved' end as outcome
     from purchase_flow_flags
@@ -103,13 +132,13 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       count(*) filter(where verified) as verified,count(*) filter(where purchased and activated) as activated,
       count(*) filter(where outcome='existing_access') as restored_access,
       count(*) filter(where outcome='cancelled') as cancellations,
-      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed')) as errors,
+      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed','payment_failed')) as errors,
       count(*) filter(where outcome='store_failed' and terminal_context->>'error_code'='3') as restricted,
-      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed') and coalesce(terminal_context->>'error_code','')<>'3') as technical_errors,
+      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed','payment_failed') and coalesce(terminal_context->>'error_code','')<>'3') as technical_errors,
       count(*) filter(where outcome='unresolved') as unresolved,
       count(*) filter(where outcome='pending') as pending,
       count(*) filter(where outcome in ('purchased_access_failed','purchased_access_pending','account_required')) as access_unconfirmed,
-      count(*) filter(where outcome in ('pending','in_progress','unresolved')) as incomplete
+      count(*) filter(where outcome in ('pending','in_progress','unresolved','checkout_open')) as incomplete
     from purchase_flow_attempts
   ), purchase_flow_daily as (
     select ${reportingBucket(sql`started`, days)} as day,count(*) as attempts,
@@ -129,7 +158,7 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       coalesce(nullif(terminal_context->>'reason_code',''),'unknown') as reason,
       coalesce(nullif(terminal_context->>'error_code',''),'unknown') as error_code,
       count(*) as attempts,count(distinct actor) as affected_devices
-    from purchase_flow_attempts where outcome in ('preparation_failed','store_failed','purchased_access_failed')
+    from purchase_flow_attempts where outcome in ('preparation_failed','store_failed','purchased_access_failed','payment_failed')
     group by 1,2,3,4 order by count(*) desc,1,2,3,4
   ), purchase_flow_interruptions as (
     select coalesce(release,'unknown') as release,platform,
@@ -143,9 +172,11 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
     select coalesce(release,'unknown') as release,platform,count(*) as attempts,
       count(*) filter(where purchased) as purchased,count(*) filter(where activated and purchased) as activated,
       count(*) filter(where outcome='cancelled') as cancellations,
-      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed')) as errors,
+      count(*) filter(where outcome in ('preparation_failed','store_failed','purchased_access_failed','payment_failed')) as errors,
       count(*) filter(where outcome='unresolved') as unresolved,
-      count(*) filter(where outcome='pending') as pending
+      count(*) filter(where outcome='pending') as pending,
+      count(*) filter(where outcome='checkout_expired') as expired,
+      count(*) filter(where outcome='checkout_open') as open_checkouts
     from purchase_flow_attempts group by 1,2 order by count(*) desc,1,2
   ), purchase_flow_feedback as (
     select feedback as reason,count(*) as responses from purchase_flow_attempts where feedback is not null group by feedback order by count(*) desc,feedback
@@ -200,6 +231,7 @@ export function purchaseFlowCTEs(start: string, end: string, days: number) {
       'catalog',coalesce((select json_agg(r) from purchase_flow_catalog r),'[]'::json),
       'coverage',(select json_agg(r) from purchase_flow_coverage r),
       'handoffs',coalesce((select json_agg(r) from purchase_flow_handoffs r),'[]'::json),
+      'acquisition',coalesce((select json_agg(r) from purchase_acquisition r),'[]'::json),
       'stripeActivity',coalesce((select json_agg(r) from purchase_flow_stripe_activity r),'[]'::json)
     ) as report
   )`

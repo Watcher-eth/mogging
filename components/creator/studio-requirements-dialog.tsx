@@ -1,6 +1,6 @@
-import { CAMPAIGN_ANCHOR_GUIDANCE, CAMPAIGN_LINKS_EXEMPTION, CAMPAIGN_PUBLISHING_DEADLINE } from '@/lib/creator/campaign-publishing-policy'
+import { CAMPAIGN_ANCHOR_GUIDANCE, CAMPAIGN_ANCHOR_EXEMPTION, CAMPAIGN_PUBLISHING_DEADLINE, CREATOR_BIO_GUIDANCE } from '@/lib/creator/campaign-publishing-policy'
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import { CreatorReferralBioLink } from './referral-details'
 import Image from 'next/image'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, Heart, Link2, MessageCircle, Music2, Share2, Upload } from '@/components/ui/mogging-glyphs'
@@ -14,8 +14,8 @@ import styles from './studio-requirements.module.css'
 
 const requirements = [
   { title: 'Submit immediately after posting', description: 'Submit your published post link right away so we can start tracking its data. Upload fresh analytics at each campaign milestone.' },
-  { title: 'Keep your Mogging link in bio', description: `Posting accounts with 1,000 or more followers must have a Mogging link in their bio. ${CAMPAIGN_LINKS_EXEMPTION}` },
-  { title: 'Add the Mogging anchor', description: `${CAMPAIGN_ANCHOR_GUIDANCE} ${CAMPAIGN_LINKS_EXEMPTION}` },
+  { title: 'Set up your Mogging referral bio', description: CREATOR_BIO_GUIDANCE },
+  { title: 'Add the Mogging anchor', description: `${CAMPAIGN_ANCHOR_GUIDANCE} ${CAMPAIGN_ANCHOR_EXEMPTION}` },
 ] as const
 
 export function StudioRequirementsReminder() {
@@ -55,7 +55,7 @@ export function StudioRequirementsDialog({ open, onOpenChange }: { open: boolean
         <DialogDescription className="mt-3 text-sm leading-6 text-zinc-500">{requirement.description}</DialogDescription>
         {step > 0 ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">Grace period through {CAMPAIGN_PUBLISHING_DEADLINE}. Missing links will not reduce or deny an otherwise eligible payout on videos submitted before this deadline.</p> : null}
         {step === 1 ? <p className="mt-3 text-xs leading-5 text-zinc-600">Implement these publishing rules by the grace-period deadline. Other campaign rules and analytics requirements still apply.</p> : null}
-        {step === 1 ? <Link href="/creator/accounts" onClick={() => onOpenChange(false)} className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs text-[#00A8EF]"><Link2 className="size-3.5" />Your bio links<ArrowRight className="size-3.5" /></Link> : step === 2 ? <a href={TIKTOK_ANCHOR_INVITE} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs text-[#00A8EF]">Get the Mogging anchor<ArrowRight className="size-3.5" /></a> : null}
+        {step === 1 ? <p className="mt-3 text-sm text-[#008bc6]"><CreatorReferralBioLink newTab /></p> : step === 2 ? <a href={TIKTOK_ANCHOR_INVITE} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-xs text-[#00A8EF]">Get the Mogging anchor<ArrowRight className="size-3.5" /></a> : null}
       </AnimatedDialogPanel>
       <div className="flex items-center justify-between px-6 pb-4 sm:px-8">
         <button type="button" onClick={() => step ? setStep(step - 1) : onOpenChange(false)} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900">{step ? <ArrowLeft className="size-4" /> : null}{step ? 'Back' : 'Close'}</button>
@@ -100,7 +100,7 @@ function BioGraphic() {
     <div className={styles.identity}><Image src="/model2.png" alt="" width={48} height={48} className={styles.avatar} /><div><strong>Your name</strong><span>@your.name</span></div></div>
     <div className={styles.stats}><span><strong>128</strong> Following</span><span><strong>12.4K</strong> Followers</span><span><strong>86.2K</strong> Likes</span></div>
     <div className={styles.profileActions}><span>Follow</span><span>Message</span></div>
-    <p className={styles.bio}>A better routine. A more confident you.<br />Get your face analysis ↓</p>
+    <p className={styles.bio}>Ascend in 90 days<br />Use mogging-yourname for 10% off Mogging.com</p>
     <div className={styles.bioLink}><Link2 size={12} /><span>mogging.com/r/yourname</span></div>
   </div>
 }

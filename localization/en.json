@@ -8,10 +8,10 @@
   "nav.analysis": "Analysis",
   "nav.leaderboard": "Leaderboard",
   "nav.battle": "Battle",
-  "landing.title": "Ascend to your true potential.",
+  "landing.title": "Your face. Your potential",
   "landing.description": "Better skin. A stronger look. More confidence. Discover what’s holding your looks back—and start ascending with a Mogging evaluation and a Protocol built for you.",
   "landing.tagline": "Your face. Your potential.",
-  "landing.download": "Download for iPhone",
+  "landing.download": "Download iPhone",
   "landing.get": "Get Mogging",
   "landing.availability": "Available on the App Store · In-app purchases",
   "landing.browser": "Prefer your browser? Start an analysis",
@@ -32,7 +32,7 @@
   "faq.public.question": "Are my photos and reports public?",
   "faq.public.answer": "No. Your photos and reports are private. You can export an image of your own report when you choose.",
   "faq.devices.question": "Can I use Mogging without an iPhone?",
-  "faq.devices.answer": "You can start a paid facial analysis in your browser. The mobile app is available for iPhone, with an Android app coming soon.",
+  "faq.devices.answer": "Yes. Use the full Mogging app in your browser, or download it for iPhone or Android.",
   "stats.categories": "Detailed categories",
   "stats.metrics": "Feature metrics",
   "stats.anchors": "Facial anchors mapped",
@@ -347,5 +347,7 @@
   "membership.unlockReport": "Unlock my report",
   "membership.examplePreview": "Example report preview",
   "membership.exampleNote": "Your own evaluation is generated after payment.",
-  "membership.annualSavings": "Save {{percent}}%"
+  "membership.annualSavings": "Save {{percent}}%",
+  "faq.cancel.question": "Can I cancel my subscription?",
+  "faq.cancel.answer": "You can cancel anytime in Settings. If you subscribed through the App Store, cancel in Apple Settings. You’ll keep access through your current billing period, and your subscription won’t renew on the next billing date."
 }

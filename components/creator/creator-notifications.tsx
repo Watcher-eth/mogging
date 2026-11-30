@@ -34,7 +34,7 @@ export function CreatorNotifications({ userId }: { userId: string }) {
   )
   const { announcements, messages = emptyFeed.messages } = data ?? emptyFeed
   const unreadAnnouncements = announcements.filter(item => !seen.includes(item.id))
-  const unreadMessages = messages.filter(item => item.unread && !seen.includes(item.id))
+  const unreadMessages = messages.filter(item => item.unread)
   const count = unreadAnnouncements.length + unreadMessages.length
   const notifications = [...messages, ...announcements].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
   const badge = count > 9 ? '9+' : String(count)
@@ -48,12 +48,12 @@ export function CreatorNotifications({ userId }: { userId: string }) {
   }, [storageKey])
 
   useEffect(() => {
-    if (!open || count === 0) return
-    const ids = [...announcements, ...messages].map(item => item.id)
+    if (!open || !announcements.some(item => !seen.includes(item.id))) return
+    const ids = announcements.map(item => item.id)
     const next = [...new Set([...ids, ...readSeen(storageKey), ...seen])].slice(0, 120)
     try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* Keep read state in memory. */ }
     setSeen(next)
-  }, [announcements, count, messages, open, seen, storageKey])
+  }, [announcements, open, seen, storageKey])
 
   return (
     <Dialog open={open} onOpenChange={nextOpen => { setOpen(nextOpen); if (nextOpen) void mutate() }}>

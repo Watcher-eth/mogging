@@ -26,6 +26,7 @@ const Analytics = dynamic(() => import('@/components/app/analytics').then(module
 export default function App({ Component, pageProps: { session, adminUnlocked, ...pageProps } }: AppProps) {
   const router = useRouter()
   const soundRoute = soundRoutes.has(router.pathname) || router.pathname === '/creator' || router.pathname.startsWith('/creator/')
+  const analyticsShareRoute = router.pathname === '/share/analytics/[section]'
   const courseRoute = router.pathname === '/courses'
     || router.pathname.startsWith('/courses/')
     || router.pathname === '/creator/courses'
@@ -38,7 +39,7 @@ export default function App({ Component, pageProps: { session, adminUnlocked, ..
   return (
     <LocalizationProvider locale={router.locale ?? 'en'}>
     <SessionProvider session={session} refetchInterval={router.pathname === '/app/home' || router.pathname === '/analysis' ? 300 : 0} refetchWhenOffline={false}>
-      {process.env.NODE_ENV !== 'production' && router.pathname === '/creator/__support-demo' ? null : <Analytics />}
+      {!analyticsShareRoute && !(process.env.NODE_ENV !== 'production' && router.pathname === '/creator/__support-demo') && <Analytics />}
       <SWRConfig value={typeof adminUnlocked === 'boolean' ? { ...swrConfig,
         fallback: { '/api/admin/creator/session': { unlocked: adminUnlocked } },
       } : swrConfig}>
@@ -55,7 +56,7 @@ export default function App({ Component, pageProps: { session, adminUnlocked, ..
           />
           {router.pathname.startsWith('/admin/') ? (
             <AdminShell><Component {...pageProps} /></AdminShell>
-          ) : courseRoute ? (
+          ) : courseRoute || analyticsShareRoute ? (
             <Component {...pageProps} />
           ) : (
             <AppShell><Component {...pageProps} /></AppShell>

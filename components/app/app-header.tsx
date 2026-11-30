@@ -33,7 +33,7 @@ export function AppHeader({ children, activePath, member, newMemberFeatures, des
       <div aria-hidden="true" className={styles.scrollTint} />
       <div aria-hidden="true" className={styles.heroScrim} />
     </>}
-    <div className="public-frame public-gutters relative grid h-16 max-[480px]:px-3 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:h-20 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
+    <div className={cn("public-frame public-gutters relative grid h-16 max-[480px]:px-3 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:h-20 sm:grid-cols-[1fr_auto_1fr] sm:gap-4", isLanding && !desktopLanding && "homepage-grid")}>
       <Link href="/" className={cn("text-base min-[481px]:text-xl font-semibold leading-none tracking-normal transition-[color,transform] duration-200 ease-out hover:scale-[1.015] active:scale-[0.995] sm:text-4xl", overHero ? "text-white [text-shadow:0_1px_5px_#202b3980]" : "text-black")}><MoggingWordmark /></Link>
       <AppNav desktopLanding={desktopLanding} light={overHero} activePath={activePath} member={member} newMemberFeatures={newMemberFeatures} />
       <div className="col-start-3 flex items-center justify-end gap-1 sm:gap-2"><LanguageSelect />{children}</div>

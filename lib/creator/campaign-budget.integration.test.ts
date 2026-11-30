@@ -8,13 +8,15 @@ import { detailedAnalysisVariantTerms } from './detailed-analysis-variant'
 import { sprintPayoutCents, type SprintTerms } from './sprints'
 import { campaignCommittedCents, campaignPendingCents, campaignContentBudgetCents, campaignBonusCommittedCents, campaignPaidCents } from './campaign-accounting'
 import { requireSubmissionBudget } from './campaign-budget-service'
+import { submissionRereviewRestriction } from './rereview-window'
+import * as schema from '@/lib/db/schema'
 
 // Intentionally never falls back to DATABASE_URL: these tests create isolated fixtures.
 const url = process.env.CAMPAIGN_BUDGET_TEST_DATABASE_URL
 const enabled = !!url && ['127.0.0.1', 'localhost'].includes(new URL(url).hostname) && new URL(url).pathname === '/campaign_budget_test'
 const integration = enabled ? test : test.skip
 const client = enabled ? postgres(url!, { max: 4, prepare: false }) : null
-const db = client ? drizzle(client) : null
+const db = client ? drizzle(client, { schema }) : null
 const originalId = 'bd0d7a74-3c39-44dd-98ec-21bf6667a714'
 const mgcId = 'd4c7c3af-9ba7-43ba-bf14-c66c7d9d4d11'
 const original = launchCampaignTerms(LAUNCH_CAMPAIGNS.find(c => c.key === 'detailed-analysis')!)
@@ -23,20 +25,23 @@ const termsFor = (amountCents: number): SprintTerms => ({...original, milestones
 
 beforeAll(async () => {
   if (!client) return
-  await client.unsafe('drop table if exists creator_submissions, creator_campaign_transfers, creator_payments, creator_sprints cascade; drop function if exists creator_campaign_expected_payout(jsonb,integer,real); drop function if exists guard_creator_bonus_budget();')
+  await client.unsafe('drop table if exists creator_submission_updates, creator_submissions, creator_campaign_transfers, creator_payments, creator_sprints cascade; drop function if exists creator_campaign_expected_payout(jsonb,integer,real); drop function if exists guard_creator_bonus_budget(); drop function if exists track_creator_campaign_budget_change(), track_creator_campaign_end(), track_creator_campaign_budget_fill(text);')
   await client.unsafe(`
-    create table creator_sprints (id text primary key, name text, budget_cents int not null, terms jsonb not null, updated_at timestamp default now());
+    create table creator_sprints (id text primary key, name text, budget_cents int not null, terms jsonb not null, updated_at timestamp default now(), starts_at timestamp not null default (now() - interval '1 day'), ends_at timestamp not null default (now() + interval '30 days'), status text not null default 'published');
     create table creator_submissions (id text primary key, sprint_id text, sprint_terms jsonb, view_count_threshold int, us_audience_percent real, approved_amount_cents int, status text, is_draft boolean default false, campaign_payout_corrected boolean not null default false);
+    create table creator_submission_updates (id text primary key, submission_id text not null, type text not null, created_at timestamp not null);
     create table creator_campaign_transfers (submission_id text primary key, from_sprint_id text, to_sprint_id text, amount_cents int);
     create table creator_payments (id text primary key, submission_id text, creator_profile_id text, bonus_sprint_id text, bonus_key text, bonus_note text, amount_cents int, currency text default 'USD', status text);
   `)
   const migration = await readFile(new URL('../../drizzle/0065_creator_budget_reservations.sql', import.meta.url), 'utf8')
   for (const statement of migration.split('--> statement-breakpoint')) if (statement.trim()) await client.unsafe(statement)
+  const window = await readFile(new URL('../../drizzle/0092_creator_rereview_window.sql', import.meta.url), 'utf8')
+  for (const statement of window.split('--> statement-breakpoint')) if (statement.trim()) await client.unsafe(statement)
   await client.unsafe(`create trigger creator_bonus_budget_payment before insert or update on creator_payments for each row execute function guard_creator_bonus_budget(); create trigger creator_bonus_budget_campaign before update of terms on creator_sprints for each row execute function guard_creator_bonus_budget();`)
 })
 beforeEach(async () => {
   if (!client) return
-  await client.unsafe('truncate creator_submissions, creator_campaign_transfers, creator_payments, creator_sprints cascade')
+  await client.unsafe('truncate creator_submission_updates, creator_submissions, creator_campaign_transfers, creator_payments, creator_sprints cascade')
   await client`insert into creator_sprints (id,name,budget_cents,terms) values (${originalId},'Original',5000,${JSON.stringify(original)}), ('other','Other',9000,${JSON.stringify(original)})`
   await client`insert into creator_sprints (id,name,budget_cents,terms,budget_pool_id) values (${mgcId},'MGC',999999,${JSON.stringify(mgc)},${originalId})`
 })
@@ -111,4 +116,33 @@ integration('updating a pending request replaces its own reservation instead of 
     await tx.execute(sql`update creator_submissions set sprint_terms=${JSON.stringify(termsFor(4500))}::jsonb where id='first'`)
   })
   expect(await balances(mgcId)).toMatchObject({pending:4500})
+})
+
+integration('pool fill starts one shared seven-day window and only post-closure requests count', async () => {
+  await request('original-post', originalId, 4_000)
+  expect(await submissionRereviewRestriction(db!, 'original-post', originalId, new Date())).toBeNull()
+  await request('fills-pool', mgcId, 1_000)
+  const [owner] = await client!<{ filled_ms: string | null }[]>`select floor(extract(epoch from budget_filled_at) * 1000)::bigint as filled_ms from creator_sprints where id = ${originalId}`
+  expect(owner.filled_ms).not.toBeNull()
+  const closedAt = Number(owner.filled_ms)
+  const within = new Date(closedAt + 6 * 86_400_000)
+  await client!`insert into creator_submission_updates values ('before', 'original-post', 'rereview_requested', ${new Date(closedAt - 1_000).toISOString()}::timestamp)`
+  expect(await submissionRereviewRestriction(db!, 'original-post', originalId, within)).toBeNull()
+  expect(await submissionRereviewRestriction(db!, 'fills-pool', mgcId, new Date(closedAt + 7 * 86_400_000))).toContain('window')
+  await client!`insert into creator_submission_updates values ('after', 'original-post', 'rereview_requested', ${new Date(closedAt + 1_000).toISOString()}::timestamp)`
+  await client!`insert into creator_campaign_transfers values ('original-post', ${originalId}, 'other', 0)`
+  await client!`update creator_submissions set sprint_id = 'other' where id = 'original-post'`
+  expect(await submissionRereviewRestriction(db!, 'original-post', 'other', within)).toContain('already used')
+  expect(await submissionRereviewRestriction(db!, 'unrelated-post', 'other', within)).toBeNull()
+})
+
+integration('ending a campaign early starts its window at the actual end', async () => {
+  await client!`update creator_sprints set status = 'ended' where id = 'other'`
+  const [campaign] = await client!<{ ended_ms: string; scheduled_ms: string }[]>`select
+    floor(extract(epoch from ended_at) * 1000)::bigint as ended_ms,
+    floor(extract(epoch from ends_at) * 1000)::bigint as scheduled_ms
+    from creator_sprints where id = 'other'`
+  expect(Number(campaign.ended_ms)).toBeLessThan(Number(campaign.scheduled_ms))
+  expect(await submissionRereviewRestriction(db!, 'post', 'other', new Date(Number(campaign.ended_ms) + 6 * 86_400_000))).toBeNull()
+  expect(await submissionRereviewRestriction(db!, 'post', 'other', new Date(Number(campaign.ended_ms) + 7 * 86_400_000))).toContain('window')
 })

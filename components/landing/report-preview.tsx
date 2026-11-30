@@ -13,11 +13,34 @@ import { prepareCanvas } from '@/lib/creator/export-slides'
 import { nativeReportEntry, sampleReportTour, reportInstrumentIsVisible } from '@/lib/creator/report-tour'
 import type { ContentSlide, GeneratorImage } from '@/lib/creator/content-generator'
 import { previewLandmarks, previewPortrait } from './overlay'
-import { createReportOverlay } from '@/lib/creator/report-overlay'
+import { createReportOverlay, type ReportOverlay } from '@/lib/creator/report-overlay'
+import { drawFaceTreatment } from '@/lib/creator/face-treatment'
+import { metricFaceOverlay } from '@/lib/creator/face-metric-guides'
+import { reportPortraitProjection } from '@/lib/creator/report-portrait'
+import { projectImagePoint } from '@/lib/creator/mobile-overlay-engine/layout'
 
 const images: GeneratorImage[] = [{ id: 'example-portrait', name: 'Example portrait', dataUrl: previewPortrait.src, width: previewPortrait.width, height: previewPortrait.height,
   landmarks: { ...previewLandmarks, source: 'apple-vision' }, status: 'ready' }]
 const categories = [...reportCategories].sort((a, b) => a.id === 'overall' ? -1 : b.id === 'overall' ? 1 : 0)
+
+// Hand-traced on the demo portrait where the hair and visible ear meet skin.
+const portraitGuides: Record<string, Array<{ x: number; y: number }>> = {
+  hair: [{ x: .321, y: .348 }, { x: .343, y: .319 }, { x: .385, y: .321 }, { x: .424, y: .305 }, { x: .475, y: .289 }, { x: .54, y: .287 }, { x: .598, y: .28 }, { x: .638, y: .297 }, { x: .661, y: .334 }, { x: .676, y: .377 }],
+  ears: [{ x: .706, y: .4 }, { x: .724, y: .407 }, { x: .729, y: .422 }, { x: .717, y: .441 }, { x: .698, y: .451 }, { x: .677, y: .451 }],
+}
+
+function previewCategoryOverlay(slide: ContentSlide): ReportOverlay {
+  const image = images[0]
+  const size = { width: mockReportSize.width, height: mockReportHeroHeight }
+  const overlay = createReportOverlay(slide, image, size, size.width, true)
+  if (slide.categoryId === 'cheeks' && !overlay.primitives.length) return metricFaceOverlay(overlay, image, 'cheeks.width')
+  const guide = portraitGuides[slide.categoryId]
+  if (!guide) return overlay
+  const projection = reportPortraitProjection(image, size, overlay.portraitCrop)
+  return { ...overlay, primitives: [{ id: `portrait-${slide.categoryId}`, kind: 'polyline', points: [], closed: false,
+    pixelPoints: guide.map(point => projectImagePoint(point, image, projection)) }] }
+}
+
 function CategoryIcon({ id }: { id: string }) {
   return <MoggingIcon name={reportCategoryIcon(id)} size={16} />
 }
@@ -42,10 +65,7 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto' }: { acti
   const slide = useMemo<ContentSlide>(() => ({ id: 'homepage-report', templateId: 'mock-report', imageId: images[0].id, categoryId,
     currentScore: '7.2', potentialScore: '8.5', categoryScores: [], mockReport: { category, scroll: 0 }, eyebrow: '', headline: '', supportingCopy: '', metricLabel: category.title, metricValue: String(category.score), cta: '' }), [category, categoryId])
   const initialSlide = useRef(slide).current
-  const overlay = useMemo(() => {
-    const result = createReportOverlay(slide, images[0], { width: mockReportSize.width, height: mockReportHeroHeight }, mockReportSize.width, true)
-    return { ...result, labelLayout: 'mobile' as const, value: categoryId === 'overall' ? `${(Number(slide.currentScore) * .8).toFixed(1)} / 8` : `${category.score.toFixed(1)} / 10` }
-  }, [slide, categoryId, category.score])
+  const overlay = useMemo(() => previewCategoryOverlay(slide), [slide])
   const maximum = useMemo(() => mockReportScrollMax(category), [category])
 
   useEffect(() => { autoplay.current = true; setPlaying(playback === 'auto'); setCategoryId('overall'); setScroll(0) }, [startAt, playback])
@@ -108,11 +128,16 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto' }: { acti
       const lift = owner?.lift ?? 0
       // The focused node has exactly one renderer for the entire lift and return.
       const paint = createCanvasPainter(node => region && floating && node.id === region.id ? { opacity: 0 } : {})
-      drawMockReport(context, current, prepared.image, overlay, format.width, format.height, reduced ? 4000 : clock.current, {
-        paint, cull: true, regions, interactiveChrome: true, metricProgress: reduced || playback === 'still' ? 1 : nativeReportEntry(animationTime.current),
-        growthProgress: progress('potential', regions.find(region => region.id === 'potential')!.y),
-        featureProgress: progress, actionState: tour.region.id === 'action-plan' ? actionState : undefined,
-      })
+      // A paused tour must still render the selected category's settled overlay.
+      drawMockReport(context, current, prepared.image, overlay, format.width, format.height, clock.current,
+        (ctx, face, width, time) => drawFaceTreatment(ctx, face, width, time, !playing || Boolean(reduced), 1, {
+          inkScale: format.width / mockReportSize.width,
+          markerScale: .84,
+        }), {
+          paint, cull: true, regions, interactiveChrome: true, metricProgress: reduced || playback === 'still' ? 1 : nativeReportEntry(animationTime.current),
+          growthProgress: progress('potential', regions.find(region => region.id === 'potential')!.y),
+          featureProgress: progress, actionState: tour.region.id === 'action-plan' ? actionState : undefined,
+        })
       if (canvas.current && (now - lastContrast > 120)) {
         const summary = menu.current?.querySelector('summary')
         if (summary) (summary as HTMLElement).dataset.ink = reportGlassInk(canvas.current, { x: 18, y: 61, width: (summary as HTMLElement).offsetWidth, height: 38 })

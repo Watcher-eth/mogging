@@ -22,8 +22,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return json(res, 200, await getCreatorDashboard(session.user.id, view))
     }
     if (req.method === 'POST') {
-      await getOrCreateCreatorProfile(session.user.id)
-      return json(res, 200, { registered: true })
+      const profile = await getOrCreateCreatorProfile(session.user.id)
+      return json(res, 200, { registered: true, signupRequired: profile.signupRequired })
     }
     if (req.method === 'PATCH') {
       const input = parseBody(creatorProfileSchema, req.body)

@@ -11,14 +11,20 @@ let uploadExists = true
 let messages: any[] = []
 let assignment: any
 let assignmentCalls = 0
+let closedCampaign: boolean
 const tx = {
   execute: async () => [{ id: 'owner', budget_cents: 100000, terms: {}, committed: submission.approvedAmountCents ?? 0, pending: 0 }],
-  query: { creatorPayments: { findMany: async () => payments } },
+  query: {
+    creatorPayments: { findMany: async () => payments },
+    creatorCampaignTransfers: { findFirst: async () => undefined },
+    creatorSprints: { findFirst: async () => closedCampaign ? { startsAt: new Date(Date.now() - 86_400_000), endsAt: new Date(Date.now() - 1_000) } : undefined },
+    creatorSubmissionUpdates: { findFirst: async () => ({ id: 'earlier-rereview' }) },
+  },
   select: () => ({ from: () => ({ where: () => ({ for: async () => [submission] }) }) }),
   insert: () => ({ values: async (value: any) => { messages.push(value) } }),
   update: () => ({ set: (value: any) => ({ where: () => ({ returning: async () => { writes++; submission = {...submission, ...value}; return [submission] } }) }) }),
 }
-mock.module('./rereview-campaign', () => ({ expiredRereviewAssignment: async () => { assignmentCalls++; return assignment } }))
+mock.module('./rereview-campaign', () => ({ rereviewAssignment: async () => { assignmentCalls++; return assignment } }))
 mock.module('@/lib/db', () => ({ schema, db: {
   query: { creatorProfiles: { findFirst: async () => ({id:'creator', authStatus:'verified'}) }, creatorSubmissions: { findFirst: async () => submission } },
   transaction: async (fn: any) => fn(tx),
@@ -30,7 +36,7 @@ const input = { analyticsVideoUrl:'https://untrusted.example/fake.mp4', analytic
   analyticsSizeBytes:100, viewCountThreshold:40000, usAudiencePercent:40 }
 beforeEach(() => {
   submission = {id:'submission', creatorProfileId:'creator', sprintId:'campaign', sprintTerms:defaultCreatorSprintTerms(), status:'paid', approvedAmountCents:1000, analyticsStorageKey:'old-key', analyticsScreenshotUrl:'https://media.example/old.mp4', viewCountThreshold:20000}
-  payments = [{status:'paid',amountCents:1000}]; verified=0; writes=0; uploadExists=true; messages=[]; assignment=undefined; assignmentCalls=0
+  payments = [{status:'paid',amountCents:1000}]; verified=0; writes=0; uploadExists=true; messages=[]; assignment=undefined; assignmentCalls=0; closedCampaign=false
 })
 test('fresh analytics reopen the same submission and preserve prior approved earnings', async () => {
   const updated = await requestSubmissionReview('user','submission',input)
@@ -60,9 +66,11 @@ test('held facial analytics can be replaced at 20K and then block duplicate revi
     status: 'in_review', reviewRequestedAt: new Date(), viewCountThreshold: 5_000, approvedAmountCents: null,
   }
   payments = []
+  closedCampaign = true
   await expect(requestSubmissionReview('user', 'submission', { ...input, viewCountThreshold: 20_000 }))
     .resolves.toMatchObject({ status: 'in_review', viewCountThreshold: 20_000 })
   await expect(requestSubmissionReview('user', 'submission', input)).rejects.toThrow('already awaiting review')
+  expect(messages[1]).toMatchObject({ type: 'in_review' })
   expect(writes).toBe(1)
 })
 test('another creator cannot reopen the submission', async () => {
@@ -136,4 +144,21 @@ test('an unrelated rereview or failed upload does not close the request', async 
   await expect(requestSubmissionReview('user', 'submission', { ...input, analyticsVideoRequestId: analyticsRequest.id })).rejects.toThrow('complete physical analytics recording')
   expect(submission.analyticsVideoRequest).toEqual(analyticsRequest)
   expect(writes).toBe(0)
+})
+
+test('a closed campaign restriction stops the request before assigning rates or changing the post', async () => {
+  closedCampaign = true
+  await expect(requestSubmissionReview('user', 'submission', input)).rejects.toThrow('already used its one rereview')
+  expect(assignmentCalls).toBe(0)
+  expect(writes).toBe(0)
+  expect(messages).toHaveLength(0)
+})
+
+test('an admin-requested replacement is still accepted after the rereview window closes', async () => {
+  closedCampaign = true
+  submission = { ...submission, analyticsVideoRequest: { id: '00000000-0000-4000-8000-000000000002', description: 'Show the full analytics.' } }
+  const updated = await requestSubmissionReview('user', 'submission', { ...input, analyticsVideoRequestId: submission.analyticsVideoRequest.id })
+  expect(updated).toMatchObject({ status: 'in_review', analyticsVideoRequest: null })
+  expect(assignmentCalls).toBe(0)
+  expect(messages[1]).toMatchObject({ type: 'in_review' })
 })

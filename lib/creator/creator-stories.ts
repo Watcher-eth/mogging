@@ -1,5 +1,5 @@
 import { sculptureModelLabels, type SculptureMaterial, type SculptureModel } from './cephra-study'
-import { sculptureScripts, sculptureRecording, sculptureScriptById, sculptureReportSection, sculptureScriptStudy } from './cephra-scripts'
+import { sculptureScripts, sculptureRecording, sculptureScriptById, sculptureReportSection, sculptureScriptDuration, sculptureScriptStudy } from './cephra-scripts'
 import profileGuides from '@/public/creator/profile-guides.json'
 import { profileStudySchema, profileFeatureForText, profileFeatureLabels, type ProfileStudy } from './video-profile'
 import { narratedPortraitProgram } from './portrait-program'
@@ -18,6 +18,7 @@ import type { ReportCategory } from './mobile-overlay-engine/report-data'
 import type { VideoDirection, VideoRecipe } from './video-composition'
 import { scriptTokens, scriptRevision, type VideoScript } from './video-script'
 import type { SemanticBeat } from './video-semantics'
+import { editorialWordEvents } from './editorial-scenes'
 
 export const creatorSubjectAnalysisSchema = z.object({
   version: z.literal(1), subjectId: z.string(), subject: z.string(), analyzedAt: z.string(), provider: z.string(), model: z.string(), promptVersion: z.string(), scope: z.string(),
@@ -26,10 +27,11 @@ export const creatorSubjectAnalysisSchema = z.object({
 })
 export type CreatorSubjectAnalysis = z.infer<typeof creatorSubjectAnalysisSchema>
 type FeatureOpening = 'lip-choice' | 'jaw-choice' | 'jaw-width-choice' | 'smile-choice'
-export type CreatorStoryOption = { id: string; title: string; kind?: 'feature-story' | 'score-walkthrough' | 'sculpture-explainer'; sculptureScriptId?: string; recording?: string; draft?: string; voice?: VoiceDirection; preview?: string; imageIds?: string[]; defaultLength?: 45 | 60; featureOpening?: FeatureOpening; directions?: Record<string, VideoDirection>; editorialRatings?: Array<{feature:string;score:number}> }
+type StoryPhotoBeat = { match: string; imageId: string }
+export type CreatorStoryOption = { id: string; title: string; kind?: 'feature-story' | 'score-walkthrough' | 'sculpture-explainer'; sculptureScriptId?: string; featuredRecording?: boolean; recording?: string; draft?: string; voice?: VoiceDirection; preview?: string; imageIds?: string[]; photoBeats?: StoryPhotoBeat[]; defaultLength?: 45 | 60; featureOpening?: FeatureOpening; directions?: Record<string, VideoDirection>; editorialRatings?: Array<{feature:string;score:number}>; evidence?: CreatorStoryEvidence; portraitImageIds?: string[]; media?: import('./media-asset').MediaAsset[] }
+type CreatorStoryEvidence = { baselineId: string; comparisonId: string; topic: SemanticBeat['feature']; revealLabel: string; photoComparison?: boolean; revealEdit?: number }
 export type CreatorStory = CreatorStoryOption & {
-  media?: import('./media-asset').MediaAsset[]; images: GeneratorImage[]; portraitImageIds?: string[]; analysis?: string; alternatives?: CreatorStoryOption[];
-  evidence: { baselineId: string; comparisonId: string; topic: SemanticBeat['feature']; revealLabel: string; photoComparison?: boolean; revealEdit?: number }
+  images: GeneratorImage[]; analysis?: string; alternatives?: CreatorStoryOption[]; evidence: CreatorStoryEvidence
 }
 async function readJson(url: string) {
   const response = await fetch(url)
@@ -37,8 +39,8 @@ async function readJson(url: string) {
   return response.json()
 }
 export function creatorStoryOptions(story: CreatorStory): CreatorStoryOption[] {
-  return [{ id: story.id, title: story.title, kind: story.kind ?? 'feature-story', recording: story.recording, imageIds: story.imageIds, defaultLength: story.defaultLength, featureOpening: story.featureOpening, directions: story.directions, editorialRatings: story.editorialRatings }, ...story.alternatives ?? []]
-    .toSorted((a, b) => Number(b.id === story.id) - Number(a.id === story.id) || Number(b.kind === 'score-walkthrough') - Number(a.kind === 'score-walkthrough'))
+  return [{ id: story.id, title: story.title, kind: story.kind ?? 'feature-story', featuredRecording: story.featuredRecording, recording: story.recording, imageIds: story.imageIds, photoBeats: story.photoBeats, defaultLength: story.defaultLength, featureOpening: story.featureOpening, directions: story.directions, editorialRatings: story.editorialRatings }, ...story.alternatives ?? []]
+    .toSorted((a, b) => Number(b.id === story.id) - Number(a.id === story.id) || Number(Boolean(b.featuredRecording)) - Number(Boolean(a.featuredRecording)) || Number(b.kind === 'score-walkthrough') - Number(a.kind === 'score-walkthrough'))
 }
 const storyCatalogs = new Map<string, Promise<CreatorStory>>()
 export function loadCreatorStoryCatalog(subjectId: string): Promise<CreatorStory> {
@@ -71,7 +73,7 @@ export async function loadCreatorStory(subjectId: string, storyId?: string) {
   const stories = creatorStoryOptions(base)
   const option = stories.find(option => option.id === (storyId ?? stories[0]?.id))
   if (!option || Boolean(option.recording) === Boolean(option.draft)) throw new Error('Choose an available story for this person.')
-  const story = { ...base, ...option, featureOpening: option.featureOpening, directions: option.directions, editorialRatings: option.editorialRatings, recording: option.recording, draft: option.draft, images: option.imageIds ? option.imageIds.map(id => { const image = base.images.find(image => image.id === id); if (!image) throw new Error('A story image is missing.'); return image }) : base.images }
+  const story = { ...base, ...option, evidence: option.evidence ?? base.evidence, featureOpening: option.featureOpening, directions: option.directions, photoBeats: option.photoBeats, editorialRatings: option.editorialRatings, recording: option.recording, draft: option.draft, images: option.imageIds ? option.imageIds.map(id => { const image = base.images.find(image => image.id === id); if (!image) throw new Error('A story image is missing.'); return image }) : base.images }
   const [recording, draft, analysis] = await Promise.all([
     option.recording ? loadRecording(option.recording) : undefined,
     option.draft ? readJson(option.draft) : undefined,
@@ -87,7 +89,7 @@ export async function loadCreatorStory(subjectId: string, storyId?: string) {
 export function creatorStoryCut(master: VideoScript, seconds: ProductionLength, story?: CreatorStory) {
   const sculpture=sculptureScriptById(story?.sculptureScriptId);
   const ids=sculpture?.cuts?.[seconds as 30|45];
-  if(sculpture?.authored && !ids && (sculptureRecording(sculpture)?.durationMs??0)>seconds*1000)
+  if(sculpture?.authored && !ids && (sculptureScriptDuration(sculpture))>seconds*1000)
     throw new Error('The complete recorded demonstration exceeds this length.');
   if(!sculpture || !ids)return productionCut(master,seconds);
   const selected=new Set(ids),recording=sculptureRecording(sculpture);
@@ -109,7 +111,7 @@ export async function loadSculptureStory(scriptId: string, material: SculptureMa
     dataUrl:`/creator/sculpture/${model}-${material}.webp`,width:720,height:720,landmarks:null,status:'ready'};
   const story: CreatorStory = {
     id: sculpture.id, title: sculpture.title, kind: 'sculpture-explainer', sculptureScriptId: sculpture.id,
-    recording: `/creator/sculpture/voices/${sculpture.id}-recording.json`, images: [photo],
+    recording: `/creator/sculpture/voices/${sculpture.id}-recording.json`, images: [photo, ...(sculpture.reportPhoto ? [sculpture.reportPhoto] : [])],
     evidence: { baselineId: photo.id, comparisonId: photo.id, topic: 'whole', revealLabel: '' },
   };
   return { story, ...recording };
@@ -150,6 +152,34 @@ export function creatorAnalysisInput(input: AnalysisPostInput, subject: string, 
     strongestFeature: strongest?.id ?? '', strongestScore: strongest ? String(strongest.score) : '', opportunityFeature: opportunity?.id ?? '', opportunityScore: opportunity ? String(opportunity.score) : '' }
 }
 
+function storyPhotoDirection(story: CreatorStory, beat: SemanticBeat, direction: VideoDirection, variation: number): VideoDirection | undefined {
+  const images = new Map(story.images.filter(image => ['ready', 'warning'].includes(image.status)).map(image => [image.id, image]))
+  const named = story.images.filter(image => image.purpose === 'reference' && image.name.trim().includes(' '))
+    .map(image => ({ match: image.name.trim(), imageId: image.id }))
+  const words = scriptTokens(beat.quote).map((word, index) => ({ text: word.text, startMs: index }))
+  const used = new Set<string>()
+  const photos = [...(story.photoBeats ?? []), ...named].flatMap(({match, imageId}) => {
+    const photo = images.get(imageId)
+    if (!photo) return []
+    const anchor = scriptTokens(match).map(word => word.text).join(' ')
+    const [event] = editorialWordEvents([{ anchor, feature: beat.feature }], words)
+    return event ? [{ anchor, photo, word: event.atMs }] : []
+  }).sort((a, b) => a.word - b.word).filter(({ photo }) => {
+    if (used.has(photo.dataUrl)) return false
+    used.add(photo.dataUrl)
+    return true
+  }).slice(0, 5)
+  if (!photos.length) return
+  return {
+    kind: 'portrait', imageId: photos[0].photo.id, categoryId: direction.categoryId, overlay: 'none',
+    presentation: {
+      kind: 'story-photos', variant: variation % 6, feature: beat.feature,
+      referenceIndex: 0, imageIds: photos.slice(1).map(({ photo }) => photo.id),
+      beats: photos.map(({ anchor }) => ({ anchor, feature: beat.feature })),
+    },
+  }
+}
+
 // Evidence bindings supplement the existing director; the selected format still owns layout.
 export function creatorStoryDirections(story: CreatorStory, script: VideoScript, input: AnalysisPostInput, images: GeneratorImage[], reports: ReportCategory[], recipe: VideoRecipe, variation: number) {
   const directions: Record<string, VideoDirection> = {}, evidence = story.evidence
@@ -158,7 +188,7 @@ export function creatorStoryDirections(story: CreatorStory, script: VideoScript,
     for(const shot of productionVisualPlan(script,input,images,reports,recipe,variation)) {
       const index=sculpture.sections.findIndex(section=>(section.id??section.role)===shot.cue.sourceId)
       if(index<0)throw new Error('A sculpture section has no matching visual direction.')
-      directions[shot.id]=sculptureReportSection(sculpture.sections[index]) ? {kind:'report',categoryId:sculpture.categoryId,imageId:images[0].id,focus:sculpture.reportMetricId ? 'feature:'+sculpture.reportMetricId : 'category-score',closingReport:true} : {kind:'portrait',categoryId:sculpture.categoryId,imageId:images[0].id,overlay:'none',sculpture:sculptureScriptStudy(sculpture,index,variation)}
+      directions[shot.id]=sculptureReportSection(sculpture.sections[index]) ? {kind:'report',categoryId:sculpture.categoryId,imageId:images.find(image => image.id === sculpture.reportPhoto?.id)?.id ?? images[0].id,focus:sculpture.reportMetricId ? 'feature:'+sculpture.reportMetricId : 'category-score',closingReport:true} : {kind:'portrait',categoryId:sculpture.categoryId,imageId:images[0].id,overlay:'none',sculpture:sculptureScriptStudy(sculpture,index,variation)}
     }
     return directions
   }
@@ -172,6 +202,7 @@ export function creatorStoryDirections(story: CreatorStory, script: VideoScript,
     (image.status === 'ready' || image.status === 'warning') &&
     !/(?:^|-)profile(?:-|$)/i.test(image.id) && pool.findIndex(photo => photo.dataUrl === image.dataUrl) === index)
   const contextImages = new Map<string, GeneratorImage>()
+  const photoDirections = new Map<string, VideoDirection | undefined>()
   for (const shot of productionVisualPlan(script, input, planningImages, reports, recipe, variation)) {
     let authored = story.directions?.[shot.cue.sourceId]
     if(authored?.featureStudy&&!editorial){
@@ -266,6 +297,17 @@ export function creatorStoryDirections(story: CreatorStory, script: VideoScript,
       }
 
       continue
+    }
+    if (!['cta', 'product', 'takeaway'].includes(shot.cue.section!.role)) {
+      if (!photoDirections.has(cue)) {
+        photoDirections.set(cue, storyPhotoDirection(story, { ...shot.beat, quote: shot.cue.text, feature: evidence.topic }, shot.direction, variation))
+      }
+      const bound = photoDirections.get(cue)
+      if (bound) {
+        directions[shot.id] = { portraitProgram: undefined, photoStudy: undefined, portraitFX: undefined,
+          study: undefined, profileStudy: undefined, featureStudy: undefined, graphic: undefined, ...bound }
+        continue
+      }
     }
     const contextShot = shot.direction.kind === 'portrait' && shot.beat.feature === 'whole' &&
       ['context', 'observe'].includes(shot.beat.intent) && !shot.direction.featureStudy &&

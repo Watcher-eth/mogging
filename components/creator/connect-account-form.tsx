@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Check, Loader2 } from '@/components/ui/mogging-glyphs'
+import { Check, Copy, Loader2 } from '@/components/ui/mogging-glyphs'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { SocialPlatformLogo } from '@/components/brand/social-platform-logo'
 import { Field, fieldClass } from './creator-shell'
 import type { CreatorSocialAccount } from './types'
 import { apiGet, apiPost, ApiClientError } from '@/lib/api/client'
-import { CreatorReferralCode, CreatorReferralDetails } from './referral-details'
-import { cn } from '@/lib/utils'
+import { CreatorReferralCode, CreatorReferralDetails, copyReferral } from './referral-details'
+import { motion, useReducedMotion } from 'motion/react'
+import { useRouter } from 'next/router'
+import { motionEase, motionTiming } from '@/lib/creator/motion-presets'
 import { FollowerRangeSelect } from './tiktok-anchor-onboarding'
 import type { FollowerRange } from '@/lib/creator/tiktok-anchor'
 
@@ -24,6 +26,8 @@ export function ConnectAccountForm({
   onConnected: (account: CreatorSocialAccount) => Promise<void>
   counts: { tiktok: number; instagram: number }
 }) {
+  const router = useRouter()
+  const reduced = useReducedMotion()
   const [busy, setBusy] = useState(false)
   const [videoAnalyticsAvailable, setVideoAnalyticsAvailable] = useState(false)
   useEffect(() => {
@@ -36,7 +40,7 @@ export function ConnectAccountForm({
   async function authorizeVideoAnalytics() {
     setBusy(true)
     try {
-      const result = await apiPost<{ url: string }>('/api/creator/oauth/tiktok/start', {})
+      const result = await apiPost<{ url: string }>('/api/creator/oauth/tiktok/start', { destination: router.pathname === '/creator/setup' ? 'setup' : 'accounts' })
       window.location.assign(result.url)
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : 'Could not connect TikTok analytics')
@@ -66,42 +70,11 @@ export function ConnectAccountForm({
       setBusy(false)
     }
   }
-  if (connected) {
-    return (
-      <div className="creator-dialog-form grid gap-5 p-6 sm:p-7">
-        <div>
-          <span className="mb-3 grid size-10 place-items-center rounded-full bg-[#00A8EF] text-white">
-            <Check className="size-5" />
-          </span>
-          <h3 className="font-semibold">Your account is connected</h3>
-          <p className="mt-1 text-sm text-zinc-500">
-            Include your code in post captions; you can also share your permanent referral link.
-          </p>
-        </div>
-        <div className="min-w-0">
-          <CreatorReferralCode trackingLink={connected.trackingLink} />
-          <CreatorReferralDetails trackingLink={connected.trackingLink} />
-        </div>
-        <Button
-          onClick={async () => {
-            setBusy(true)
-            try {
-              await onConnected(connected)
-            } finally {
-              setBusy(false)
-            }
-          }}
-          disabled={busy}
-        >
-          Done
-        </Button>
-      </div>
-    )
-  }
+  if (connected) return <ConnectedAccountBio account={connected} onDone={() => onConnected(connected)} />
   return (
     <form onSubmit={connect} className="creator-dialog-form grid gap-5 p-6 sm:p-7">
       {platform === 'tiktok' && videoAnalyticsAvailable ? <Button type="button" variant="outline" disabled={busy} onClick={authorizeVideoAnalytics}>Connect automatic TikTok analytics</Button> : null}
-      <div className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label="Publishing platform" className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
         {(['tiktok', 'instagram'] as const).map((option) => (
           <button
             key={option}
@@ -112,13 +85,10 @@ export function ConnectAccountForm({
               setIdentity('')
               setFollowerRange('')
             }}
-            className={cn(
-              'creator-selection flex items-center gap-2 border text-sm capitalize',
-              platform === option
-                ? 'creator-choice-selected'
-                : 'border-zinc-200',
-            )}
+            aria-pressed={platform === option}
+            className="relative isolate flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm capitalize text-slate-700"
           >
+            {platform === option && <motion.span aria-hidden="true" layoutId="connect-platform" className="absolute inset-0 -z-10 rounded-xl bg-white shadow-sm" transition={{ duration: reduced ? 0 : motionTiming.exit, ease: motionEase }} />}
             <SocialPlatformLogo platform={option} className="size-5" />
             {option}
             <span className="ml-auto text-xs text-zinc-500">
@@ -160,4 +130,28 @@ export function ConnectAccountForm({
       </Button>
     </form>
   )
+}
+
+export function ConnectedAccountBio({ account, onDone }: { account: CreatorSocialAccount; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const link = account.trackingLink?.isActive ? account.trackingLink : null
+  return <div className="grid gap-5 p-6 sm:p-7">
+    <div>
+      <span className="mb-3 grid size-10 place-items-center rounded-xl bg-sky-50 text-sky-800"><Check className="size-5" /></span>
+      <h3 className="text-lg font-semibold tracking-tight">Your account is connected</h3>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">{link ? 'Copy your Mogging link and paste it into the website field in your profile bio.' : 'Add your publishing handle in Accounts to get a Mogging bio link.'}</p>
+    </div>
+    {link && <div className="grid gap-2 rounded-2xl bg-[#f2f7fb] p-4">
+      <span className="text-xs font-semibold text-slate-700">Your bio link</span>
+      <span className="select-all break-all text-sm text-slate-800">{link.publicUrl}</span>
+      <Button type="button" variant="outline" className="mt-2 justify-self-start" onClick={() => void copyReferral(link.publicUrl, 'Bio link')}><Copy className="size-4" /> Copy link</Button>
+    </div>}
+    {link && <div><p className="text-xs text-slate-600">Referral code for captions</p><CreatorReferralCode trackingLink={link} /><CreatorReferralDetails trackingLink={link} showLink={false} /></div>}
+    <Button type="button" disabled={busy} onClick={async () => {
+      setBusy(true)
+      try { await onDone() }
+      catch { toast.error('Could not continue. Try again.') }
+      finally { setBusy(false) }
+    }}>Done</Button>
+  </div>
 }

@@ -1,3 +1,5 @@
+import { creatorCampaignBonusKinds } from './campaign-bonuses'
+import { hasPreferredPayout, withPreferredPayout } from './preferred-payout'
 import { campaignSubmissionPlatforms } from './facial-campaign-update'
 import { creatorRetainerTerms } from './retainer'
 import { campaignPublishingCopy } from './campaign-publishing-policy'
@@ -114,10 +116,11 @@ export async function listCreatorSprints(
       }
     const sprint = {
       ...row,
+      bonusKinds: creatorCampaignBonusKinds(profile?.id),
       description: campaignPublishingCopy(row.description),
       audience: admin ? row.audience : undefined,
       budgetCents: spending?.budgetCents ?? row.budgetCents,
-      terms: creatorRetainerTerms({ ...row.terms, platforms: campaignSubmissionPlatforms(row), bonusBudgetCents: spending?.bonusBudgetCents ?? row.terms.bonusBudgetCents }, row.status === 'published' && row.startsAt <= now && row.endsAt > now ? profile?.retainerTerms : undefined, now),
+      terms: withPreferredPayout(creatorRetainerTerms({ ...row.terms, platforms: campaignSubmissionPlatforms(row), bonusBudgetCents: spending?.bonusBudgetCents ?? row.terms.bonusBudgetCents }, row.status === 'published' && row.startsAt <= now && row.endsAt > now ? profile?.retainerTerms : undefined, now), row.status === 'published' && row.startsAt <= now && row.endsAt > now && hasPreferredPayout(profile?.id)),
       pendingCents: spending?.pendingCents ?? 0,
       budgetPoolId: spending?.poolId,
       budgetPoolName: spending?.poolName,
@@ -228,6 +231,7 @@ export async function sprintApprovedSubmissions(
 export async function saveCreatorSprint(
   input: z.infer<typeof sprintInputSchema>,
 ) {
+  if (input.terms.preferredPayout) throw new ApiError(400, 'Preferred rates are assigned per creator')
   return db.transaction(async (tx) => {
     let existingStatus = 'draft'
     let audience = input.audience ?? DEFAULT_CAMPAIGN_AUDIENCE
