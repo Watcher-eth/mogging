@@ -727,7 +727,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
   const bioStatus = reviewBioLinkStatus(reviewChecklist, bioLink?.check?.status ?? (target.resource === 'submission' ? target.item.bioLinkCheck?.status : undefined), bioOverride === false)
   const needsBioConfirmation = replacementPolicy && bioStatus === 'needs_review'
   const payoutEstimate = target.resource === 'submission'
-    ? getSubmissionPayoutEstimate(adminPayoutSelection, target.item, viewerRatio === null ? undefined : { viewerRatio, missingBio: bioStatus === 'missing' })
+    ? getSubmissionPayoutEstimate(adminPayoutSelection, target.item, viewerRatio === null ? undefined : { missingBio: bioStatus === 'missing' })
     : null
   const estimatedTotalCents = payoutEstimate ? Math.max(
     target.resource === 'submission' && target.item.sprintId && (target.item.campaignPayoutCorrected || target.item.reviewRequestedAt || submissionPayments.some(payment => payment.status === 'paid')) ? target.item.approvedAmountCents || 0 : 0,

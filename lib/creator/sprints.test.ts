@@ -364,7 +364,7 @@ test('invalid or inconsistent retainer agreements cannot silently create an unre
   expect(sprintTermsSchema.safeParse({...valid,milestones:[{views:0,amountCents:5000}]}).success).toBe(false)
 })
 
-test('saved replacement rules drop one audience tier, then apply the missing-bio reduction', () => {
+test('saved replacement rules retain the missing-bio reduction and use the full audience tier', () => {
   const base = {
     ...terms, minimumTier1Percent: 15,
     milestones: [{ views: 100_000, amountCents: 2000, audienceRates: [
@@ -377,11 +377,13 @@ test('saved replacement rules drop one audience tier, then apply the missing-bio
     'A missing bio link reduces the milestone payout by 15%.',
   ]
   const policy = sprintTermsSchema.parse({ ...base, rules })
-  const evidence = { viewerRatio: 0.449, missingBio: true }
-  expect(sprintPayoutCents(policy, 100_000, 50, evidence)).toBe(1105)
-  expect(sprintPayoutCents(policy, 100_000, 30, evidence)).toBe(765)
-  expect(sprintPayoutCents(policy, 100_000, 15, evidence)).toBe(0)
-  expect(sprintPayoutCents(policy, 100_000, 50, { ...evidence, viewerRatio: 0.45 })).toBe(1700)
+  const evidence = { missingBio: true }
+  expect(sprintPayoutCents(policy, 145_000, 56, evidence)).toBe(1700)
+  expect(sprintPayoutCents(policy, 145_000, 56, { missingBio: false })).toBe(2000)
+  expect(sprintPayoutCents(policy, 100_000, 30, evidence)).toBe(1105)
+  expect(sprintPayoutCents(policy, 100_000, 15, evidence)).toBe(765)
+  expect(sprintReviewItems(policy, policy.formats[0].id).map(item => item.label)).not.toContain(rules[0])
+  expect(sprintReviewItems(policy, policy.formats[0].id, true).map(item => item.label)).toContain(rules[0])
   expect(sprintPayoutCents(policy, 100_000, 50)).toBe(2000)
   expect(sprintPayoutCents(base, 100_000, 50, evidence)).toBe(2000)
 })

@@ -206,7 +206,7 @@ export function rereviewRateCard(saved: SprintTerms, current: SprintTerms): Spri
   return { ...saved, milestones, minimumTier1Percent, maximumTier1Percent, preferredPayout }
 }
 
-export type SprintPayoutEvidence = { viewerRatio: number; missingBio: boolean }
+export type SprintPayoutEvidence = { missingBio: boolean }
 
 export function sprintPayoutCents(
   terms: SprintTerms,
@@ -226,12 +226,8 @@ export function sprintPayoutCents(
   const milestone = terms.milestones.findLast((item) => views >= item.views)
   if (milestone?.audienceRates) {
     const rates = milestone.audienceRates
-    const adjusted = evidence && usesReplacementReviewPolicy(terms)
-    const payoutAudience = adjusted && evidence.viewerRatio < 0.45
-      ? audiencePercent >= 32 ? 22.5 : audiencePercent >= 22.5 ? 15 : -1
-      : audiencePercent
-    const cents = rates.findLast(rate => payoutAudience >= rate.audiencePercent)?.amountCents ?? 0
-    return adjusted && evidence.missingBio ? Math.round(cents * 0.85) : cents
+    const cents = rates.findLast(rate => audiencePercent >= rate.audiencePercent)?.amountCents ?? 0
+    return evidence?.missingBio && usesReplacementReviewPolicy(terms) ? Math.round(cents * 0.85) : cents
   }
   return milestone
     ? Math.round(

@@ -381,7 +381,10 @@ test('a replacement rereview uses the current rate, allows publishing overrides,
   const lowReach = await reviewCreatorResource({
     ...reducedRequest, approvedAmountCents: null, payoutReductionPercent: 25, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 68.8, bioLinkConfirmedMissing: true, reviewChecklist: missingPublishingRules,
   })
-  expect(lowReach).toMatchObject({ status: 'approved', approvedAmountCents: 1244 })
+  expect(lowReach).toMatchObject({
+    status: 'approved', approvedAmountCents: 2009,
+    audienceCheck: { review: { viewerRatio: 11_100 / 129_700 } },
+  })
   submission = { ...original, status: 'pending', approvedAmountCents: null, reviewRequestedAt: null, bioLinkCheck: { status: 'missing' },
     manualReachViewCounts: { storageKey: original.analyticsStorageKey, reach: 11_100, views: 129_700 } }
   priorPayments.length = 0
@@ -396,12 +399,12 @@ test('a replacement rereview uses the current rate, allows publishing overrides,
   const firstReduction = await reviewCreatorResource({
     ...reducedRequest, approvedAmountCents: null, payoutReductionPercent: 25, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 68.8, bioLinkConfirmedMissing: true, reviewChecklist: missingPublishingRules,
   })
-  expect(firstReduction).toMatchObject({ status: 'approved', approvedAmountCents: 956 })
+  expect(firstReduction).toMatchObject({ status: 'approved', approvedAmountCents: 1721 })
   submission = firstSubmission
-  const none = await reviewCreatorResource({
+  const tierC = await reviewCreatorResource({
     ...request, adminViewCountThreshold: 129_700, adminUsAudiencePercent: 19, bioLinkConfirmedMissing: true, reviewNote: reducedRequest.reviewNote, reviewChecklist: missingPublishingRules,
   })
-  expect(none).toMatchObject({ status: 'approved', approvedAmountCents: 0 })
+  expect(tierC).toMatchObject({ status: 'approved', approvedAmountCents: 765 })
   priorPayments.push({ status: 'paid', amountCents: 1150 })
 
   submission = original

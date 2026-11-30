@@ -792,7 +792,7 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
       const bioItem = reviewChecklist.find(item => item.id === 'publishing-bio-link')
       if (bioItem) bioItem.met = bioStatus === 'verified'
       if (audienceCheck?.review) audienceCheck.review.viewerRatio = viewerRatio
-      payoutEvidence = { viewerRatio, missingBio: bioStatus === 'missing' }
+      payoutEvidence = { missingBio: bioStatus === 'missing' }
     }
     const calculated = sprintPayoutCents(submission.sprintTerms, input.adminViewCountThreshold, input.adminUsAudiencePercent, payoutEvidence)
     const preservedCents = submission.campaignPayoutCorrected || submission.reviewRequestedAt || payments.some(payment => payment.status === 'paid') ? submission.approvedAmountCents || 0 : 0

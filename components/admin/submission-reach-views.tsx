@@ -93,7 +93,7 @@ export function SubmissionReachViews({ id, storageKey, counts, usedForPayout, on
       <h3 id={heading} className="text-sm font-semibold">Reach / views ratio</h3>
       {editing ? <span role="status" className="text-sm font-semibold tabular-nums text-zinc-700">{percent === null ? 'Ratio —' : `Ratio ${percentFormat.format(percent)}%`}</span> : <ReachViewTag counts={displayedCounts} />}
     </div>
-    <p className="mt-1 text-xs text-zinc-500">{usedForPayout ? 'Counts from the recording are used automatically for earnings and Audience Excellence. Edit them if the recording shows different values.' : 'Reach is collected for analytics only.'}</p>
+    <p className="mt-1 text-xs text-zinc-500">{usedForPayout ? 'Views help determine the payout milestone. The reach ratio is tracked for analytics and Audience Excellence. Edit the counts if the recording shows different values.' : 'Reach is collected for analytics only.'}</p>
     {editing ? <form onSubmit={save} className="mt-3 grid gap-3">
       <p className="text-xs text-zinc-600">Enter the counts shown for the same video and reporting period.</p>
       <div className="grid gap-3 sm:grid-cols-2">
