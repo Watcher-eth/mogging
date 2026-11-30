@@ -1,10 +1,13 @@
 import type { SprintTerms } from './sprints'
 import type { BioLinkStatus } from './referral-placement'
 
+export const LEGACY_REACH_PENALTY_RULE = 'If Total Viewers are under 45% of Views, drop one tier.'
+
 export function usesReplacementReviewPolicy(terms?: Pick<SprintTerms, 'replacementPolicy' | 'rules' | 'retainer'> | null) {
   if (terms?.retainer) return false
   return terms?.replacementPolicy === 'nov14-2026' || Boolean(
-    terms?.rules.some(rule => rule.includes('If Total Viewers are under 45% of Views, drop one tier.')) &&
+    // Older saved terms use these sentences as the policy marker for bio-link rules and bonuses.
+    terms?.rules.some(rule => rule.includes(LEGACY_REACH_PENALTY_RULE)) &&
     terms.rules.some(rule => rule.includes('A missing bio link reduces the milestone payout by 15%.'))
   )
 }

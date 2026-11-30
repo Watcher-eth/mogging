@@ -1,4 +1,4 @@
-import { CAMPAIGN_BIO_LINK_REQUIREMENT, CAMPAIGN_PUBLISHING_GRACE_RULE, campaignPublishingCopy, campaignPublishingRuleLabel } from './campaign-publishing-policy'
+import { CAMPAIGN_BIO_LINK_REQUIREMENT, CAMPAIGN_PUBLISHING_GRACE_RULE, LEGACY_REACH_PENALTY_RULE, campaignPublishingCopy, campaignPublishingRuleLabel } from './campaign-publishing-policy'
 
 // Retained to hide mandatory-anchor wording in historical campaign snapshots.
 export const TIKTOK_ANCHOR_REQUIREMENT =
@@ -14,6 +14,11 @@ export function creatorFormatElement(element: { title: string; detail: string })
 }
 
 export function creatorCampaignRule(rule: string): string | null {
+  if (rule.includes(LEGACY_REACH_PENALTY_RULE)) {
+    rule = rule.replace(`${LEGACY_REACH_PENALTY_RULE} Tier C drops to $0.`, '')
+      .replace(LEGACY_REACH_PENALTY_RULE, '').trim()
+    if (!rule) return null
+  }
   if (rule.startsWith('Submit within')) return null
   if (rule === TIKTOK_ANCHOR_REQUIREMENT || rule === CAMPAIGN_PUBLISHING_GRACE_RULE) return null
   if (rule === 'Tag @moggingcom in the post or caption') return 'Tag @moggingcom in the post caption'
