@@ -1,4 +1,4 @@
-import { reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
+import { bioLinkReviewItemId, reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
 import { reviewReachViewCounts } from './reach-views'
 import { ANALYTICS_VIDEO_REQUEST_MAX_LENGTH } from '@/lib/creator/analytics-video-request'
 import { audienceReviewError, verifiedRecordingViews, type AudienceCheck } from '@/lib/creator/audience-check'
@@ -788,8 +788,9 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     if (policy) {
       if (!reviewCounts) throw new ApiError(409, 'The recording did not yield usable Total Viewers and Views. Enter the counts from that recording before approving.')
       const { viewerRatio } = reviewCounts
-      const bioStatus = reviewBioLinkStatus(reviewChecklist, submission.bioLinkCheck?.status, input.bioLinkConfirmedMissing)
-      const bioItem = reviewChecklist.find(item => item.id === 'publishing-bio-link')
+      const bioItemId = bioLinkReviewItemId(expected)
+      const bioStatus = reviewBioLinkStatus(reviewChecklist, submission.bioLinkCheck?.status, input.bioLinkConfirmedMissing, bioItemId)
+      const bioItem = reviewChecklist.find(item => item.id === bioItemId)
       if (bioItem) bioItem.met = bioStatus === 'verified'
       if (audienceCheck?.review) audienceCheck.review.viewerRatio = viewerRatio
       payoutEvidence = { missingBio: bioStatus === 'missing' }

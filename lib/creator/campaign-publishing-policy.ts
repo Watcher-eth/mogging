@@ -12,17 +12,25 @@ export function usesReplacementReviewPolicy(terms?: Pick<SprintTerms, 'replaceme
   )
 }
 
-export function reviewVerifiedBio(checklist?: readonly { id: string; met: boolean }[] | null) {
-  return checklist?.some(item => item.id === 'publishing-bio-link' && item.met) ?? false
+const DEFAULT_BIO_LINK_REVIEW_ITEM_ID = 'publishing-bio-link'
+
+export function bioLinkReviewItemId(items: readonly { id: string; label: string }[]) {
+  // Saved campaigns may already contain the requirement under a positional ID.
+  return items.find(item => item.label === CAMPAIGN_BIO_LINK_REQUIREMENT)?.id ?? DEFAULT_BIO_LINK_REVIEW_ITEM_ID
+}
+
+export function reviewVerifiedBio(checklist?: readonly { id: string; met: boolean }[] | null, itemId = DEFAULT_BIO_LINK_REVIEW_ITEM_ID) {
+  return checklist?.some(item => item.id === itemId && item.met) ?? false
 }
 
 export function reviewBioLinkStatus(
   checklist: Parameters<typeof reviewVerifiedBio>[0],
   detected: BioLinkStatus | null | undefined,
   confirmedMissing?: boolean,
+  itemId?: string,
 ): BioLinkStatus {
   if (confirmedMissing) return 'missing'
-  return reviewVerifiedBio(checklist) ? 'verified' : detected ?? 'needs_review'
+  return reviewVerifiedBio(checklist, itemId) ? 'verified' : detected ?? 'needs_review'
 }
 
 export const TIKTOK_CAMPAIGN_ANCHOR_URL = 'https://www.tiktok.com/t/ZS9UgQb9Cp1Eq-WbUok/#linkSource=DirectLink'
@@ -93,7 +101,7 @@ export function withCampaignPublishingRules(terms: SprintTerms): SprintTerms {
 /** Keep publishing requirements visible and recordable even when payment enforcement is waived. */
 export function publishingReviewItems<T extends { id: string; label: string; detail: string }>(items: T[], submittedAt?: Date | string | null, endsAt = CAMPAIGN_PUBLISHING_GRACE_ENDS_AT) {
   const result: { id: string; label: string; detail: string; waived?: boolean }[] = items.map(item => ({ ...item, label: campaignPublishingRuleLabel(item.label) }))
-  for (const [id, label] of [['publishing-anchor', CAMPAIGN_ANCHOR_REQUIREMENT], ['publishing-bio-link', CAMPAIGN_BIO_LINK_REQUIREMENT]]) {
+  for (const [id, label] of [['publishing-anchor', CAMPAIGN_ANCHOR_REQUIREMENT], [DEFAULT_BIO_LINK_REVIEW_ITEM_ID, CAMPAIGN_BIO_LINK_REQUIREMENT]]) {
     if (!result.some(item => item.label === label)) result.push({ id, label, detail: 'Required for all creator campaigns.' })
   }
   return result.map(item => {
