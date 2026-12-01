@@ -1,3 +1,6 @@
+import { resolveCreatorPostLink } from './post-identity'
+import { publishingTikTokHandle } from './tiktok-anchor'
+import { creatorPostPlatform } from './validation'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { env } from '@/lib/env'
@@ -93,4 +96,15 @@ function safeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left)
   const rightBuffer = Buffer.from(right)
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer)
+}
+
+
+export async function creatorTikTokPublishingHandle(video: { id: string; share_url?: string }) {
+  if (!video.share_url || creatorPostPlatform(video.share_url) !== 'tiktok') return null
+  try {
+    const post = await resolveCreatorPostLink(video.share_url)
+    return post.key === `tiktok:${video.id}` ? publishingTikTokHandle(post.url) : null
+  } catch {
+    return null
+  }
 }

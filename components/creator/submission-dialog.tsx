@@ -125,6 +125,7 @@ export function SubmissionDialog({
   const [connectingTikTok, setConnectingTikTok] = useState(false)
   const [checkingTikTok, setCheckingTikTok] = useState(false)
   const [tiktokVerification, setTikTokVerification] = useState<{ key: string; views?: number; error?: string; reconnect?: boolean }>()
+  const [manualVerificationKey, setManualVerificationKey] = useState<string | null>(null)
   const [manualViews, setViews] = useState(existingSubmission?.viewCountThreshold?.toString() || '')
   const [rejectedViews, setRejectedViews] = useState<number | null>(null)
   const [audience, setAudience] = useState(existingSubmission?.usAudiencePercent?.toString() || '')
@@ -150,11 +151,12 @@ export function SubmissionDialog({
   const visibleStep = existingSubmission ? step - 2 : earlySubmission && step === 4 ? 3 : step
   const detected = detectPostingAccount(postUrl, data?.socialAccounts || [], selectedAccountId)
   const { platform } = detected
-  const automaticTikTok = !analyticsRequest && !previewOnly && platform === 'tiktok' && Boolean(data?.featureFlags.tiktokAnalyticsEnabled)
-  const unlabelledAccounts = automaticTikTok ? detected.candidates.filter(account => !account.handle && account.connectionMethod === 'oauth') : []
+  const tiktokAvailable = !analyticsRequest && !previewOnly && platform === 'tiktok' && Boolean(data?.featureFlags.tiktokAnalyticsEnabled)
+  const unlabelledAccounts = tiktokAvailable ? detected.candidates.filter(account => !account.handle && account.connectionMethod === 'oauth') : []
   const publishingAccount = detected.account ?? unlabelledAccounts.find(account => account.id === selectedAccountId) ?? (unlabelledAccounts.length === 1 ? unlabelledAccounts[0] : undefined)
   const accountId = publishingAccount?.id || ''
   const verificationKey = JSON.stringify([postUrl, accountId])
+  const automaticTikTok = tiktokAvailable && manualVerificationKey !== verificationKey
   const verification = tiktokVerification?.key === verificationKey ? tiktokVerification : undefined
   const views = automaticTikTok ? verification?.views?.toString() ?? '' : manualViews
   const isTikTok = platform === 'tiktok' || (!platform && existingSubmission?.platform?.toLowerCase() === 'tiktok')
@@ -258,17 +260,15 @@ export function SubmissionDialog({
 
   async function connectTikTok() {
     const tab = window.open('about:blank', '_blank')
+    if (!tab) return toast.error('Your browser blocked the TikTok window. You can continue without it.')
     setConnectingTikTok(true)
-    if (tab) {
-      tab.opener = null
-      tiktokConsentTab.current = tab
-    }
+    tab.opener = null
+    tiktokConsentTab.current = tab
     try {
-      const { url } = await apiPost<{ url: string }>('/api/creator/oauth/tiktok/start', { destination: tab ? 'submission' : 'accounts', postUrl, socialAccountId: accountId || null })
-      if (tab) tab.location.replace(url)
-      else window.location.assign(url)
+      const { url } = await apiPost<{ url: string }>('/api/creator/oauth/tiktok/start', { destination: 'submission', postUrl, socialAccountId: accountId || null })
+      tab.location.replace(url)
     } catch (error) {
-      tab?.close()
+      tab.close()
       tiktokConsentTab.current = null
       toast.error(error instanceof ApiClientError ? error.message : 'Could not connect TikTok')
     } finally {
@@ -276,10 +276,17 @@ export function SubmissionDialog({
     }
   }
 
+  function continueWithoutTikTok() {
+    tiktokConsentTab.current = null
+    setManualVerificationKey(verificationKey)
+    if (step === 2) changeStep(earlySubmission ? 4 : 3)
+  }
+
   const tiktokStatus = automaticTikTok && <div className="space-y-2 rounded-xl bg-zinc-100 p-3 text-sm" aria-live="polite">
     {verification?.views != null ? <p><strong>{verification.views.toLocaleString('en-US')} views</strong> verified by TikTok</p>
       : <p>{verification?.error ?? 'Mogging checks the view count directly with TikTok.'}</p>}
     {verification?.reconnect ? <Button type="button" variant="outline" disabled={connectingTikTok || checkingTikTok} onClick={() => void connectTikTok()}>{connectingTikTok ? 'Opening TikTok…' : 'Connect TikTok'}</Button> : null}
+    {verification?.error ? <Button type="button" variant="ghost" onClick={continueWithoutTikTok}>{earlySubmission ? 'Continue without TikTok' : 'Use recording instead'}</Button> : null}
     {step === 3 && verification?.views == null ? <Button type="button" variant="outline" disabled={checkingTikTok} onClick={() => void verifyTikTok()}>{checkingTikTok ? 'Checking…' : 'Check again'}</Button> : null}
   </div>
 
@@ -371,7 +378,7 @@ export function SubmissionDialog({
         socialAccountId: accountId || null,
         postUrl,
         ...(!existingSubmission && platform === 'tiktok' ? { tiktokAnchorLinked } : {}),
-        ...(earlySubmission ? { earlySubmission: true } : evidence),
+        ...(earlySubmission ? { earlySubmission: true, verifyTikTokViews: automaticTikTok } : evidence),
         ...(analyticsRequest ? { analyticsVideoRequestId: analyticsRequest.id } : {}),
       })
       playSuccess()
@@ -379,7 +386,13 @@ export function SubmissionDialog({
       await onSubmitted()
       onOpenChange(false)
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 409) void refreshCampaigns()
+      if (error instanceof ApiClientError) {
+        if (error.status === 409) void refreshCampaigns()
+        if (automaticTikTok && [412, 422, 503].includes(error.status)) {
+          setTikTokVerification({ key: verificationKey, error: error.message, reconnect: error.status === 412 })
+          changeStep(earlySubmission ? 2 : 3)
+        }
+      }
       toast.error(
         error instanceof ApiClientError
           ? error.message

@@ -32,6 +32,26 @@ export async function queryTikTokVideos(token: string, ids: string[], fetcher: F
   })
 }
 
+// The profile scope is separate. Authorized public video links can establish the publishing handle.
+export async function listTikTokPublicVideoLinks(token: string, fetcher: Fetcher = fetch) {
+  const response = await fetcher('https://open.tiktokapis.com/v2/video/list/?fields=id,share_url', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ max_count: 5 }),
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (response.status === 429) throw new TikTokVideoError('rate_limited')
+  if (response.status === 401) throw new TikTokVideoError('reconnect_required')
+  const data = await response.json() as { error?: { code?: string }; data?: { videos?: unknown[] } }
+  if (data.error?.code === 'scope_not_authorized') throw new TikTokVideoError('reconnect_required')
+  if (!response.ok || data.error?.code !== 'ok' || !Array.isArray(data.data?.videos)) throw new TikTokVideoError('provider_unavailable')
+  const link = z.object({ id: z.string().regex(/^\d+$/), share_url: z.string().optional() })
+  return data.data.videos.flatMap(item => {
+    const result = link.safeParse(item)
+    return result.success ? [result.data] : []
+  })
+}
+
 export async function refreshTikTokVideoToken(clientKey: string, clientSecret: string, refreshToken: string) {
   const response = await fetch('https://open.tiktokapis.com/v2/oauth/token/', { method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000),

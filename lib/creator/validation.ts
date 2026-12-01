@@ -107,7 +107,7 @@ export const creatorSubmissionSchema = z.union([
     earlySubmission: true, analyticsVideoUrl: true, analyticsPhysicalRecordingConfirmed: true,
     analyticsStorageKey: true, analyticsContentType: true, analyticsSizeBytes: true,
     viewCountThreshold: true, usAudiencePercent: true,
-  }).extend({ earlySubmission: z.literal(true) }),
+  }).extend({ earlySubmission: z.literal(true), verifyTikTokViews: z.boolean().optional() }),
 ])
 
 export const creatorSubmissionAnalyticsSchema = standardCreatorSubmissionSchema.pick({

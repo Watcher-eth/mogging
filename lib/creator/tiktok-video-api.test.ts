@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { hasVideoScope, queryTikTokVideos, TikTokVideoError } from './tiktok-video-api'
+import { hasVideoScope, listTikTokPublicVideoLinks, queryTikTokVideos, TikTokVideoError } from './tiktok-video-api'
 
 test('video permission requires an exact granted scope', () => {
   expect(hasVideoScope('user.info.basic,video.list')).toBe(true)
@@ -33,4 +33,21 @@ test('revoked permissions and rate limits are actionable without disclosing prov
     expect(error).toBeInstanceOf(TikTokVideoError)
     expect(error.message).toBe(reason)
   }
+})
+
+
+test('authorized public links can be read without requiring analytics or profile fields', async () => {
+  const fetcher: Parameters<typeof listTikTokPublicVideoLinks>[1] = async (url, request) => {
+    expect(new URL(url).searchParams.get('fields')).toBe('id,share_url')
+    expect(JSON.parse(String(request.body))).toEqual({ max_count: 5 })
+    return Response.json({ error: { code: 'ok' }, data: { videos: [
+      { id: '123', share_url: 'https://www.tiktok.com/@verified/video/123' },
+      { id: '456' },
+      { id: 'invalid' },
+    ] } })
+  }
+  expect(await listTikTokPublicVideoLinks('test-token', fetcher)).toEqual([
+    { id: '123', share_url: 'https://www.tiktok.com/@verified/video/123' }, { id: '456' },
+  ])
+  expect(await listTikTokPublicVideoLinks('test-token', async () => Response.json({ error: { code: 'ok' }, data: { videos: [] } }))).toEqual([])
 })

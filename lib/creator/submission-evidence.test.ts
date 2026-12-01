@@ -174,3 +174,20 @@ test('TikTok views are verified from the authorized video and persisted without 
     else process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED = previousFlag
   }
 })
+
+
+test('a manual TikTok account can submit recording evidence with OAuth enabled', async () => {
+  const previousFlag = process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED
+  process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED = 'true'
+  publishingAccount = { ...publishingAccount, connectionMethod: 'manual' }
+  try {
+    const submission = await createCreatorSubmission('user', input)
+    expect(submission.socialAccountId).toBe(accountId)
+    expect(submission.viewCountThreshold).toBe(input.viewCountThreshold)
+    expect(submission.audienceCheck?.tiktokViewsAtSubmission).toBeUndefined()
+    expect(verified).toHaveLength(1)
+  } finally {
+    if (previousFlag === undefined) delete process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED
+    else process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED = previousFlag
+  }
+})

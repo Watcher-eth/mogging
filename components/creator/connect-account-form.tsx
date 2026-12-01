@@ -50,12 +50,11 @@ export function ConnectAccountForm({
   const [identity, setIdentity] = useState('')
   const [followerRange, setFollowerRange] = useState<FollowerRange | ''>('')
   const [connected, setConnected] = useState<CreatorSocialAccount | null>(null)
-  const requireTikTokOAuth = platform === 'tiktok' && videoAnalyticsAvailable
+  const canAuthorizeTikTok = platform === 'tiktok' && videoAnalyticsAvailable
   const connectionError = tiktokConnectionError(router.query.tiktok)
   const label = platform === 'tiktok' ? 'TikTok' : 'Instagram'
   async function connect(event: FormEvent) {
     event.preventDefault()
-    if (requireTikTokOAuth) return authorizeVideoAnalytics()
     setBusy(true)
     try {
       const { account } = await apiPost<{ account: CreatorSocialAccount }>(
@@ -100,7 +99,6 @@ export function ConnectAccountForm({
         ))}
       </div>
       {connectionError && <p role="alert" className="text-sm text-red-700">{connectionError}</p>}
-      {requireTikTokOAuth ? <p className="text-sm text-zinc-600">Connect through TikTok so Mogging can verify your public videos and track new milestones.</p> : <>
       <Field label={platform === 'instagram' ? 'Instagram username' : `${label} handle or URL`}>
         <input
           className={fieldClass}
@@ -123,7 +121,6 @@ export function ConnectAccountForm({
       <p className="text-xs leading-5 text-zinc-500">
         Connect your publishing profile to receive your referral link and code.
       </p>
-      </>}
       {disabled ? (
         <p className="text-sm text-[#F33232]">
           You’ve reached the account limit for this platform.
@@ -131,13 +128,16 @@ export function ConnectAccountForm({
       ) : null}
       <Button disabled={busy || disabled}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-        {busy ? 'Connecting…' : requireTikTokOAuth ? 'Connect with TikTok' : 'Connect account'}
+        {busy ? 'Connecting…' : 'Connect account'}
       </Button>
+      {canAuthorizeTikTok ? <Button type="button" variant="outline" disabled={busy || disabled} onClick={() => void authorizeVideoAnalytics()}>Connect with TikTok for automatic tracking</Button> : null}
     </form>
   )
 }
 
 export function tiktokConnectionError(result: unknown) {
+  if (result === 'public_post_required') return 'TikTok did not return a public video link for this account. Connect by handle below, or publish a public post and try TikTok again.'
+  if (result === 'provider_denied') return 'TikTok did not authorize this connection. Try again with the account you publish from.'
   if (result === 'wrong_account') return 'Connect the TikTok account that published this post.'
   if (result === 'video_permission_required') return 'Allow access to your public videos when connecting TikTok.'
   if (result === 'cancelled') return 'TikTok connection was cancelled. You can connect again.'

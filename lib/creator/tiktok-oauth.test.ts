@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createCreatorTikTokState, readCreatorTikTokState } from './tiktok-oauth'
+import { createCreatorTikTokState, creatorTikTokPublishingHandle, readCreatorTikTokState } from './tiktok-oauth'
 
 test('OAuth starts without a username or recording and remains bound to the initiating user and state', () => {
   const { state, cookieValue } = createCreatorTikTokState('user')
@@ -29,4 +29,13 @@ test('setup destination is signed into OAuth state without accepting an arbitrar
   expect(readCreatorTikTokState(tampered, state, 'user')).toBeNull()
   const accountState = createCreatorTikTokState('user')
   expect(readCreatorTikTokState(accountState.cookieValue, accountState.state, 'user')?.destination).toBe('accounts')
+})
+
+
+test('a matching TikTok-owned URL supplies a handle without profile permission', async () => {
+  const official = { id: '123', share_url: 'https://www.tiktok.com/@Verified.Creator/video/123?share=1' }
+  expect(await creatorTikTokPublishingHandle(official)).toBe('verified.creator')
+  expect(await creatorTikTokPublishingHandle({ ...official, id: '456' })).toBeNull()
+  expect(await creatorTikTokPublishingHandle({ ...official, share_url: official.share_url.replace('www.tiktok.com', 'example.com') })).toBeNull()
+  expect(await creatorTikTokPublishingHandle({ id: '123' })).toBeNull()
 })

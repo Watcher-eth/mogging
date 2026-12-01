@@ -240,9 +240,6 @@ export async function saveCreatorProfile(userId: string, input: CreatorProfileIn
 }
 
 export async function addCreatorSocialAccount(userId: string, input: CreatorSocialAccountInput) {
-  if (input.platform === 'tiktok' && creatorTikTokAnalyticsEnabled()) {
-    throw new CreatorServiceError(409, 'Connect new TikTok accounts through TikTok authorization.')
-  }
   const profile = await getOrCreateCreatorProfile(userId)
   if (profile.authStatus === 'suspended') throw new CreatorServiceError(403, 'Your creator account is suspended')
   const { fetchAccountAvatar } = await import('./account-avatars')
@@ -496,7 +493,9 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
   const { socialAccount, postLink } = await verifyCreatorPublishedPost(profile.id, input)
   const bioLinkCheck = socialAccount ? await checkSubmissionBioLink(socialAccount).catch(() => null) : null
   const postKey = postLink.key
-  const video = creatorTikTokAnalyticsEnabled() && platform === 'tiktok' ? await fetchSubmittedTikTokVideo(userId, socialAccount, postKey) : null
+  const wantsTikTokViews = input.earlySubmission ? input.verifyTikTokViews === true : input.viewCountThreshold == null
+  const video = creatorTikTokAnalyticsEnabled() && platform === 'tiktok' && wantsTikTokViews
+    ? await fetchSubmittedTikTokVideo(userId, socialAccount, postKey) : null
   const views = analytics ? submissionViews(video?.view_count ?? analytics.viewCountThreshold, minimumSubmissionViews(terms)) : video?.view_count ?? 0
   const publishedAt = video ? new Date(video.create_time * 1000) : null
   if (analytics) await verifySubmissionAnalytics(userId, analytics)
@@ -631,7 +630,7 @@ export async function requestSubmissionReview(userId: string, submissionId: stri
   if (!profile || profile.authStatus === 'suspended') throw new CreatorServiceError(403, 'Creator access required')
   const existing = await getSubmissionForCreator(userId, submissionId)
   if (!existing) throw new CreatorServiceError(404, 'Submission not found')
-  const post = !input.analyticsVideoRequestId && creatorTikTokAnalyticsEnabled() && existing.postUrl && creatorPostPlatform(existing.postUrl) === 'tiktok'
+  const post = !input.analyticsVideoRequestId && input.viewCountThreshold == null && creatorTikTokAnalyticsEnabled() && existing.postUrl && creatorPostPlatform(existing.postUrl) === 'tiktok'
     ? await verifyCreatorPublishedPost(profile.id, { postUrl: existing.postUrl, socialAccountId: existing.socialAccountId }) : null
   const video = post ? await fetchSubmittedTikTokVideo(userId, post.socialAccount, post.postLink.key) : null
   const views = submissionViews(video?.view_count ?? input.viewCountThreshold, input.analyticsVideoRequestId ? 0 : minimumSubmissionViews(existing.sprintTerms))

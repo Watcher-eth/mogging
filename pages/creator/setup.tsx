@@ -78,7 +78,7 @@ function SetupContent() {
             payout
               ? 'Choose where to receive your approved earnings.'
               : data?.featureFlags.tiktokAnalyticsEnabled
-                ? 'Connect with TikTok for automatic view tracking, or add your Instagram username to get your referral link and code.'
+                ? 'Enter your publishing handle for a referral link. TikTok creators can also connect for automatic view tracking.'
                 : 'Enter your TikTok or Instagram handle to get your referral link and code.'
           }
         />
