@@ -14,11 +14,12 @@ export function SubmissionCard({ submission, payment, accountHandle, onClick, bo
   const amount = bonusCents ? formatMoney(creatorEarnedCents(submission) + bonusCents, 'USD') : baseAmount
   const submittedViews = submission.reviewRequestedAt ? submission.viewCountThreshold : submission.adminViewCountThreshold ?? submission.viewCountThreshold
   const recordedViewsLabel = !submission.reviewRequestedAt && submission.adminViewCountThreshold != null ? 'verified views' : 'submitted views'
-  const currentViews = preview?.viewCount ?? null
+  const currentViews = submission.tiktokMetrics?.views ?? preview?.viewCount ?? null
   const views = currentViews ?? submittedViews
   const caption = preview?.caption || submission.caption
+  const checkedAt = submission.tiktokMetrics?.measuredAt ?? preview?.fetchedAt
   const viewsDescription = views === null ? 'No views recorded' : currentViews !== null
-    ? `${views.toLocaleString('en-US')} public views${preview?.fetchedAt ? ` · checked ${new Date(preview.fetchedAt).toLocaleString('en-US')}` : ''}`
+    ? `${views.toLocaleString('en-US')} public views${checkedAt ? ` · checked ${new Date(checkedAt).toLocaleString('en-US')}` : ''}`
     : `${views.toLocaleString('en-US')} ${recordedViewsLabel}`
   let username = preview?.authorName?.replace(/^@/, '')
   if (!username && submission.postUrl) {
@@ -43,7 +44,7 @@ export function SubmissionCard({ submission, payment, accountHandle, onClick, bo
           {username ? <><span aria-hidden="true" className="px-0.5 text-zinc-300">·</span><span className="min-w-0 truncate text-xs font-normal text-zinc-500">@{username}</span></> : null}
         </span>
         <span className="mt-2 flex flex-wrap items-center gap-2">
-          {submission.analyticsVideoRequest ? <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900">New analytics video requested</span> : null}
+          {submission.analyticsVideoRequest || (submission.tiktokMetrics?.ready && submission.tiktokMetrics.rereview) ? <span className="rounded-full bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800">Rereview Ready</span> : submission.tiktokMetrics?.ready ? <span className="rounded-full bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800">Ready to upload analytics</span> : null}
           {missingPaymentData ? <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900">Missing Payment Data</span> : null}
           {amount ? <span className="text-sm font-semibold">{amount}</span> : null}
           {bonusCents > 0 ? <span className="inline-flex items-center gap-1 rounded-md border border-amber-200/70 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"><Sparkles aria-hidden="true" className="size-3" />+{formatMoney(bonusCents, 'USD')} bonus</span> : null}

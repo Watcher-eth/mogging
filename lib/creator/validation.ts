@@ -97,7 +97,7 @@ const standardCreatorSubmissionSchema = z.object({
   analyticsContentType: z.enum(CREATOR_VIDEO_TYPES),
   analyticsSizeBytes: z.number().int().positive().max(MAX_CREATOR_ANALYTICS_VIDEO_BYTES),
   // The service validates the selected campaign's minimum from saved terms.
-  viewCountThreshold: z.number().int().nonnegative().max(2_000_000_000),
+  viewCountThreshold: z.number().int().nonnegative().max(2_000_000_000).optional(),
   usAudiencePercent: z.number().min(0).max(100),
 })
 

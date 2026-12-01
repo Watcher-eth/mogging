@@ -50,9 +50,12 @@ export function ConnectAccountForm({
   const [identity, setIdentity] = useState('')
   const [followerRange, setFollowerRange] = useState<FollowerRange | ''>('')
   const [connected, setConnected] = useState<CreatorSocialAccount | null>(null)
+  const requireTikTokOAuth = platform === 'tiktok' && videoAnalyticsAvailable
+  const connectionError = tiktokConnectionError(router.query.tiktok)
   const label = platform === 'tiktok' ? 'TikTok' : 'Instagram'
   async function connect(event: FormEvent) {
     event.preventDefault()
+    if (requireTikTokOAuth) return authorizeVideoAnalytics()
     setBusy(true)
     try {
       const { account } = await apiPost<{ account: CreatorSocialAccount }>(
@@ -73,7 +76,6 @@ export function ConnectAccountForm({
   if (connected) return <ConnectedAccountBio account={connected} onDone={() => onConnected(connected)} />
   return (
     <form onSubmit={connect} className="creator-dialog-form grid gap-5 p-6 sm:p-7">
-      {platform === 'tiktok' && videoAnalyticsAvailable ? <Button type="button" variant="outline" disabled={busy} onClick={authorizeVideoAnalytics}>Connect automatic TikTok analytics</Button> : null}
       <div role="group" aria-label="Publishing platform" className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
         {(['tiktok', 'instagram'] as const).map((option) => (
           <button
@@ -97,6 +99,8 @@ export function ConnectAccountForm({
           </button>
         ))}
       </div>
+      {connectionError && <p role="alert" className="text-sm text-red-700">{connectionError}</p>}
+      {requireTikTokOAuth ? <p className="text-sm text-zinc-600">Connect through TikTok so Mogging can verify your public videos and track new milestones.</p> : <>
       <Field label={platform === 'instagram' ? 'Instagram username' : `${label} handle or URL`}>
         <input
           className={fieldClass}
@@ -119,6 +123,7 @@ export function ConnectAccountForm({
       <p className="text-xs leading-5 text-zinc-500">
         Connect your publishing profile to receive your referral link and code.
       </p>
+      </>}
       {disabled ? (
         <p className="text-sm text-[#F33232]">
           You’ve reached the account limit for this platform.
@@ -126,10 +131,18 @@ export function ConnectAccountForm({
       ) : null}
       <Button disabled={busy || disabled}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : null}
-        {busy ? 'Connecting…' : 'Connect account'}
+        {busy ? 'Connecting…' : requireTikTokOAuth ? 'Connect with TikTok' : 'Connect account'}
       </Button>
     </form>
   )
+}
+
+export function tiktokConnectionError(result: unknown) {
+  if (result === 'wrong_account') return 'Connect the TikTok account that published this post.'
+  if (result === 'video_permission_required') return 'Allow access to your public videos when connecting TikTok.'
+  if (result === 'cancelled') return 'TikTok connection was cancelled. You can connect again.'
+  if (result === 'error' || result === 'invalid_state') return 'TikTok could not connect. Try again.'
+  return null
 }
 
 export function ConnectedAccountBio({ account, onDone }: { account: CreatorSocialAccount; onDone: () => Promise<void> }) {

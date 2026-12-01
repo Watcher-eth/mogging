@@ -17,6 +17,7 @@ export type CreatorProfile = {
 export type CreatorSubmission = {
   studioGenerationId?: string | null
   updatedAt?: string | null
+  tiktokMetrics?: { views: number; measuredAt: string | null; ready: boolean; rereview?: boolean }
   unreadMessages?: number
   sprintId?: string | null
   sprintTerms?: import('@/lib/creator/sprints').SprintTerms | null
@@ -120,6 +121,7 @@ export type CreatorDashboard = {
   }
   featureFlags: {
     creatorAccountRequiredForSubmission: boolean
+    tiktokAnalyticsEnabled?: boolean
   }
 }
 

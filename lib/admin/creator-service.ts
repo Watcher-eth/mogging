@@ -761,9 +761,9 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     }
     const policy = input.status === 'approved' && usesReplacementReviewPolicy(submission.sprintTerms)
     const reviewCounts = policy ? reviewReachViewCounts(submission.audienceCheck, submission.analyticsStorageKey, submission.manualReachViewCounts) : null
-    const automaticViews = policy
-      ? reviewCounts?.viewsSource === 'automatic' ? reviewCounts.views : null
-      : verifiedRecordingViews(submission.audienceCheck, submission.analyticsStorageKey)
+    const automaticViews = submission.audienceCheck?.storageKey === submission.analyticsStorageKey ? submission.audienceCheck?.tiktokViewsAtSubmission
+      ?? (policy ? reviewCounts?.viewsSource === 'automatic' ? reviewCounts.views : null
+        : verifiedRecordingViews(submission.audienceCheck, submission.analyticsStorageKey)) : null
     const audienceCheck: AudienceCheck | null = input.status === 'approved' && submission.analyticsStorageKey ? {
       ...(submission.audienceCheck ?? { version: 1, storageKey: submission.analyticsStorageKey, status: 'needs_review' }),
       // A manual review closes any pending job; its result must never replace the moderator's decision.

@@ -5,19 +5,23 @@ import { env } from '@/lib/env'
 export const CREATOR_TIKTOK_STATE_COOKIE = 'mogging_creator_tiktok_oauth'
 const OAUTH_STATE_MAX_AGE_SECONDS = 10 * 60
 
+export type CreatorTikTokDestination = 'accounts' | 'setup' | 'submission'
+
 type OAuthStatePayload = {
   state: string
   userId: string
-  destination?: 'accounts' | 'setup'
+  destination?: CreatorTikTokDestination
+  reconnect?: { handle: string; videoId: string }
   expiresAt: number
 }
 
-export function createCreatorTikTokState(userId: string, destination: 'accounts' | 'setup' = 'accounts') {
+export function createCreatorTikTokState(userId: string, destination: CreatorTikTokDestination = 'accounts', reconnect?: OAuthStatePayload['reconnect']) {
   const state = randomBytes(32).toString('base64url')
   const payload: OAuthStatePayload = {
     state,
     userId,
     destination,
+    reconnect,
     expiresAt: Date.now() + OAUTH_STATE_MAX_AGE_SECONDS * 1000,
   }
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url')
@@ -54,9 +58,10 @@ export function getCreatorTikTokRedirectUri(req: NextApiRequest) {
   return new URL('/api/creator/oauth/tiktok/callback', getRequestOrigin(req)).toString()
 }
 
-export function getCreatorAccountsUrl(req: NextApiRequest, result?: string, accountId?: string, destination: 'accounts' | 'setup' = 'accounts') {
+export function getCreatorAccountsUrl(req: NextApiRequest, result?: string, accountId?: string, destination: CreatorTikTokDestination = 'accounts') {
   const url = new URL(destination === 'setup' ? '/creator/setup' : '/creator/accounts', getRequestOrigin(req))
   if (result) url.searchParams.set('tiktok', result)
+  if (destination === 'submission') url.searchParams.set('fromSubmission', '1')
   if (accountId) url.searchParams.set('verify', accountId)
   return url.toString()
 }

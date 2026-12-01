@@ -27,6 +27,7 @@ export type AudienceCheck = {
   checkedAt?: string
   startedAt?: string
   submittedAt?: string
+  tiktokViewsAtSubmission?: number
   context?: { creatorProfileId: string; socialAccountId: string | null; campaignId: string | null; platform: string; postUrl: string | null }
   reason?: string
   diagnostics?: { stage: 'video' | 'classification' | 'extraction' | 'verification'; errorCode?: string;
@@ -47,7 +48,7 @@ export type AudienceCheck = {
   review?: { source: 'automatic' | 'manual'; percent: number; views?: number; viewsSource?: 'automatic' | 'manual'; viewerRatio?: number; reviewerId: string; reviewedAt: string }
 }
 
-export const queuedAudienceCheck = (storageKey: string): AudienceCheck => ({ version: 1, storageKey, status: 'queued', submittedAt: new Date().toISOString() })
+export const queuedAudienceCheck = (storageKey: string, tiktokViewsAtSubmission?: number): AudienceCheck => ({ version: 1, storageKey, status: 'queued', submittedAt: new Date().toISOString(), tiktokViewsAtSubmission })
 
 export function verifiedRecordingViews(check: AudienceCheck | null | undefined, storageKey: string | null | undefined) {
   const views = check?.metrics?.totalViews

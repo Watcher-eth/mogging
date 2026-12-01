@@ -360,7 +360,8 @@ export async function reconcileAudienceChecks(limit = 4, submissionId?: string) 
         .orderBy(sql`case when audience_check->>'status' = 'queued' then 0 else 1 end`, schema.creatorSubmissions.createdAt).limit(1).for('update', { skipLocked: true })
       if (!row?.analyticsStorageKey) return null
       const check: AudienceCheck = { version: 1, storageKey: row.analyticsStorageKey, status: 'processing', startedAt: new Date().toISOString(), costUsd: 0,
-        submittedAt: row.audienceCheck?.storageKey === row.analyticsStorageKey ? row.audienceCheck.submittedAt : undefined }
+        submittedAt: row.audienceCheck?.storageKey === row.analyticsStorageKey ? row.audienceCheck.submittedAt : undefined,
+        tiktokViewsAtSubmission: row.audienceCheck?.storageKey === row.analyticsStorageKey ? row.audienceCheck.tiktokViewsAtSubmission : undefined }
       await tx.update(schema.creatorSubmissions).set({ audienceCheck: check }).where(eq(schema.creatorSubmissions.id, row.id))
       return { row, check }
     })
@@ -381,6 +382,7 @@ export async function reconcileAudienceChecks(limit = 4, submissionId?: string) 
         reason: failureReason(error) }
     }
     result.submittedAt = check.submittedAt
+    result.tiktokViewsAtSubmission = check.tiktokViewsAtSubmission
     result.context = { creatorProfileId: row.creatorProfileId, socialAccountId: row.socialAccountId, campaignId: row.sprintId, platform: row.platform, postUrl: row.postUrl }
     await db.transaction(async tx => {
       await tx.update(schema.creatorSubmissions).set({ audienceCheck: result }).where(current)

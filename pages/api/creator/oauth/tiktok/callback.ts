@@ -1,13 +1,16 @@
 import { CREATOR_INVITER_COOKIE, readCreatorInviter } from '@/lib/creator/creator-referral-cookie'
 import { getOrCreateCreatorProfile } from '@/lib/creator/service'
 import { monitorBackend } from '@/lib/reliability/monitor'
-import { creatorTikTokFields } from '@/lib/creator/tiktok-permissions'
+import { creatorTikTokAnalyticsEnabled, creatorTikTokFields } from '@/lib/creator/tiktok-permissions'
+import { publishingTikTokHandle } from '@/lib/creator/tiktok-anchor'
+import { hasVideoScope, queryTikTokVideos } from '@/lib/creator/tiktok-video-api'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { exchangeTikTokAuthorizationCode, getTikTokUserInfo } from '@/lib/auth/tiktok-api'
 import { getAuthSession } from '@/lib/auth/session'
 import { addCreatorTikTokOAuthAccount } from '@/lib/creator/service'
 import {
   clearCreatorTikTokStateCookie,
+  type CreatorTikTokDestination,
   CREATOR_TIKTOK_STATE_COOKIE,
   getCreatorAccountsUrl,
   getCreatorTikTokRedirectUri,
@@ -17,7 +20,7 @@ import { env } from '@/lib/env'
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') return res.status(405).end()
-  let destination: 'accounts' | 'setup' = 'accounts'
+  let destination: CreatorTikTokDestination = 'accounts'
   const redirect = (result: string, accountId?: string) => {
     clearCreatorTikTokStateCookie(res)
     return res.redirect(302, getCreatorAccountsUrl(req, result, accountId, destination))
@@ -26,13 +29,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     const session = await getAuthSession(req, res)
     if (!session?.user?.id) return redirect('auth_required')
-    if (process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED !== 'true') return redirect('not_configured')
+    if (!creatorTikTokAnalyticsEnabled()) return redirect('not_configured')
     if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) return redirect('not_configured')
 
     const state = typeof req.query.state === 'string' ? req.query.state : ''
     const code = typeof req.query.code === 'string' ? req.query.code : ''
     const statePayload = readCreatorTikTokState(req.cookies[CREATOR_TIKTOK_STATE_COOKIE], state, session.user.id)
-    if (statePayload?.destination === 'setup') destination = 'setup'
+    if (statePayload?.destination) destination = statePayload.destination
     if (typeof req.query.error === 'string' && statePayload) return redirect('cancelled')
     if (!code || !statePayload) {
       return redirect('invalid_state')
@@ -44,9 +47,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       code,
       redirectUri: getCreatorTikTokRedirectUri(req),
     })
+    if (!hasVideoScope(tokens.scope)) return redirect('video_permission_required')
     const profile = await getTikTokUserInfo(tokens.access_token, creatorTikTokFields(tokens.scope))
     const user = profile.data?.user
     if (!user) return redirect('error')
+    const reconnect = statePayload.reconnect
+    if (reconnect) {
+      const [video] = await queryTikTokVideos(tokens.access_token, [reconnect.videoId])
+      const username = user.username?.replace(/^@/, '').toLowerCase() || publishingTikTokHandle(video?.share_url || '')
+      if (!video || username !== reconnect.handle.toLowerCase()) return redirect('wrong_account')
+      user.username = username
+    }
 
     const referralCode = readCreatorInviter(req.cookies[CREATOR_INVITER_COOKIE])
     if (referralCode) await getOrCreateCreatorProfile(session.user.id, referralCode)

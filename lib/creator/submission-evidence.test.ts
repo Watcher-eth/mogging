@@ -7,6 +7,7 @@ let publishingAccount: any
 let uploadExists = true
 let sprintActive = true
 let pendingBudgetCents = 0
+let observations: any[] = []
 const now = new Date()
 const sprint = { id: '00000000-0000-4000-8000-000000000004', status: 'published', startsAt: new Date(now.getTime()-86400000), endsAt: new Date(now.getTime()+86400000), updatedAt: now, budgetCents: 10000, terms: { milestones: [{ views: 20000, amountCents: 1000 }], minimumTier1Percent: 20, maximumTier1Percent: 40, platforms: ['tiktok', 'instagram'] as ('tiktok' | 'instagram')[], rules: ['Keep public'], formats: [{ id: 'general-creator-video-v1', name: 'Video', shortDescription: 'Show Mogging', active: true, elements: [{ title: 'Hook', detail: 'Introduce the app' }], requirements: ['Keep public'], notAllowed: [] }] } }
 let inserted: any[] = []
@@ -14,7 +15,7 @@ let updates: any[] = []
 let verified: any[] = []
 mock.module('@/lib/db', () => ({ schema, db: {
   query: { creatorProfiles: { findFirst: async () => ({ id: 'creator' }) }, creatorSocialAccounts: { findFirst: async () => publishingAccount, findMany: async () => publishingAccount?.platform === 'tiktok' ? [publishingAccount] : [] }, creatorSprints: { findFirst: async () => ({ ...sprint, status: sprintActive ? 'published' : 'ended' }) } },
-  transaction: async (fn: any) => fn({ execute: async () => [{ id: sprint.id, budget_cents: sprint.budgetCents, terms: sprint.terms, cents: 0, committed: 0, pending: pendingBudgetCents }], query: { creatorSubmissions: { findFirst: async () => previousPost } }, select: () => ({ from: (table: unknown) => ({ where: () => ({ for: async () => [sprint], then: (resolve: any) => resolve([{ cents: 0 }]) }) }) }), insert: (table: unknown) => ({ values: (values: any) => { (table === schema.creatorSubmissionUpdates ? updates : inserted).push(values); return { returning: async () => [{ id: 'submission', ...values }] } } }) }),
+  transaction: async (fn: any) => fn({ execute: async () => [{ id: sprint.id, budget_cents: sprint.budgetCents, terms: sprint.terms, cents: 0, committed: 0, pending: pendingBudgetCents }], query: { creatorSubmissions: { findFirst: async () => previousPost } }, select: () => ({ from: (table: unknown) => ({ where: () => ({ for: async () => table === schema.accounts ? [{ access_token: 'fixture-token', scope: 'user.info.basic video.list', expires_at: 2_147_483_647 }] : [sprint], then: (resolve: any) => resolve([{ cents: 0 }]) }) }) }), insert: (table: unknown) => ({ values: (values: any) => { (table === schema.creatorSubmissionUpdates ? updates : inserted).push(values); return { returning: async () => [{ id: 'submission', ...values }], onConflictDoNothing: async () => { if (table === schema.creatorVideoObservations) observations.push(values) } } } }) }),
   insert: () => ({ values: (values: any) => { inserted.push(values); return { returning: async () => [{ id: 'submission', ...values }] } } }),
 } }))
 mock.module('@/lib/creator/attribution', () => ({ ensureCreatorTrackingLink: async () => null, creatorReferralHandle: (value: string) => value }))
@@ -148,4 +149,28 @@ test('pending requests block a new video whose automatic payout no longer fits',
   expect(inserted).toHaveLength(0)
   pendingBudgetCents = 9000
   expect(await createCreatorSubmission('user',input)).toHaveProperty('sprintId',sprint.id)
+})
+
+test('TikTok views are verified from the authorized video and persisted without a creator-entered count', async () => {
+  const previousFlag = process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED
+  const realFetch = globalThis.fetch
+  process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED = 'true'
+  publishingAccount = { ...publishingAccount, connectionMethod: 'oauth', providerAccountId: 'fixture-open-id' }
+  observations = []
+  const createTime = Math.floor(Date.now() / 1000)
+  globalThis.fetch = (async (_url, request) => {
+    expect(JSON.parse(String(request?.body)).filters.video_ids).toEqual(['123'])
+    return Response.json({ error: { code: 'ok' }, data: { videos: [{ id: '123', create_time: createTime, view_count: 29000, like_count: 200 }] } })
+  }) as typeof fetch
+  try {
+    const submission = await createCreatorSubmission('user', { ...input, viewCountThreshold: undefined })
+    expect(submission.viewCountThreshold).toBe(29000)
+    expect(submission.postedAt).toEqual(new Date(createTime * 1000))
+    expect(submission.audienceCheck?.tiktokViewsAtSubmission).toBe(29000)
+    expect(observations).toMatchObject([{ source: 'tiktok_api', postKey: 'tiktok:123', views: 29000, likes: 200 }])
+  } finally {
+    globalThis.fetch = realFetch
+    if (previousFlag === undefined) delete process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED
+    else process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED = previousFlag
+  }
 })

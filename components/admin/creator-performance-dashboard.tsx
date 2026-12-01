@@ -89,12 +89,15 @@ export default function CreatorPerformanceDashboard({ data, attributionHref = '/
       </Panel>
       <Panel title="Video measurement coverage" description="Current connection status for accounts with submissions · all social platforms">
         <Table rows={snapshot.distribution.coverage} columns={['platform','status','accounts','posts_without_canonical_id','checked_at','synced_at']} />
-        <p className="mt-4 text-xs leading-5 text-zinc-500">TikTok requires approved video.list permission and renewed creator consent. The API supplies views, likes, comments and shares; audience locations and watch retention still depend on verified analytics recordings. Blank sync times mean no successful collection. Manual account connections remain usable for submissions.</p>
+        <p className="mt-4 text-xs leading-5 text-zinc-500">TikTok requires approved video.list permission and renewed creator consent. The API supplies views, likes, comments and shares; audience locations and watch retention still depend on verified analytics recordings. Blank sync times mean no successful collection. Creators can reconnect their publishing account when they submit a TikTok link.</p>
       </Panel>
       <Panel title="Web flow measurement" description={`Browser and experience cohorts · rolling ${report.days} days`}
         note="These are distinct accounts or anonymous browsers per event, not a strictly ordered funnel or a payment ledger. Signing in can split an actor; a person can appear in multiple cohorts. Client access confirmations are not verified sales. Browser and flow labels start with this release; older events stay not_recorded rather than being guessed. Use this breakdown to compare stable experiences, and the Revenue dashboard for provider-confirmed sales.">
         <Table rows={snapshot.distribution.funnel} columns={['browser','flow','entry','onboarding_accounts_or_browsers','paywall_accounts_or_browsers','purchase_starters','client_access_confirmations','report_viewers']} />
       </Panel>
+      {snapshot.distribution.tiktokPosts?.length ? <Panel title="TikTok video performance" description="Public TikTok counts and changes during the selected period. Changes and milestone crossings use the displayed starting snapshot. Tracked clicks require a post-specific Mogging link or code.">
+        <Table rows={snapshot.distribution.tiktokPosts} columns={['video','post_url','creator','campaign','baseline_at','checked_at','views','views_gained','likes','likes_gained','comments','comments_gained','shares','shares_gained','milestones_crossed','tracked_post_clicks']} />
+      </Panel> : null}
     </> : null}
     <Panel title="Data sources and coverage" description="Database observation times and reporting exclusions.">
       <dl className="grid gap-5 text-sm sm:grid-cols-3">{[

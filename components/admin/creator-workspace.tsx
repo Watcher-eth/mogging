@@ -653,7 +653,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     onSaved={onRefresh}
   /> : null
   const automaticViews = target.resource === 'submission' && audienceData?.storageKey === target.item.analyticsStorageKey
-    ? reviewCounts?.views ?? verifiedRecordingViews(audienceCheck, target.item.analyticsStorageKey)
+    ? audienceCheck?.tiktokViewsAtSubmission ?? reviewCounts?.views ?? verifiedRecordingViews(audienceCheck, target.item.analyticsStorageKey)
     : null
   const recordedViews = target.resource === 'submission' && !target.item.reviewRequestedAt ? target.item.adminViewCountThreshold : null
   const finalizedSubmission = target.resource === 'submission' && !target.item.reviewRequestedAt && ['approved', 'paid', 'rejected'].includes(initialStatus)

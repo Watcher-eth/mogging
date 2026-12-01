@@ -1,3 +1,4 @@
+import { CREATOR_TIKTOK_CONNECTION_CHANNEL } from '@/lib/creator/tiktok-permissions'
 import { ANCHOR_GRACE_ACKNOWLEDGEMENT, BIO_LINK_GRACE_ACKNOWLEDGEMENT, CAMPAIGN_BIO_LINK_REQUIREMENT, campaignPublishingChecklistRules } from '@/lib/creator/campaign-publishing-policy'
 import { useRouter } from 'next/router'
 import { successCue, useQuietCue } from '@/lib/audio/sounds'
@@ -24,7 +25,7 @@ import { CampaignRegionHelp } from './campaign-region-help'
 import { MinimumViewsDialog } from './minimum-views-dialog'
 import Link from 'next/link'
 import { campaignRegionRates } from '@/lib/creator/sprint-defaults'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatedDialogPanel } from '@/components/ui/animated-dialog-panel'
 import {
   Check,
@@ -121,7 +122,10 @@ export function SubmissionDialog({
   const [postUrl, setPostUrl] = useState(existingSubmission?.postUrl || '')
   const [recording, setRecording] = useState<File | null>(null)
   const [physicalConfirmed, setPhysicalConfirmed] = useState(false)
-  const [views, setViews] = useState(existingSubmission?.viewCountThreshold?.toString() || '')
+  const [connectingTikTok, setConnectingTikTok] = useState(false)
+  const [checkingTikTok, setCheckingTikTok] = useState(false)
+  const [tiktokVerification, setTikTokVerification] = useState<{ key: string; views?: number; error?: string; reconnect?: boolean }>()
+  const [manualViews, setViews] = useState(existingSubmission?.viewCountThreshold?.toString() || '')
   const [rejectedViews, setRejectedViews] = useState<number | null>(null)
   const [audience, setAudience] = useState(existingSubmission?.usAudiencePercent?.toString() || '')
   const [confirmed, setConfirmed] = useState<string[]>([])
@@ -129,6 +133,7 @@ export function SubmissionDialog({
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
   const fileRef = useRef<HTMLInputElement>(null)
+  const tiktokConsentTab = useRef<Window | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const previousStep = useRef(step)
@@ -143,6 +148,16 @@ export function SubmissionDialog({
   const earlySubmission = Boolean(sprint?.terms.submitOnPublish && !existingSubmission)
   const stepLabels = existingSubmission ? labels.slice(2) : earlySubmission ? ['Campaign', 'Link', 'Review'] : labels
   const visibleStep = existingSubmission ? step - 2 : earlySubmission && step === 4 ? 3 : step
+  const detected = detectPostingAccount(postUrl, data?.socialAccounts || [], selectedAccountId)
+  const { platform } = detected
+  const automaticTikTok = !analyticsRequest && !previewOnly && platform === 'tiktok' && Boolean(data?.featureFlags.tiktokAnalyticsEnabled)
+  const unlabelledAccounts = automaticTikTok ? detected.candidates.filter(account => !account.handle && account.connectionMethod === 'oauth') : []
+  const publishingAccount = detected.account ?? unlabelledAccounts.find(account => account.id === selectedAccountId) ?? (unlabelledAccounts.length === 1 ? unlabelledAccounts[0] : undefined)
+  const accountId = publishingAccount?.id || ''
+  const verificationKey = JSON.stringify([postUrl, accountId])
+  const verification = tiktokVerification?.key === verificationKey ? tiktokVerification : undefined
+  const views = automaticTikTok ? verification?.views?.toString() ?? '' : manualViews
+  const isTikTok = platform === 'tiktok' || (!platform && existingSubmission?.platform?.toLowerCase() === 'tiktok')
   const expectedCents = sprint ? sprintPayoutCents(sprint.terms, Number(views), Number(audience)) : 0
   const budgetRequestBlocked = sprint && !canReserveSubmission(campaignBudgetState(sprint).availableCents,
     existingSubmission ? requestedIncrementCents(expectedCents, existingSubmission.approvedAmountCents ?? 0) : expectedCents, Boolean(existingSubmission))
@@ -159,10 +174,6 @@ export function SubmissionDialog({
   useEffect(() => {
     if (initialSprintId) setSprintId(initialSprintId)
   }, [initialSprintId])
-  const detected = detectPostingAccount(postUrl, data?.socialAccounts || [], selectedAccountId)
-  const { platform, account: publishingAccount } = detected
-  const isTikTok = platform === 'tiktok' || (!platform && existingSubmission?.platform?.toLowerCase() === 'tiktok')
-  const accountId = publishingAccount?.id || ''
   const anchorEligibility = tiktokAnchorEligible(publishingAccount)
   const anchorAvailable = !existingSubmission && platform === 'tiktok' && anchorEligibility === true
   const checklist =
@@ -189,7 +200,91 @@ export function SubmissionDialog({
     }
     return true
   }
-  function next(event: FormEvent) {
+  const verifyTikTok = useCallback(async () => {
+    setCheckingTikTok(true)
+    try {
+      const result = await apiPost<{ views: number }>('/api/creator/submission-tiktok-views', { postUrl, socialAccountId: accountId || null })
+      setTikTokVerification({ key: verificationKey, views: result.views })
+      return result.views
+    } catch (error) {
+      const reconnect = error instanceof ApiClientError && error.status === 412
+      const message = error instanceof ApiClientError ? error.message : 'Could not check TikTok views'
+      setTikTokVerification({ key: verificationKey, error: message, reconnect })
+      if (reconnect && accountId) {
+        const promptKey = `mogging-tiktok-reconnect:${accountId}`
+        try {
+          if (!localStorage.getItem(promptKey)) {
+            localStorage.setItem(promptKey, 'shown')
+            toast.info('Reconnect TikTok once to verify views and unlock automatic rereview.')
+          }
+        } catch { /* The inline reconnect button remains available. */ }
+      }
+      return null
+    } finally {
+      setCheckingTikTok(false)
+    }
+  }, [accountId, postUrl, verificationKey])
+
+  useEffect(() => {
+    if (open && step === 3 && automaticTikTok && existingSubmission && !verification && !checkingTikTok) void verifyTikTok()
+  }, [open, step, automaticTikTok, existingSubmission, verification, checkingTikTok, verifyTikTok])
+
+  useEffect(() => {
+    if (!open || !automaticTikTok || !verification?.reconnect) return
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CREATOR_TIKTOK_CONNECTION_CHANNEL)
+    function resume() {
+      if (!tiktokConsentTab.current) return
+      tiktokConsentTab.current = null
+      void refreshDashboard()
+      void verifyTikTok().then(count => {
+        if (count !== null && step === 2) {
+          setStepDirection(1)
+          setStep(earlySubmission ? 4 : 3)
+        }
+      })
+    }
+    function resumeAfterClosing() {
+      if (tiktokConsentTab.current?.closed) resume()
+    }
+    if (channel) channel.onmessage = event => {
+      if (event.data?.accountId === accountId) resume()
+    }
+    window.addEventListener('focus', resumeAfterClosing)
+    return () => {
+      channel?.close()
+      window.removeEventListener('focus', resumeAfterClosing)
+    }
+  }, [open, automaticTikTok, verification?.reconnect, accountId, refreshDashboard, verifyTikTok, step, earlySubmission])
+
+  async function connectTikTok() {
+    const tab = window.open('about:blank', '_blank')
+    setConnectingTikTok(true)
+    if (tab) {
+      tab.opener = null
+      tiktokConsentTab.current = tab
+    }
+    try {
+      const { url } = await apiPost<{ url: string }>('/api/creator/oauth/tiktok/start', { destination: tab ? 'submission' : 'accounts', postUrl, socialAccountId: accountId || null })
+      if (tab) tab.location.replace(url)
+      else window.location.assign(url)
+    } catch (error) {
+      tab?.close()
+      tiktokConsentTab.current = null
+      toast.error(error instanceof ApiClientError ? error.message : 'Could not connect TikTok')
+    } finally {
+      setConnectingTikTok(false)
+    }
+  }
+
+  const tiktokStatus = automaticTikTok && <div className="space-y-2 rounded-xl bg-zinc-100 p-3 text-sm" aria-live="polite">
+    {verification?.views != null ? <p><strong>{verification.views.toLocaleString('en-US')} views</strong> verified by TikTok</p>
+      : <p>{verification?.error ?? 'Mogging checks the view count directly with TikTok.'}</p>}
+    {verification?.reconnect ? <Button type="button" variant="outline" disabled={connectingTikTok || checkingTikTok} onClick={() => void connectTikTok()}>{connectingTikTok ? 'Opening TikTok…' : 'Connect TikTok'}</Button> : null}
+    {step === 3 && verification?.views == null ? <Button type="button" variant="outline" disabled={checkingTikTok} onClick={() => void verifyTikTok()}>{checkingTikTok ? 'Checking…' : 'Check again'}</Button> : null}
+  </div>
+
+  async function next(event: FormEvent) {
+
     event.preventDefault()
     if (
       step === 1 &&
@@ -213,9 +308,13 @@ export function SubmissionDialog({
         return toast.error('The account must match the post platform')
       if (platform === 'tiktok') {
         const handle = publishingTikTokHandle(parsed.data)
-        if (handle && account?.handle?.toLowerCase() !== handle) return toast.error('Choose the TikTok account that published this post')
+        if (handle && account?.handle && account.handle.toLowerCase() !== handle) return toast.error('Choose the TikTok account that published this post')
       }
-
+      if (automaticTikTok && await verifyTikTok() === null) return
+    }
+    if (step === 3 && automaticTikTok && verification?.views == null) {
+      await verifyTikTok()
+      return
     }
     if (step === 3 && sprint && !existingSubmission && sprintPayoutCents(sprint.terms, Number(views), Number(audience)) > campaignBudgetState(sprint).availableCents) return toast.error('Your expected payout exceeds the available campaign budget. Pending requests reserve funds.')
     if (step === 3 && !checkMinimumViews()) return
@@ -263,7 +362,7 @@ export function SubmissionDialog({
           contentType,
           setProgress,
         )
-        evidence = { analyticsVideoUrl: intent.publicUrl, analyticsPhysicalRecordingConfirmed: true, analyticsStorageKey: intent.key, analyticsContentType: contentType, analyticsSizeBytes: recording.size, viewCountThreshold: Number(views), usAudiencePercent: Number(audience) }
+        evidence = { analyticsVideoUrl: intent.publicUrl, analyticsPhysicalRecordingConfirmed: true, analyticsStorageKey: intent.key, analyticsContentType: contentType, analyticsSizeBytes: recording.size, ...(automaticTikTok ? {} : { viewCountThreshold: Number(views) }), usAudiencePercent: Number(audience) }
       }
       await apiPost(existingSubmission ? `/api/creator/submissions/${encodeURIComponent(existingSubmission.id)}/rereview` : '/api/creator/submissions', {
         sprintId,
@@ -310,7 +409,7 @@ export function SubmissionDialog({
             {analyticsRequest ? 'Requested update' : existingSubmission ? 'Update analytics' : 'Submit a post'}
           </p>
           <DialogTitle ref={headingRef} tabIndex={-1} className="creator-dialog-title pr-7 text-xl outline-none">{analyticsRequest ? 'Upload new analytics video' : postingStep ? 'Post it, then submit' : titles[step - 1]}</DialogTitle>
-          <DialogDescription>{analyticsRequest ? 'Show the requested details for the same post and send the recording back for review.' : existingSubmission ? CREATOR_REREVIEW_GUIDANCE : postingStep ? 'Publish your downloaded video, then follow the campaign’s submission requirements.' : earlySubmission ? 'Submit immediately after upload. Add fresh analytics at each view milestone.' : step === 1 ? 'Choose an active campaign below. Follow the selected campaign’s publishing and analytics requirements.' : descriptions[step - 1]}</DialogDescription>
+          <DialogDescription>{analyticsRequest ? 'Show the requested details for the same post and send the recording back for review.' : existingSubmission ? automaticTikTok ? 'Mogging checks your views with TikTok. Upload a fresh analytics recording so we can review your audience.' : CREATOR_REREVIEW_GUIDANCE : postingStep ? 'Publish your downloaded video, then follow the campaign’s submission requirements.' : earlySubmission ? 'Submit immediately after upload. Add fresh analytics at each view milestone.' : step === 1 ? 'Choose an active campaign below. Follow the selected campaign’s publishing and analytics requirements.' : descriptions[step - 1]}</DialogDescription>
         </DialogHeader>
         {!analyticsRequest && (!data || !campaigns) ? (
           <div className="min-h-48 p-8 text-center">
@@ -435,10 +534,11 @@ export function SubmissionDialog({
                           required
                         />
                       </Field>
-                      {((detected.handle && !publishingAccount) || (platform && platform !== 'youtube' && !detected.candidates.length)) ? <div aria-live="polite">
+                      {((detected.handle && !publishingAccount && !unlabelledAccounts.length) || (platform && platform !== 'youtube' && !detected.candidates.length)) ? <div aria-live="polite">
                         {detected.handle && !publishingAccount ? <p className="text-xs leading-5 text-amber-700">This post is from @{detected.handle}. <Link href="/creator/accounts" className="font-semibold underline">Connect this account</Link> before submitting.</p> : platform && !detected.candidates.length ? <p className="text-xs text-amber-700"><Link href="/creator/accounts" className="underline">Connect a {platform} account</Link> before submitting.</p> : null}
                       </div> : null}
-                      {!detected.handle && detected.candidates.length > 1 ? <div className="mt-4"><Field label="Published from" hint="This link doesn’t include a username. Choose the posting account."><select className={fieldClass} value={accountId} onChange={event => { setAccountId(event.target.value); setConfirmed([]) }} required={accountRequired}><option value="">Choose account</option>{detected.candidates.map(item => <option key={item.id} value={item.id}>{creatorAccountLabel(item)}</option>)}</select></Field></div> : null}
+                      {(!detected.handle && detected.candidates.length > 1) || (!detected.account && unlabelledAccounts.length > 1) ? <div className="mt-4"><Field label="Published from" hint="This link doesn’t include a username. Choose the posting account."><select className={fieldClass} value={accountId} onChange={event => { setAccountId(event.target.value); setConfirmed([]) }} required={accountRequired}><option value="">Choose account</option>{detected.candidates.map(item => <option key={item.id} value={item.id}>{creatorAccountLabel(item)}</option>)}</select></Field></div> : null}
+                      {tiktokStatus}
                       {platform && !sprint?.terms.platforms.includes(platform) ? <p role="alert" className="mt-3 text-xs text-red-600">This campaign does not accept {platform} posts.</p> : null}
                     <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 text-sm text-zinc-600">
                       <span className="relative grid size-[18px] shrink-0 place-items-center">
@@ -475,7 +575,7 @@ export function SubmissionDialog({
                         </div>
                       </aside>
                       <div className="grid items-start gap-4 sm:grid-cols-2">
-                        <Field label={<span className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-2"><Eye aria-hidden="true" className="size-4 shrink-0" />Views shown in recording</span><span title="Use the total views visible in your analytics recording"><Info aria-hidden="true" className="size-3.5 shrink-0 text-zinc-400" /></span></span>}>
+                        {automaticTikTok ? tiktokStatus : <Field label={<span className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-2"><Eye aria-hidden="true" className="size-4 shrink-0" />Views shown in recording</span><span title="Use the total views visible in your analytics recording"><Info aria-hidden="true" className="size-3.5 shrink-0 text-zinc-400" /></span></span>}>
                           <input
                             className={fieldClass}
                             type="number"
@@ -489,7 +589,7 @@ export function SubmissionDialog({
                           {!analyticsRequest ? <p className="mt-1 text-xs text-zinc-500">
                             {sprint?.terms.retainer ? `Retainer: $${(sprint.terms.retainer.amountCents / 100).toFixed(2)} per approved video with at least ${sprint.terms.minimumTier1Percent}% Tier 1 audience. No minimum views.` : <>Submit as soon as you reach {minimumViews.toLocaleString('en-US')} views. Request rereview at each new milestone.</>}
                           </p> : null}
-                        </Field>
+                        </Field>}
                         <div className="creator-field-label">
                           <div className="flex items-center justify-between gap-2">
                             <label htmlFor="submission-tier-one-audience" className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#3a3a3c]"><Users aria-hidden="true" className="size-4 shrink-0" />Combined Tier 1 audience (%)</label>
@@ -640,7 +740,7 @@ export function SubmissionDialog({
               </Button>
               <Button
                 disabled={
-                  busy ||
+                  busy || checkingTikTok ||
                   (Boolean(analyticsRequest) && (!recording || !physicalConfirmed)) ||
                   (step === 1 && (!sprint || !format || budgetRequestBlocked)) ||
                   (step === 4 && (confirmed.length !== checklist.length || budgetRequestBlocked))

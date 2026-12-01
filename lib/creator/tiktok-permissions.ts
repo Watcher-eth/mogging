@@ -1,5 +1,9 @@
+export const CREATOR_TIKTOK_CONNECTION_CHANNEL = 'mogging-creator-tiktok-connection'
+
+export const creatorTikTokAnalyticsEnabled = () => process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED === 'true'
+
 // Enable after TikTok approves user.info.profile, then redeploy.
-export function creatorTikTokScopes(profileEnabled = process.env.TIKTOK_CREATOR_PROFILE_SCOPE_ENABLED === 'true', videoEnabled = process.env.TIKTOK_CREATOR_VIDEO_SCOPE_ENABLED === 'true') {
+export function creatorTikTokScopes(profileEnabled = process.env.TIKTOK_CREATOR_PROFILE_SCOPE_ENABLED === 'true', videoEnabled = creatorTikTokAnalyticsEnabled()) {
   return ['user.info.basic', 'user.info.stats', ...(profileEnabled ? ['user.info.profile'] : []), ...(videoEnabled ? ['video.list'] : [])].join(',')
 }
 

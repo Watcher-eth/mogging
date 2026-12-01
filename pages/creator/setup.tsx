@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ArrowRight, Clock3, Loader2 } from '@/components/ui/mogging-glyphs'
 import useSWR from 'swr'
 import { CreatorShell, CreatorHeader } from '@/components/creator/creator-shell'
-import { ConnectAccountForm, ConnectedAccountBio } from '@/components/creator/connect-account-form'
+import { ConnectAccountForm, ConnectedAccountBio, tiktokConnectionError } from '@/components/creator/connect-account-form'
 import { PayoutInformation } from '@/components/creator/payout-information-form'
 import type { CreatorDashboard } from '@/components/creator/types'
 import { Button } from '@/components/ui/button'
@@ -35,7 +35,7 @@ function SetupContent() {
   const [platform, setPlatform] = useState<'tiktok' | 'instagram'>('tiktok')
   const accounts = data?.socialAccounts || []
   const linkedAccount = router.query.tiktok === 'connected' ? accounts.find(account => account.id === router.query.verify) : undefined
-  const payout = accounts.length > 0 && router.query.step !== 'connect' && !linkedAccount
+  const payout = accounts.length > 0 && router.query.step !== 'connect' && !linkedAccount && !tiktokConnectionError(router.query.tiktok)
   const showPayout = async () => {
     await mutate()
     await router.replace('/creator/setup?step=payout')
@@ -77,7 +77,9 @@ function SetupContent() {
           description={
             payout
               ? 'Choose where to receive your approved earnings.'
-              : 'Enter your TikTok or Instagram handle to get your referral link and code.'
+              : data?.featureFlags.tiktokAnalyticsEnabled
+                ? 'Connect with TikTok for automatic view tracking, or add your Instagram username to get your referral link and code.'
+                : 'Enter your TikTok or Instagram handle to get your referral link and code.'
           }
         />
         {!data ? (

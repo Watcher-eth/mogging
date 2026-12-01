@@ -1,3 +1,5 @@
+import { creatorTikTokAnalyticsEnabled } from './tiktok-permissions'
+import { fetchSubmittedTikTokVideo, saveTikTokObservation } from './tiktok-video-observations'
 import { checkSubmissionBioLink } from './bio-link-checks'
 import { hasPreferredPayout, withPreferredPayout } from './preferred-payout'
 import { campaignSubmissionPlatforms, isFacialSubmissionWaitingForReview, withAnchorRequirement } from './facial-campaign-update'
@@ -91,6 +93,7 @@ export async function getCreatorDashboard(userId: string, view?: CreatorDashboar
   const profile = await getCreatorProfile(userId)
   const featureFlags = {
     creatorAccountRequiredForSubmission: env.CREATOR_ACCOUNT_REQUIRED_FOR_SUBMISSION,
+    tiktokAnalyticsEnabled: creatorTikTokAnalyticsEnabled(),
   }
   if (!profile) return { profile: null, submissions: [], payments: [], payoutRequests: [], updates: [], socialAccounts: [], communityMetrics: await communityMetricsPromise, featureFlags }
 
@@ -138,7 +141,30 @@ export async function getCreatorDashboard(userId: string, view?: CreatorDashboar
     return { ...account, trackingLink: await ensureCreatorTrackingLink(account.id) }
   }))
 
-  return { profile, submissions, payments, payoutRequests, updates, socialAccounts: socialAccountsWithLinks, communityMetrics, featureFlags, approvedCount }
+  const snapshot = { profile, submissions, payments, payoutRequests, updates, socialAccounts: socialAccountsWithLinks, communityMetrics, featureFlags, approvedCount }
+  type Submission = (typeof submissions)[number]
+  type LedgerPost = Pick<typeof post.$inferSelect, keyof typeof submissionColumns>
+  const isLedgerPost = (item: Submission): item is LedgerPost => 'postKey' in item
+  if (!featureFlags.tiktokAnalyticsEnabled || overview || !submissions.some(item => isLedgerPost(item) && item.postKey?.startsWith('tiktok:'))) return snapshot
+  const observations = schema.creatorVideoObservations
+  const latest = await db.selectDistinctOn([observations.submissionId], { id: observations.submissionId, views: observations.views, measuredAt: observations.measuredAt })
+    .from(observations).innerJoin(schema.creatorSubmissions, eq(schema.creatorSubmissions.id, observations.submissionId))
+    .where(and(eq(schema.creatorSubmissions.creatorProfileId, profile.id), eq(observations.source, 'tiktok_api')))
+    .orderBy(observations.submissionId, desc(observations.observedAt))
+  const byId = new Map(latest.map(item => [item.id, item]))
+  const hydrated = await Promise.all(submissions.map(async submission => {
+    const metric = byId.get(submission.id)
+    if (!metric || !isLedgerPost(submission) || !submission.sprintId) return submission
+    const rereview = isSubmissionRereview(submission)
+    const requested = Boolean(submission.analyticsVideoRequest)
+    const eligible = !submission.reviewRequestedAt
+      && (!submission.analyticsScreenshotUrl || ['approved', 'paid', 'rejected'].includes(submission.status))
+      && !payments.some(payment => payment.submissionId === submission.id && ['pending', 'processing'].includes(payment.status))
+    const milestone = rereview ? nextTikTokRereviewMilestone(submission, metric.views) : metric.views >= minimumSubmissionViews(submission.sprintTerms)
+    const ready = requested || Boolean(eligible && milestone && (!rereview || !await submissionRereviewRestriction(db, submission.id, submission.sprintId, new Date())))
+    return { ...submission, tiktokMetrics: { views: metric.views, measuredAt: metric.measuredAt, ready, rereview } }
+  }))
+  return { ...snapshot, submissions: hydrated }
 }
 
 async function getCreatorCommunityMetrics() {
@@ -214,6 +240,9 @@ export async function saveCreatorProfile(userId: string, input: CreatorProfileIn
 }
 
 export async function addCreatorSocialAccount(userId: string, input: CreatorSocialAccountInput) {
+  if (input.platform === 'tiktok' && creatorTikTokAnalyticsEnabled()) {
+    throw new CreatorServiceError(409, 'Connect new TikTok accounts through TikTok authorization.')
+  }
   const profile = await getOrCreateCreatorProfile(userId)
   if (profile.authStatus === 'suspended') throw new CreatorServiceError(403, 'Your creator account is suspended')
   const { fetchAccountAvatar } = await import('./account-avatars')
@@ -442,6 +471,7 @@ export async function verifyCreatorPublishedPost(creatorProfileId: string, input
     const handle = publishingTikTokHandle(postLink.url)
     const accounts = await db.query.creatorSocialAccounts.findMany({ where: and(eq(schema.creatorSocialAccounts.creatorProfileId, creatorProfileId), eq(schema.creatorSocialAccounts.platform, 'tiktok')) })
     const publishingAccount = accounts.find(account => account.handle?.toLowerCase() === handle)
+      ?? (creatorTikTokAnalyticsEnabled() && socialAccount?.connectionMethod === 'oauth' && !socialAccount.handle ? socialAccount : undefined)
     if (socialAccount && socialAccount.id !== publishingAccount?.id) throw new CreatorServiceError(400, 'Choose the TikTok account that published this post')
     socialAccount = publishingAccount || null
     if (!socialAccount) throw new CreatorServiceError(400, 'Connect the TikTok account that published this post')
@@ -459,7 +489,6 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
   if (input.earlySubmission && !sprint.terms.submitOnPublish) throw new CreatorServiceError(400, 'This campaign requires analytics at its first milestone')
   const analytics = input.earlySubmission ? null : input
   const terms = creatorRetainerTerms(sprint.terms, profile.retainerTerms)
-  if (analytics && analytics.viewCountThreshold < minimumSubmissionViews(terms)) throw new CreatorServiceError(400, `This campaign requires at least ${minimumSubmissionViews(terms).toLocaleString('en-US')} views`)
   const format = sprintFormat(sprint.terms, input.formatId)
   if (!format) throw new CreatorServiceError(400, 'Choose a format offered by this campaign')
   const platform = creatorPostPlatform(input.postUrl)!
@@ -467,6 +496,9 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
   const { socialAccount, postLink } = await verifyCreatorPublishedPost(profile.id, input)
   const bioLinkCheck = socialAccount ? await checkSubmissionBioLink(socialAccount).catch(() => null) : null
   const postKey = postLink.key
+  const video = creatorTikTokAnalyticsEnabled() && platform === 'tiktok' ? await fetchSubmittedTikTokVideo(userId, socialAccount, postKey) : null
+  const views = analytics ? submissionViews(video?.view_count ?? analytics.viewCountThreshold, minimumSubmissionViews(terms)) : video?.view_count ?? 0
+  const publishedAt = video ? new Date(video.create_time * 1000) : null
   if (analytics) await verifySubmissionAnalytics(userId, analytics)
   return db.transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${postKey}, 0))`)
@@ -480,13 +512,13 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
     if (input.registeredPostId && (!draft?.isDraft || draft.sprintId !== sprint.id || draft.formatId !== format.id || draft.socialAccountId !== (socialAccount?.id ?? null))) throw new CreatorServiceError(409, 'Choose the registered post matching this campaign, format and account')
     if (draft) {
       const code = await tx.query.creatorTrackingLinkAliases.findFirst({ where: eq(schema.creatorTrackingLinkAliases.submissionId, draft.id) })
-      if (!input.postedAt && !draft.postedAt) throw new CreatorServiceError(400, 'Add this post’s publication time')
+      if (!publishedAt && !input.postedAt && !draft.postedAt) throw new CreatorServiceError(400, 'Add this post’s publication time')
       if (!code || !captionContainsCreatorCode(input.caption || draft.caption || '', code.slug)) throw new CreatorServiceError(400, 'Include the prepared post’s exact creator code in its published caption')
     }
     const savedTerms = draft?.sprintTerms || sprint.terms
     const submissionTerms = withAnchorRequirement(withPreferredPayout(creatorRetainerTerms({ ...savedTerms, platforms: campaignSubmissionPlatforms({ id: sprint.id, terms: savedTerms }) }, profile.retainerTerms), hasPreferredPayout(profile.id)))
-    if (analytics && analytics.viewCountThreshold < minimumSubmissionViews(submissionTerms)) throw new CreatorServiceError(400, 'The submission minimum changed. Refresh the campaign before submitting.')
-    await requireSubmissionBudget(tx, sprint.id, sprintPayoutCents(submissionTerms, analytics?.viewCountThreshold ?? 0, analytics?.usAudiencePercent ?? null))
+    if (analytics && views < minimumSubmissionViews(submissionTerms)) throw new CreatorServiceError(400, 'The submission minimum changed. Refresh the campaign before submitting.')
+    await requireSubmissionBudget(tx, sprint.id, sprintPayoutCents(submissionTerms, analytics ? views : 0, analytics?.usAudiencePercent ?? null))
     const values = {
       creatorProfileId: profile.id,
       socialAccountId: socialAccount?.id || null,
@@ -499,7 +531,7 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
       platform: creatorPostPlatformLabels[platform],
       tiktokAnchorLinked: platform === 'tiktok' && input.tiktokAnchorLinked === true,
       caption: input.caption || draft?.caption || null,
-      postedAt: input.postedAt ? new Date(input.postedAt) : draft?.postedAt || null,
+      postedAt: publishedAt ?? (input.postedAt ? new Date(input.postedAt) : draft?.postedAt || null),
       isDraft: false,
       postUrl: platform === 'youtube' ? postLink.url : input.postUrl,
       postKey,
@@ -512,18 +544,42 @@ export async function createCreatorSubmission(userId: string, input: CreatorSubm
       analyticsStorageKey: analytics?.analyticsStorageKey ?? null,
       analyticsContentType: analytics?.analyticsContentType ?? null,
       analyticsSizeBytes: analytics?.analyticsSizeBytes ?? null,
-      audienceCheck: analytics ? queuedAudienceCheck(analytics.analyticsStorageKey) : null,
-      viewCountThreshold: analytics?.viewCountThreshold ?? 0,
+      audienceCheck: analytics ? queuedAudienceCheck(analytics.analyticsStorageKey, video?.view_count) : null,
+      viewCountThreshold: views,
       usAudiencePercent: analytics?.usAudiencePercent ?? null,
     }
     const [submission] = draft
       ? await tx.update(schema.creatorSubmissions).set(values).where(and(eq(schema.creatorSubmissions.id, draft.id), eq(schema.creatorSubmissions.isDraft, true))).returning()
       : await tx.insert(schema.creatorSubmissions).values(values).returning()
     if (!submission) throw new CreatorServiceError(409, 'This post was already submitted')
+    if (video) {
+      const handle = publishingTikTokHandle(video.share_url || '')
+      if (handle && socialAccount && !socialAccount.handle) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`tiktok:${handle}`}, 0))`)
+        const owner = await tx.query.creatorSocialAccounts.findFirst({ where: and(eq(schema.creatorSocialAccounts.platform, 'tiktok'), eq(schema.creatorSocialAccounts.handle, handle)), columns: { id: true } })
+        if (!owner) await tx.update(schema.creatorSocialAccounts).set({ handle, profileUrl: `https://www.tiktok.com/@${handle}`, updatedAt: new Date() })
+          .where(and(eq(schema.creatorSocialAccounts.id, socialAccount.id), isNull(schema.creatorSocialAccounts.handle)))
+      }
+      await saveTikTokObservation(tx, submission.id, postKey, video)
+    }
     await recordSubmissionUpdate(tx, submission.id, 'submitted')
 
     return submission
   }).catch(rethrowCreatorPostConflict)
+}
+
+function submissionViews(views: number | undefined, minimum: number) {
+  if (views == null) throw new CreatorServiceError(400, 'Enter the views shown in the recording.')
+  if (views < minimum) throw new CreatorServiceError(400, `This campaign requires at least ${minimum.toLocaleString('en-US')} views`)
+  return views
+}
+
+export async function previewSubmissionTikTokViews(userId: string, input: { postUrl: string; socialAccountId?: string | null }) {
+  const profile = await getCreatorProfile(userId)
+  if (!profile || profile.authStatus === 'suspended') throw new CreatorServiceError(403, 'Creator access required')
+  const { socialAccount, postLink } = await verifyCreatorPublishedPost(profile.id, input)
+  const video = await fetchSubmittedTikTokVideo(userId, socialAccount, postLink.key)
+  return { views: video.view_count }
 }
 
 async function verifySubmissionAnalytics(userId: string, input: CreatorSubmissionAnalyticsInput) {
@@ -538,16 +594,35 @@ async function verifySubmissionAnalytics(userId: string, input: CreatorSubmissio
   }
 }
 
-function isSubmissionRereview(submission: typeof schema.creatorSubmissions.$inferSelect) {
+function isSubmissionRereview(submission: Pick<typeof schema.creatorSubmissions.$inferSelect, 'sprintId' | 'sprintTerms' | 'status' | 'viewCountThreshold' | 'analyticsScreenshotUrl'>) {
   return !isFacialSubmissionWaitingForReview(submission)
     && (Boolean(submission.analyticsScreenshotUrl) || ['approved', 'paid', 'rejected'].includes(submission.status))
 }
 
-export async function getSubmissionRereviewRestriction(userId: string, submissionId: string) {
+function nextTikTokRereviewMilestone(submission: Pick<typeof schema.creatorSubmissions.$inferSelect, 'sprintTerms' | 'status' | 'adminViewCountThreshold' | 'viewCountThreshold'>, views: number) {
+  // A rejected post may still have its original milestone reviewed with corrected evidence.
+  const reviewedViews = submission.status === 'rejected' ? -1 : submission.adminViewCountThreshold ?? submission.viewCountThreshold ?? -1
+  return submission.sprintTerms?.milestones.findLast(milestone => milestone.views > reviewedViews && milestone.views <= views)
+}
+
+function reachedTikTokReviewMilestone(submission: Parameters<typeof nextTikTokRereviewMilestone>[0], views: number, rereview: boolean) {
+  return rereview ? Boolean(nextTikTokRereviewMilestone(submission, views)) : views >= minimumSubmissionViews(submission.sprintTerms)
+}
+
+export async function getSubmissionRereviewReadiness(userId: string, submissionId: string) {
   const submission = await getSubmissionForCreator(userId, submissionId)
   if (!submission) throw new CreatorServiceError(404, 'Submission not found')
-  if (submission.isDraft || submission.analyticsVideoRequest || !submission.sprintId || !isSubmissionRereview(submission)) return null
-  return submissionRereviewRestriction(db, submission.id, submission.sprintId, new Date())
+  const rereview = !submission.analyticsVideoRequest && !submission.isDraft && submission.sprintId && isSubmissionRereview(submission)
+  const restriction = rereview ? await submissionRereviewRestriction(db, submission.id, submission.sprintId!, new Date()) : null
+  if (!creatorTikTokAnalyticsEnabled() || !submission.postUrl || creatorPostPlatform(submission.postUrl) !== 'tiktok' || submission.isDraft) {
+    return { restriction, tiktok: null }
+  }
+  const observations = schema.creatorVideoObservations
+  const [latest] = await db.select({ views: observations.views, measuredAt: observations.measuredAt })
+    .from(observations).where(and(eq(observations.submissionId, submissionId), eq(observations.source, 'tiktok_api')))
+    .orderBy(desc(observations.observedAt)).limit(1)
+  const reached = latest && reachedTikTokReviewMilestone(submission, latest.views, Boolean(rereview))
+  return { restriction, tiktok: { ready: Boolean(reached) && !restriction, views: latest?.views ?? null, measuredAt: latest?.measuredAt ?? null } }
 }
 
 export async function requestSubmissionReview(userId: string, submissionId: string, input: CreatorSubmissionAnalyticsInput) {
@@ -556,7 +631,10 @@ export async function requestSubmissionReview(userId: string, submissionId: stri
   if (!profile || profile.authStatus === 'suspended') throw new CreatorServiceError(403, 'Creator access required')
   const existing = await getSubmissionForCreator(userId, submissionId)
   if (!existing) throw new CreatorServiceError(404, 'Submission not found')
-  if (!input.analyticsVideoRequestId && input.viewCountThreshold < minimumSubmissionViews(existing.sprintTerms)) throw new CreatorServiceError(400, `This campaign requires at least ${minimumSubmissionViews(existing.sprintTerms).toLocaleString('en-US')} views`)
+  const post = !input.analyticsVideoRequestId && creatorTikTokAnalyticsEnabled() && existing.postUrl && creatorPostPlatform(existing.postUrl) === 'tiktok'
+    ? await verifyCreatorPublishedPost(profile.id, { postUrl: existing.postUrl, socialAccountId: existing.socialAccountId }) : null
+  const video = post ? await fetchSubmittedTikTokVideo(userId, post.socialAccount, post.postLink.key) : null
+  const views = submissionViews(video?.view_count ?? input.viewCountThreshold, input.analyticsVideoRequestId ? 0 : minimumSubmissionViews(existing.sprintTerms))
   await verifySubmissionAnalytics(userId, input)
   return db.transaction(async tx => {
     const [submission] = await tx.select().from(schema.creatorSubmissions).where(and(eq(schema.creatorSubmissions.id, submissionId), eq(schema.creatorSubmissions.creatorProfileId, profile.id))).for('update')
@@ -577,19 +655,21 @@ export async function requestSubmissionReview(userId: string, submissionId: stri
     if (rereview && submission.sprintId) {
       const restriction = await submissionRereviewRestriction(tx, submission.id, submission.sprintId, now)
       if (restriction) throw new CreatorServiceError(409, restriction)
+      if (video && !nextTikTokRereviewMilestone(submission, views)) throw new CreatorServiceError(409, 'TikTok has not confirmed a new campaign milestone for this post yet.')
     }
     const assignment = !analyticsRequest && submission.sprintId && submission.sprintTerms
       ? await rereviewAssignment(tx, { ...submission, sprintId: submission.sprintId, sprintTerms: submission.sprintTerms }, now)
       : undefined
     const terms = assignment?.sprintTerms ?? submission.sprintTerms
     const budgetCampaignId = assignment?.sprintId ?? submission.sprintId
-    if (!analyticsRequest && input.viewCountThreshold < minimumSubmissionViews(terms)) throw new CreatorServiceError(400, `This campaign requires at least ${minimumSubmissionViews(terms).toLocaleString('en-US')} views`)
+    if (!analyticsRequest && views < minimumSubmissionViews(terms)) throw new CreatorServiceError(400, `This campaign requires at least ${minimumSubmissionViews(terms).toLocaleString('en-US')} views`)
     if (budgetCampaignId && terms) {
-      const increment = requestedIncrementCents(sprintPayoutCents(terms, input.viewCountThreshold, input.usAudiencePercent), submission.approvedAmountCents ?? 0)
+      const increment = requestedIncrementCents(sprintPayoutCents(terms, views, input.usAudiencePercent), submission.approvedAmountCents ?? 0)
       await requireSubmissionBudget(tx, budgetCampaignId, increment, { rereview: true, excludeSubmissionId: submission.id, committedAdjustmentCents: assignment?.sprintId ? submission.approvedAmountCents ?? 0 : 0 })
     }
-    await tx.insert(schema.creatorSubmissionMessages).values({ submissionId, authorUserId: userId, authorRole: 'creator', body: `${analyticsRequest ? 'Submitted the requested analytics video' : 'Submitted fresh analytics for review'}: ${input.viewCountThreshold.toLocaleString('en-US')} views · ${input.usAudiencePercent}% Tier 1 audience.${submission.analyticsScreenshotUrl ? ` Previous evidence: ${submission.analyticsScreenshotUrl} (${submission.viewCountThreshold ?? 'unrecorded'} views).` : ''}` })
-    const [record] = await tx.update(schema.creatorSubmissions).set({ ...assignment, analyticsVideoRequest: null, analyticsScreenshotUrl: creatorAssetPublicUrl(input.analyticsStorageKey), analyticsStorageKey: input.analyticsStorageKey, audienceCheck: queuedAudienceCheck(input.analyticsStorageKey), analyticsContentType: input.analyticsContentType, analyticsSizeBytes: input.analyticsSizeBytes, viewCountThreshold: input.viewCountThreshold, usAudiencePercent: input.usAudiencePercent, status: 'in_review', reviewRequestedAt: now, updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id)).returning()
+    await tx.insert(schema.creatorSubmissionMessages).values({ submissionId, authorUserId: userId, authorRole: 'creator', body: `${analyticsRequest ? 'Submitted the requested analytics video' : 'Submitted fresh analytics for review'}: ${views.toLocaleString('en-US')} views · ${input.usAudiencePercent}% Tier 1 audience.${submission.analyticsScreenshotUrl ? ` Previous evidence: ${submission.analyticsScreenshotUrl} (${submission.viewCountThreshold ?? 'unrecorded'} views).` : ''}` })
+    const [record] = await tx.update(schema.creatorSubmissions).set({ ...assignment, analyticsVideoRequest: null, analyticsScreenshotUrl: creatorAssetPublicUrl(input.analyticsStorageKey), analyticsStorageKey: input.analyticsStorageKey, audienceCheck: queuedAudienceCheck(input.analyticsStorageKey, video?.view_count), analyticsContentType: input.analyticsContentType, analyticsSizeBytes: input.analyticsSizeBytes, viewCountThreshold: views, usAudiencePercent: input.usAudiencePercent, status: 'in_review', reviewRequestedAt: now, updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id)).returning()
+    if (video && post) await saveTikTokObservation(tx, submission.id, post.postLink.key, video)
     await recordSubmissionUpdate(tx, submissionId, rereview ? 'rereview_requested' : 'in_review', null, now)
     return record
   }).catch(rethrowCreatorPostConflict)

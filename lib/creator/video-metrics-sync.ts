@@ -1,10 +1,18 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { db, schema } from '@/lib/db'
-import { env } from '@/lib/env'
 import { verifiedRecordingViewCount } from './verified-view-recording'
-import { hasVideoScope, queryTikTokVideos, refreshTikTokVideoToken, TikTokVideoError } from './tiktok-video-api'
+import { hasVideoScope, queryTikTokVideos, TikTokVideoError } from './tiktok-video-api'
+import { getTikTokVideoAccess, saveTikTokObservation } from './tiktok-video-observations'
 
-const trackableSubmission = sql`not s.is_draft and s.post_key ~ '^tiktok:[0-9]+$'`
+// Older rows can initially use their submission date until TikTok confirms publication.
+const trackingStart = sql`coalesce(s.posted_at, (select min(u.created_at) from creator_submission_updates u
+  where u.submission_id=s.id and u.type='submitted'), s.created_at)`
+const trackableSubmission = sql`not s.is_draft and s.post_key ~ '^tiktok:[0-9]+$'
+  and ${trackingStart} > (now() at time zone 'UTC') -
+    case when exists (select 1 from creator_submission_updates u where u.submission_id=s.id
+      and u.type='rereview_requested' and u.created_at >= ${trackingStart} + interval '5 days'
+      and u.created_at <= ${trackingStart} + interval '7 days') then interval '9 days'
+      else interval '7 days' end`
 
 // Collection is independent of payout approvals. Never rewrite reviewed earnings or view thresholds.
 export async function syncCreatorVideoMetrics(timeBudgetMs = 40_000) {
@@ -51,16 +59,7 @@ export async function syncCreatorVideoMetrics(timeBudgetMs = 40_000) {
           eq(schema.accounts.userId, String(account.user_id)))).for('update') : []
         if (tokens && !hasVideoScope(tokens.scope)) status = 'video_scope_required'
         else if (tokens && tokens.access_token) {
-          let access = tokens.access_token
-          if (!tokens.expires_at || tokens.expires_at <= Date.now() / 1000 + 120) {
-            if (!tokens.refresh_token || !env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) throw new TikTokVideoError('reconnect_required')
-            const refreshed = await refreshTikTokVideoToken(env.TIKTOK_CLIENT_KEY, env.TIKTOK_CLIENT_SECRET, tokens.refresh_token)
-            if (refreshed.open_id !== tokens.providerAccountId || !hasVideoScope(refreshed.scope)) throw new TikTokVideoError('reconnect_required')
-            await tx.update(schema.accounts).set({ access_token: refreshed.access_token, refresh_token: refreshed.refresh_token,
-              expires_at: Math.floor(Date.now() / 1000) + refreshed.expires_in, scope: refreshed.scope.replaceAll(',', ' ') })
-              .where(and(eq(schema.accounts.provider, 'tiktok-creator'), eq(schema.accounts.providerAccountId, tokens.providerAccountId)))
-            access = refreshed.access_token
-          }
+          const access = await getTikTokVideoAccess(tx, tokens)
           // Rotate through in-window posts, including private/missing videos.
           // A missing response must not starve the rest of an account's catalog.
           const batch = await tx.execute(sql`select distinct on(s.post_key) s.id,s.post_key from creator_submissions s
@@ -70,9 +69,7 @@ export async function syncCreatorVideoMetrics(timeBudgetMs = 40_000) {
           const observed = new Date(); observed.setUTCMinutes(0,0,0)
           for (const video of videos) {
             const post = batch.find(post => post.post_key === `tiktok:${video.id}`)!
-            await tx.insert(schema.creatorVideoObservations).values({ postKey: String(post.post_key), source: 'tiktok_api', observedAt: observed,
-              measuredAt: new Date(), submissionId: String(post.id), views: video.view_count,
-              likes: video.like_count, comments: video.comment_count, shares: video.share_count }).onConflictDoNothing()
+            await saveTikTokObservation(tx, String(post.id), String(post.post_key), video, observed)
             // Only API-verified publication timestamps enter this field.
             await tx.update(schema.creatorSubmissions).set({ postedAt: new Date(video.create_time * 1000) })
               .where(and(eq(schema.creatorSubmissions.id, String(post.id)), sql`${schema.creatorSubmissions.postedAt} is null`))
@@ -87,7 +84,7 @@ export async function syncCreatorVideoMetrics(timeBudgetMs = 40_000) {
         status = error instanceof TikTokVideoError ? error.reason : 'provider_unavailable'
       }
       const now = new Date()
-      const next = new Date(now.getTime() + (['connection_required','video_scope_required','reconnect_required'].includes(status) ? 24 : ['provider_unavailable','rate_limited'].includes(status) || cursor > 0 ? .25 : 1) * 3600_000)
+      const next = new Date(now.getTime() + (['connection_required','video_scope_required','reconnect_required'].includes(status) ? 24 : ['provider_unavailable','rate_limited'].includes(status) || cursor > 0 ? .25 : 4) * 3600_000)
       await tx.insert(schema.creatorVideoSyncState).values({ accountId: String(account.id), status, checkedAt: now, syncedAt, cursor, nextAttemptAt: next })
         .onConflictDoUpdate({ target: schema.creatorVideoSyncState.accountId, set: { status, checkedAt: now, cursor, ...(syncedAt ? { syncedAt } : {}), nextAttemptAt: next } })
       checked++

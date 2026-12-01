@@ -4,7 +4,7 @@ import type { MetricRow } from './analytics'
 
 export type DistributionMeasurement = {
   start: string; end: string
-  creators: MetricRow[]; billing: MetricRow[]; coverage: MetricRow[]; funnel: MetricRow[]
+  creators: MetricRow[]; tiktokPosts?: MetricRow[]; billing: MetricRow[]; coverage: MetricRow[]; funnel: MetricRow[]
 }
 
 // This joins observed facts, not an inferred impression-to-customer conversion rate.
@@ -15,7 +15,7 @@ export function distributionMeasurementQuery(days: number, now: Date) {
   return sql`with creators as (
     select id,user_id,display_name from creator_profiles where id not in (${excluded})
   ), posts as (
-    select distinct on(s.post_key) s.id,s.post_key,s.platform,s.creator_profile_id,
+    select distinct on(s.post_key) s.id,s.post_key,s.platform,s.creator_profile_id,s.title,s.post_url,s.sprint_id,s.sprint_terms,
       greatest(coalesce(s.admin_view_count_threshold,0),coalesce(s.view_count_threshold,0)) as reported_views
     from creator_submissions s join creators p on p.id=s.creator_profile_id
     where not s.is_draft and s.post_key is not null and s.created_at<${end}::timestamp
@@ -29,6 +29,28 @@ export function distributionMeasurementQuery(days: number, now: Date) {
     ) latest on true left join lateral (
       select o.views from creator_video_observations o where o.post_key=p.post_key and o.source=latest.source
         and o.observed_at<=${start}::timestamp order by o.observed_at desc limit 1
+    ) opening on true
+  ), tiktok_posts as (
+    select p.title as video,p.post_url,c.display_name as creator,sprint.name as campaign,
+      opening.measured_at as baseline_at,latest.measured_at as checked_at,latest.views,latest.likes,latest.comments,latest.shares,
+      (select count(*)::int from creator_attribution_clicks click where click.submission_id=p.id and not click.is_bot
+        and click.created_at>=${start}::timestamp and click.created_at<${end}::timestamp) as tracked_post_clicks,
+      case when latest.views >= opening.views then latest.views - opening.views end as views_gained,
+      case when latest.likes >= opening.likes then latest.likes - opening.likes end as likes_gained,
+      case when latest.comments >= opening.comments then latest.comments - opening.comments end as comments_gained,
+      case when latest.shares >= opening.shares then latest.shares - opening.shares end as shares_gained,
+      (select string_agg(m.item->>'views', ', ' order by (m.item->>'views')::bigint)
+        from jsonb_array_elements(coalesce(p.sprint_terms->'milestones','[]'::jsonb)) m(item)
+        where (m.item->>'views')::bigint > opening.views and (m.item->>'views')::bigint <= latest.views) as milestones_crossed
+    from posts p join creators c on c.id=p.creator_profile_id
+    left join creator_sprints sprint on sprint.id=p.sprint_id
+    join lateral (
+      select o.* from creator_video_observations o where o.post_key=p.post_key and o.source='tiktok_api'
+        and o.observed_at>=${start}::timestamp and o.observed_at<${end}::timestamp order by o.observed_at desc limit 1
+    ) latest on true left join lateral (
+      select o.* from creator_video_observations o where o.post_key=p.post_key and o.source='tiktok_api'
+        and o.observed_at<latest.observed_at
+      order by case when o.observed_at<=${start}::timestamp then o.observed_at end desc nulls last, o.observed_at asc limit 1
     ) opening on true
   ), clicks as (
     select c.*,a.creator_profile_id from creator_attribution_clicks c
@@ -96,6 +118,7 @@ export function distributionMeasurementQuery(days: number, now: Date) {
     group by 1,2,3
   ) select json_build_object('start',${start}::text,'end',${end}::text,
     'creators',coalesce((select json_agg(r order by reported_lifetime_views desc nulls last) from creator_rows r),'[]'::json),
+    'tiktokPosts',coalesce((select json_agg(r order by checked_at desc) from tiktok_posts r),'[]'::json),
     'billing',coalesce((select json_agg(r) from billing_rows r),'[]'::json),
     'coverage',coalesce((select json_agg(r) from coverage_rows r),'[]'::json),
     'funnel',coalesce((select json_agg(r) from funnel_rows r),'[]'::json)) as data`

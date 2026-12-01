@@ -1,3 +1,4 @@
+import { CREATOR_TIKTOK_CONNECTION_CHANNEL } from '@/lib/creator/tiktok-permissions'
 import { followerLabel, tiktokAnchorEligible } from '@/lib/creator/tiktok-anchor'
 import { TikTokAccountDialog } from '@/components/creator/tiktok-anchor-onboarding'
 import { AnimatedDialogPanel } from '@/components/ui/animated-dialog-panel'
@@ -17,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { CreatorHeader, CreatorShell } from '@/components/creator/creator-shell'
-import { ConnectAccountForm, ConnectedAccountBio } from '@/components/creator/connect-account-form'
+import { ConnectAccountForm, ConnectedAccountBio, tiktokConnectionError } from '@/components/creator/connect-account-form'
 import { SocialPlatformLogo } from '@/components/brand/social-platform-logo'
 import {
   creatorAccountLabel,
@@ -60,10 +61,18 @@ function AccountsContent() {
   const [platform, setPlatform] = useState<'tiktok' | 'instagram'>('tiktok')
   const accounts = data?.socialAccounts || []
   const connectedAccount = router.query.tiktok === 'connected' ? accounts.find(account => account.id === router.query.verify) : undefined
-  const connectRequested = router.query.connect === '1' && accounts.length < 10
+  const reconnectedAccountId = router.query.fromSubmission === '1' ? connectedAccount?.id : undefined
+  useEffect(() => {
+    if (!reconnectedAccountId || typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(CREATOR_TIKTOK_CONNECTION_CHANNEL)
+    channel.postMessage({ accountId: reconnectedAccountId })
+    channel.close()
+    window.close()
+  }, [reconnectedAccountId])
+  const connectRequested = (router.query.connect === '1' && accounts.length < 10) || Boolean(tiktokConnectionError(router.query.tiktok))
   function closeConnect() {
     setOpen(false)
-    const { tiktok, verify, connect, ...query } = router.query
+    const { tiktok, verify, connect, fromSubmission: _, ...query } = router.query
     if (tiktok || verify || connect) void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true })
   }
   const editingAccount = accounts.find(account => account.id === editing?.id)

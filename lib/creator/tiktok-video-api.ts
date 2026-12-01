@@ -4,8 +4,8 @@ type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
 export const hasVideoScope = (scope: string | null | undefined) => (scope || '').split(/[ ,]+/).includes('video.list')
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const video = z.object({ id: z.string().regex(/^\d+$/), create_time: count, view_count: count,
-  like_count: count.optional(), comment_count: count.optional(), share_count: count.optional() })
+const video = z.object({ id: z.string().regex(/^\d+$/), create_time: count.max(8_640_000_000_000), view_count: count,
+  share_url: z.string().optional(), like_count: count.optional(), comment_count: count.optional(), share_count: count.optional() })
 export type TikTokVideo = z.infer<typeof video>
 
 export class TikTokVideoError extends Error {
@@ -16,7 +16,7 @@ export async function queryTikTokVideos(token: string, ids: string[], fetcher: F
   const unique = [...new Set(ids)]
   if (!unique.length) return []
   if (unique.length > 20 || unique.some(id => !/^\d+$/.test(id))) throw new Error('Query requires at most 20 canonical TikTok IDs')
-  const response = await fetcher('https://open.tiktokapis.com/v2/video/query/?fields=id,create_time,view_count,like_count,comment_count,share_count', {
+  const response = await fetcher('https://open.tiktokapis.com/v2/video/query/?fields=id,create_time,view_count,like_count,comment_count,share_count,share_url', {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ filters: { video_ids: unique } }), signal: AbortSignal.timeout(10_000),
   })
