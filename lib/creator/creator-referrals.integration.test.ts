@@ -226,7 +226,7 @@ describe.skipIf(!url)('creator referrals isolated database integration', () => {
     } as never)
     expect(await page('GET')).toMatchObject({ props: { payoutSharePercent: 20 } })
     expect(headers.has('Set-Cookie')).toBe(false)
-    expect(await page('POST', '20')).toMatchObject({ redirect: { destination: '/creator' } })
+    expect(await page('POST', '20')).toMatchObject({ redirect: { destination: '/creator', statusCode: 303 } })
     const signed = headers.get('Set-Cookie')!.split(';')[0].slice(CREATOR_INVITER_COOKIE.length + 1)
     const newcomer = await service.getOrCreateCreatorProfile(await user(), readCreatorInviter(signed))
     await db.update(schema.creatorProfiles).set({ paypalEmail: newcomer.id + '@paypal.invalid', bundledPayouts: true }).where(eq(schema.creatorProfiles.id, newcomer.id))

@@ -37,5 +37,7 @@ export const getServerSideProps: GetServerSideProps<InviteProps> = async ({ para
   if (!acceptedInvite) {
     res.setHeader('Set-Cookie', CREATOR_INVITER_COOKIE + '=' + signCreatorInviter(code, Date.now(), link.payoutSharePercent) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + CREATOR_INVITE_MAX_AGE + (process.env.NODE_ENV === 'production' ? '; Secure' : ''))
   }
-  return { redirect: { destination: '/creator', permanent: false } }
+  return { redirect: req.method === 'POST'
+    ? { destination: '/creator', statusCode: 303 }
+    : { destination: '/creator', permanent: false } }
 }
