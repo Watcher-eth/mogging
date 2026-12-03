@@ -12,8 +12,7 @@ import { MoggingWordmark } from '@/components/brand/mogging-wordmark'
 import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
 import { createCreatorAttributionClick, setCreatorAttributionCookie } from '@/lib/creator/attribution'
 import { EvaluationChoices } from '@/components/landing/evaluation-choices'
-import { creatorLinkPlatform } from '@/lib/creator/link-routing'
-import { installCampaignUrl } from '@/lib/homepage-routing'
+import { creatorLinkPlatform, creatorLinkRedirect } from '@/lib/creator/link-routing'
 import { appStoreUrl, siteUrl } from '@/lib/seo'
 
 type CreatorLinkPageProps = {
@@ -154,11 +153,8 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   webUrl.searchParams.set('utm_content', account.handle || attribution.link.socialAccountId)
 
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
-  if (!attribution.isBot && !query.fallback && !query.login && !query.next) {
-    const installUrl = /iPhone|iPod/i.test(userAgent) ? installCampaignUrl(storeUrl || appStoreUrl, query.install) : null
-    if (device === 'android') webUrl.searchParams.set('entry', 'scan')
-    return { redirect: { destination: installUrl || webUrl.pathname + webUrl.search, permanent: false } }
-  }
+  const destination = creatorLinkRedirect(device, query, attribution.isBot, webUrl, storeUrl)
+  if (destination) return { redirect: { destination, permanent: false } }
 
   return {
     props: {

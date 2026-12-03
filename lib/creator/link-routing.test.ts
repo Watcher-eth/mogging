@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { buildCreatorDeepLink, creatorLinkPlatform } from './link-routing'
+import { buildCreatorDeepLink, creatorLinkPlatform, creatorLinkRedirect } from './link-routing'
 
 test('device routing recognizes iPhone, Android and iPad desktop-mode mobile UA', () => {
   expect(creatorLinkPlatform('Mozilla iPhone Safari')).toBe('ios')
@@ -14,4 +14,20 @@ test('creator link has one signed token and requires no provider', () => {
   expect(url.hostname).toBe('r')
   expect(url.pathname).toBe('/tiktok-test-12345678')
   expect(url.searchParams.get('attribution_token')).toBe('click.signature')
+})
+
+test('creator acquisition uses the tagged App Store URL on iOS and keeps web entry on other devices', () => {
+  const store = 'https://apps.apple.com/app/id6771414050?pt=127053121&ct=c-test'
+  const web = () => new URL('https://www.mogging.com/analysis?utm_source=tiktok&creator_entry=direct')
+  expect(creatorLinkRedirect('ios', {}, false, web(), store)).toBe(store)
+  const custom = new URL(creatorLinkRedirect('ios', { install: 'face-analysis' }, false, web(), store)!)
+  expect(custom.searchParams.get('ct')).toBe('c-test')
+  expect(custom.searchParams.get('pt')).toBe('127053121')
+  expect(custom.searchParams.get('ppid')).toBe('a107f85a-974a-4d0e-9fff-ed5b8c63f755')
+  expect(creatorLinkRedirect('ios', {}, false, web(), null)).toMatch(/^https:\/\/apps\.apple\.com\/.*\/id6771414050$/)
+  expect(creatorLinkRedirect('android', { install: '1' }, false, web(), store)).toBe('/analysis?utm_source=tiktok&creator_entry=direct&entry=scan')
+  expect(creatorLinkRedirect('web', {}, false, web(), store)).toBe('/analysis?utm_source=tiktok&creator_entry=direct')
+  expect(creatorLinkRedirect('ios', { fallback: '1' }, false, web(), store)).toBeNull()
+  expect(creatorLinkRedirect('ios', { login: '1', next: '/analysis' }, false, web(), store)).toBeNull()
+  expect(creatorLinkRedirect('ios', {}, true, web(), store)).toBeNull()
 })
