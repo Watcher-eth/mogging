@@ -63,7 +63,7 @@ export default function AnalyticsAdminPage() {
   const section = tab === 'Engagement' && view === 'referrals' ? 'Referrals'
     : tab === 'Engagement' && view === 'notifications' ? 'Notifications'
     : tab === 'CreatorAttribution' && view === 'reach' ? 'CreatorPerformance' : tab
-  const defaultDays = tab === 'WebJourney' ? 14 : ['Reliability', 'Revenue'].includes(tab) ? 1 : tab === 'Retention' ? 90
+  const defaultDays = tab === 'ProjectSparrow' ? 7 : tab === 'WebJourney' ? 14 : ['Reliability', 'Revenue'].includes(tab) ? 1 : tab === 'Retention' ? 90
     : ['Overview', 'Acquisition', 'Quality'].includes(tab) ? 7 : 30
   const days = periods.includes(Number(router.query.days)) ? String(router.query.days) : String(defaultDays)
   const canFilterPlatform = platformTabs.has(tab) || section === 'Engagement' || tab === 'Onboarding' && view !== 'web'

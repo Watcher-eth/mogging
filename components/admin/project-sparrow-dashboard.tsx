@@ -8,6 +8,7 @@ import { count, DataDetails, Notice, Panel, Stat, Table } from './analytics-ui'
 const platforms: Record<SparrowPlatform, string> = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' }
 const connectionStatus = {
   connected: 'Available',
+  synced: 'Nightly snapshot',
   studio: 'Studio snapshot',
   unconfigured: 'Connection needed',
   unavailable: 'API unavailable',
@@ -64,10 +65,12 @@ function PostPerformance({ accounts }: { accounts: Account[] }) {
       account: `@${post.handle}`, post: post.title, script: post.script?.label ?? null, platform_id: post.id,
       views: post.views, engaged_views: post.engagedViews ?? null, watch_minutes: post.watchMinutes ?? null,
       avg_watch_seconds: post.averageWatchSeconds ?? null, avg_viewed_percent: post.averageViewedPercent ?? null,
+      release: post.releaseMode ?? null, reach: post.reach ?? null, likes: post.likes ?? null, comments: post.comments ?? null,
       shares: post.shares ?? null, saves: post.saves ?? null, followers_gained: post.followersGained ?? null,
     }))} columns={['account', 'post', 'script', 'views', ...(platform === 'youtube' ? ['engaged_views'] : []),
       'watch_minutes', 'avg_watch_seconds', ...(platform === 'instagram' ? [] : ['avg_viewed_percent']),
-      'shares', ...(platform === 'youtube' ? [] : ['saves']), 'followers_gained', 'platform_id']} />
+      'shares', 'likes', 'comments', ...(platform === 'youtube' ? [] : ['saves']),
+      ...(platform === 'instagram' ? ['release', 'reach'] : []), 'followers_gained', 'platform_id']} />
       : <Notice>No post metrics are available for {platforms[platform]} in this period.</Notice>}
   </Panel>
 }
@@ -121,15 +124,16 @@ export default function ProjectSparrowDashboard({ report, days }: { report?: Pro
     <Panel title="Account performance" description="Social activity, audience size and website outcomes by account"
       action={<AnalyticsSelect label="Account platform" value={platform} onChange={setPlatform}
         options={[{ value: 'all', label: 'All platforms' }, ...platformOptions]} />}
-      note="Social activity uses complete reporting days. A dash indicates unavailable data. The account connection status refers to platform analytics. Website attribution can be available independently.">
+      note="Social activity uses complete reporting days. A dash indicates unavailable data. The account connection status refers to platform analytics. Observed daily views show the sum for dates with data. Full-period totals require complete coverage. Website attribution can be available independently.">
       <Table rows={selected.map(({ platform, handle, socialStart: start, social, attribution }) => ({
         account: `@${handle}`, platform: platforms[platform], connection: connectionStatus[social.status],
-        reporting_from: start, views: social.metrics.views ?? null, engaged_views: social.metrics.engagedViews ?? null,
+        reporting_from: start, observed_daily_views: social.metrics.observedViews ?? null, days_with_views: social.metrics.viewDays ?? null,
+        shares: social.metrics.shares ?? null, subscribers_gained: social.metrics.subscribersGained ?? null, views: social.metrics.views ?? null, engaged_views: social.metrics.engagedViews ?? null,
         watch_minutes: social.metrics.watchMinutes ?? null, subscribers_or_followers: social.metrics.followers ?? null,
         net_change: social.metrics.netFollowers ?? null, reach: social.metrics.reach ?? null, profile_link_taps: social.metrics.profileLinkTaps ?? null,
         tracked_bio_visits: attribution?.entries ?? null, paid_checkout_visits: attribution?.paid_entries ?? null,
       }))} columns={['account', 'platform', 'views', 'watch_minutes', 'subscribers_or_followers', 'tracked_bio_visits', 'paid_checkout_visits',
-        'connection', 'reporting_from', 'engaged_views', 'net_change', 'reach', 'profile_link_taps']} />
+        'observed_daily_views', 'days_with_views', 'connection', 'reporting_from', 'engaged_views', 'shares', 'subscribers_gained', 'net_change', 'reach', 'profile_link_taps']} />
     </Panel>
     <AccountTrends accounts={selected} days={days} />
     <Panel title="Bio link attribution" description={`Tracked website activity · ${attributionWindow}`}

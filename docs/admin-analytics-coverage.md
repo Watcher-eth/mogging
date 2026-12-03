@@ -278,6 +278,7 @@ Use the account’s tracked link in every prepared description or caption. When 
 | Instagram @moggingcom | [Mogging](https://www.mogging.com/?utm_source=instagram&utm_medium=social&utm_campaign=owned_bio_instagram_moggingcom) |
 | Instagram @ascendwithmogging | [Ascend with Mogging](https://www.mogging.com/?utm_source=instagram&utm_medium=social&utm_campaign=owned_bio_instagram_ascendwithmogging) |
 | TikTok @matheomaxxing | Use the existing tracked bio URL and its configured campaign. |
+| TikTok @natemogs | Use the account-specific campaign `owned_bio_tiktok_natemogs`. |
 
 `SPARROW_SOCIAL_CREDENTIALS` is optional server-only JSON. Use YouTube read-only Data and Analytics grants, Meta Insights access to the named profile, and TikTok Display API grants for `user.info.basic`, `user.info.stats`, and `video.list`. Register additional owned TikTok handles as lowercase keys with their expected open ID. Refresh TikTok access tokens through the authorized integration. The default bio campaign is `owned_bio_<platform>_<lowercase handle>`. Set `SPARROW_TIKTOK_BIO_CAMPAIGN` to the exact existing MatheoMaxxing campaign tag if it differs.
 
@@ -297,6 +298,10 @@ Use the account’s tracked link in every prepared description or caption. When 
   }
 }
 ```
+
+The nightly `bun scripts/admin/sync-owned-distribution.ts` job syncs normalized observations from the authorized publisher and YouTube Studio into the dashboard. Run it after the official YouTube and Instagram collection. The job uses a dedicated write-only endpoint token, keeps platform credentials on the collector machine, and retains account snapshots for 30 days. A preview with `--check` validates the observations without uploading them. Make sure nightly Studio files use channel-level `daily` and `dateColumns` as in the December 1 export when the YouTube Analytics grant is unavailable.
+
+Both @matheomaxxing and @natemogs are in the roster. When there is no TikTok Display API grant, use an owner-authorized Studio export. The local job accepts normalized TikTok observations in the publisher's private `analytics/.owned-distribution-native.json` file. Keep account-level daily totals separate from lifetime post counters.
 
 YouTube post metrics cover the reporting window. Instagram and TikTok post metrics are lifetime observations for posts published within the window. Meta account Insights cover up to 30 complete days. Account watch time is separate from a sample of per-post watch time. Blank values indicate unavailable metrics or incomplete coverage.
 

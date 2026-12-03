@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { audienceCTEs, customerEvent } from './audience'
+import { loadOwnedObservations, type OwnedObservation } from './owned-observations'
 import { performanceDay } from './creator-performance'
 
 const accounts = [
@@ -11,6 +12,7 @@ const accounts = [
   { platform: 'instagram', handle: 'moggingcom', id: '17841443384359751' },
   { platform: 'instagram', handle: 'ascendwithmogging', id: '17841424189103849' },
   { platform: 'tiktok', handle: 'matheomaxxing', id: 'matheomaxxing' },
+  { platform: 'tiktok', handle: 'natemogs', id: 'natemogs' },
 ] as const
 
 const campaignFor = (account: Account) =>
@@ -26,6 +28,9 @@ export type SparrowDay = {
   views: number | null
   watchMinutes: number | null
   netFollowers: number | null
+  engagedViews?: number | null
+  shares?: number | null
+  subscribersGained?: number | null
 }
 export type SparrowPost = {
   id: string
@@ -38,9 +43,17 @@ export type SparrowPost = {
   shares?: number | null
   saves?: number | null
   followersGained?: number | null
+  reach?: number | null
+  likes?: number | null
+  comments?: number | null
+  releaseMode?: 'trial' | 'regular'
   script?: { label: string; exportSha256: string }
 }
 type SocialMetrics = {
+  observedViews?: number | null
+  viewDays?: number
+  shares?: number | null
+  subscribersGained?: number | null
   views?: number | null
   engagedViews?: number | null
   watchMinutes?: number | null
@@ -50,7 +63,7 @@ type SocialMetrics = {
   netFollowers?: number | null
 }
 type SocialResult = {
-  status: 'connected' | 'studio' | 'unconfigured' | 'unavailable' | 'no_data'
+  status: 'connected' | 'synced' | 'studio' | 'unconfigured' | 'unavailable' | 'no_data'
   metrics: SocialMetrics
   daily: SparrowDay[]
   posts: SparrowPost[]
@@ -132,7 +145,7 @@ type Account = { platform: SparrowPlatform; handle: string; id: string }
 function registeredAccounts(snapshots: z.infer<typeof nativeReportsSchema>): Account[] {
   try {
     const handles = [...new Set([...Object.keys(readCredentials().tiktok ?? {}), ...Object.keys(snapshots)])]
-      .filter(handle => handle !== 'matheomaxxing' && /^[a-z0-9_.]{2,24}$/.test(handle))
+      .filter(handle => !accounts.some(account => account.platform === 'tiktok' && account.handle === handle) && /^[a-z0-9_.]{2,24}$/.test(handle))
     return [...accounts, ...handles.map(handle => ({ platform: 'tiktok' as const, handle, id: handle }))]
   } catch {
     return [...accounts]
@@ -165,7 +178,7 @@ function readNativeTikTok(report: z.infer<typeof nativeReportsSchema>[string] | 
   return { daily, posts: report?.posts.filter(inWindow) ?? [] }
 }
 
-function completeTotal(days: SparrowDay[], key: 'views' | 'watchMinutes' | 'netFollowers', start: string, end: string) {
+function completeTotal(days: SparrowDay[], key: 'views' | 'watchMinutes' | 'netFollowers' | 'engagedViews' | 'shares' | 'subscribersGained', start: string, end: string) {
   if (days.length !== (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1 || days.some(day => day[key] == null)) return null
   return days.reduce((total, day) => total + (day[key] ?? 0), 0)
 }
@@ -356,6 +369,49 @@ async function readSocial(account: Account, start: string, end: string): Promise
   }
 }
 
+function mergeOwnedObservation(social: SocialResult, snapshot: OwnedObservation | undefined, start: string, end: string): SocialResult {
+  if (!snapshot) return social
+  const inside = ({ day }: { day: string }) => day >= start && day <= end
+  const dailyByDay = new Map<string, SparrowDay>()
+  for (const day of snapshot.daily.filter(inside)) {
+    dailyByDay.set(day.day, { ...day, views: day.views ?? null, watchMinutes: day.watchMinutes ?? null, netFollowers: null })
+  }
+  for (const day of social.daily) {
+    const previous = dailyByDay.get(day.day)
+    dailyByDay.set(day.day, { ...previous, ...day, views: day.views ?? previous?.views ?? null,
+      watchMinutes: day.watchMinutes ?? previous?.watchMinutes ?? null })
+  }
+  const daily = [...dailyByDay.values()].sort((a, b) => a.day.localeCompare(b.day))
+  const period = snapshot.periods?.find(period => period.start === start && period.end === end)
+  const viewedDays = daily.filter(day => day.views != null)
+  const posts = new Map<string, SparrowPost>()
+  for (const post of snapshot.posts.filter(inside)) posts.set(post.id, { ...post, views: post.views ?? null })
+  for (const live of social.posts) {
+    const fallback = posts.get(live.id)
+    posts.set(live.id, { ...fallback, ...Object.fromEntries(Object.entries(live).filter(([, value]) => value != null)),
+      id: live.id, title: live.title, views: live.views ?? fallback?.views ?? null })
+  }
+  const observed = !!period || daily.length > 0 || posts.size > 0 || snapshot.followers != null
+  return {
+    status: social.status === 'connected' || !observed ? social.status : 'synced',
+    daily,
+    posts: [...posts.values()],
+    metrics: {
+      ...social.metrics,
+      followers: social.metrics.followers ?? snapshot.followers,
+      views: social.metrics.views ?? period?.views ?? completeTotal(daily, 'views', start, end),
+      engagedViews: social.metrics.engagedViews ?? period?.engagedViews ?? completeTotal(daily, 'engagedViews', start, end),
+      watchMinutes: social.metrics.watchMinutes ?? period?.watchMinutes ?? completeTotal(daily, 'watchMinutes', start, end),
+      reach: social.metrics.reach ?? period?.reach,
+      profileLinkTaps: social.metrics.profileLinkTaps ?? period?.profileLinkTaps,
+      shares: period?.shares ?? completeTotal(daily, 'shares', start, end),
+      subscribersGained: period?.subscribersGained ?? completeTotal(daily, 'subscribersGained', start, end),
+      observedViews: viewedDays.length ? viewedDays.reduce((sum, row) => sum + (row.views ?? 0), 0) : null,
+      viewDays: viewedDays.length,
+    },
+  }
+}
+
 export async function getProjectSparrowReport(days: number, now: Date): Promise<ProjectSparrowReport> {
   const today = performanceDay(now)!
   const dateBefore = (offset: number) => new Date(Date.parse(today) - offset * 86_400_000).toISOString().slice(0, 10)
@@ -363,7 +419,7 @@ export async function getProjectSparrowReport(days: number, now: Date): Promise<
   const scripts = readScriptMap()
   const snapshots = readTikTokStudio()
   const roster = registeredAccounts(snapshots)
-  const [attribution, social] = await Promise.all([
+  const [attribution, social, observations] = await Promise.all([
     db.transaction(async tx => {
       await tx.execute(sql`set transaction read only`)
       await tx.execute(sql`set local statement_timeout = '8s'`)
@@ -373,12 +429,15 @@ export async function getProjectSparrowReport(days: number, now: Date): Promise<
       return []
     }),
     Promise.all(roster.map(account => readSocial(account, account.platform === 'instagram' ? metaStart : socialStart, socialEnd))),
+    loadOwnedObservations().catch(() => []),
   ])
   return {
     socialStart, socialEnd,
     accounts: roster.map(({ platform, handle }, index) => {
       const campaign = campaignFor(roster[index])
-      const activity = platform === 'tiktok' ? mergeTikTokStudio(social[index], snapshots[handle], socialStart, socialEnd) : social[index]
+      const start = platform === 'instagram' ? metaStart : socialStart
+      const live = platform === 'tiktok' ? mergeTikTokStudio(social[index], snapshots[handle], start, socialEnd) : social[index]
+      const activity = mergeOwnedObservation(live, observations.find(row => row.account === `${platform}:${handle.toLowerCase()}`), start, socialEnd)
       return { platform, handle, campaign, socialStart: platform === 'instagram' ? metaStart : socialStart, attribution: attribution.find(row => row.campaign === campaign) ?? null,
         social: { ...activity, posts: activity.posts.map(post => ({ ...post,
           script: scripts[`${platform}:${post.id}`],
