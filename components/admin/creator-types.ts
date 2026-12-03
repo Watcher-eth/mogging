@@ -93,6 +93,7 @@ export type AdminAccount = {
 }
 
 export type AdminSubmission = {
+  referralSharePercent?: number
   tiktokAnchorLinked?: boolean
   reachViewCounts?: import('@/lib/admin/reach-views').ReachViewCounts | null
   studioGenerationId?: string | null

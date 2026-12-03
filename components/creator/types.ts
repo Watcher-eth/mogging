@@ -24,6 +24,7 @@ export type CreatorSubmission = {
   reviewRequestedAt?: string | null
   analyticsVideoRequest?: import('@/lib/creator/analytics-video-request').AnalyticsVideoRequest | null
   approvedAmountCents?: number | null
+  referralSharePercent?: number
   campaignPayoutCorrected?: boolean
   postedAt?: string | null
   id: string
@@ -100,9 +101,12 @@ export type CreatorSetupStatus = { setup: { accountConnected: boolean; firstPost
 
 export type CreatorMoneySubmission = Pick<CreatorSubmission,
   'id' | 'title' | 'platform' | 'postUrl' | 'status' | 'createdAt' | 'sprintId' | 'approvedAmountCents' |
-  'campaignPayoutCorrected' | 'adminViewCountThreshold' | 'adminUsAudiencePercent'
+  'campaignPayoutCorrected' | 'adminViewCountThreshold' | 'adminUsAudiencePercent' | 'referralSharePercent'
 >
-export type CreatorMoneyData = Pick<CreatorDashboard, 'profile' | 'payments' | 'payoutRequests'> & { submissions: CreatorMoneySubmission[] }
+export type CreatorMoneyData = Pick<CreatorDashboard, 'profile' | 'payments' | 'payoutRequests'> & {
+  submissions: CreatorMoneySubmission[]
+  incomingReferral?: { name: string; percent: number } | null
+}
 
 export type CreatorDashboard = {
   approvedCount?: number

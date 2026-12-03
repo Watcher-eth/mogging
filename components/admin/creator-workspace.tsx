@@ -12,6 +12,7 @@ import { SocialAccountsPanel } from './social-accounts-panel'
 import { hasLaunchCampaignBonuses, launchCampaign } from '@/lib/creator/campaign-launch'
 import dynamic from 'next/dynamic'
 import { canReceiveCreatorPayout, creatorContentBalances, creatorPaymentLabel, creatorPayoutDestination, remainingCreatorPaymentCents } from '@/lib/creator/money'
+import { creatorReferralSplit, minimumGrossForNetCents } from '@/lib/creator/creator-referral-policy'
 import { SubmissionPayoutSummary } from '@/components/admin/submission-payout-summary'
 import { reviewBioLinkStatus, usesReplacementReviewPolicy } from '@/lib/creator/campaign-publishing-policy'
 import { reviewReachViewCounts, withCreatorSubmittedViews } from '@/lib/admin/reach-views'
@@ -743,11 +744,12 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
     : needsPayoutEvidence ? null : estimatedTotalCents
   const paidCents = submissionPayments.filter(payment => payment.status === 'paid').reduce((sum, payment) => sum + payment.amountCents, 0)
   const previouslyApprovedCents = target.resource === 'submission' ? target.item.approvedAmountCents || 0 : 0
-  const minimumApproval = target.resource === 'submission' && target.item.campaignPayoutCorrected ? previouslyApprovedCents : paidCents
+  const sharePercent = target.resource === 'submission' ? target.item.referralSharePercent : undefined
+  const minimumApproval = target.resource === 'submission' && target.item.campaignPayoutCorrected ? previouslyApprovedCents : minimumGrossForNetCents(paidCents, sharePercent)
   const reservedContentCents = submissionPayments.filter(payment => ['pending', 'processing'].includes(payment.status)).reduce((sum, payment) => sum + payment.amountCents, 0)
   const availableContentCents = target.resource === 'submission' && contentBalance?.overpaymentCents
     ? Math.max(0, (contentBalance.unpaid.get(target.item.id) ?? 0) - reservedContentCents) : undefined
-  const canApproveWithoutPayment = target.resource === 'submission' && Boolean(target.item.reviewRequestedAt) && previouslyApprovedCents > 0 && paidCents >= previouslyApprovedCents
+  const canApproveWithoutPayment = target.resource === 'submission' && Boolean(target.item.reviewRequestedAt) && previouslyApprovedCents > 0 && paidCents >= creatorReferralSplit(previouslyApprovedCents, sharePercent).netCents
   const presetFloor = target.resource === 'submission' && target.item.reviewRequestedAt
     ? Math.max(minimumApproval, previouslyApprovedCents) : minimumApproval
   const draftBaseCents = calculatedTotalCents ?? estimatedTotalCents
@@ -955,6 +957,7 @@ export function ReviewDialog({ target, creator, payments, metrics, contentBalanc
                 {status === 'rejected' ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No payment can be scheduled from a rejected review. Prior payment history remains visible below.</p> : approveWithoutPayment ? <p className="mt-5 rounded-xl bg-zinc-50 p-3 text-xs leading-5 text-zinc-600">No new payment will be scheduled. Saving closes this rereview while keeping the creator’s prior approved earnings and future rereview access.</p> : existingPayment ? <div className="mt-5 border-t border-zinc-100 pt-5"><p className="text-sm font-semibold">{existingPayment.payoutRequestId ? 'Included in requested bundle' : 'Payment scheduled'}</p><p className="mt-1 text-sm text-zinc-500">{formatMoney(existingPayment.amountCents, existingPayment.currency)} · {statusLabel(existingPayment.status)}</p>{existingPayment.payoutRequestId ? <Link href="/admin/payments" className="mt-2 inline-block text-xs text-[#007aff]">Review and record the complete bundle in Payments →</Link> : null}</div> : creator?.bundledPayouts ? <p className="mt-5 text-xs text-zinc-500">Save the review as usual. The creator can request these earnings from Money when ready.</p> : <CreatePayment submission={target.item} payments={submissionPayments} totalCents={payoutTotalCents} awaitingReachVerification={awaitingPayoutEvidence} availableCents={availableContentCents} unsavedAdjustment={Boolean(adjustmentError) || (amount?.trim() ? payoutTotalCents !== target.item.approvedAmountCents : target.item.approvedAmountCents != null && target.item.approvedAmountCents !== calculatedTotalCents)} selection={adminPayoutSelection} onCreated={onSaved} />}
                 <SubmissionPayoutSummary
                   totalCents={Number.isFinite(payoutTotalCents) ? payoutTotalCents : null}
+                  referralSharePercent={sharePercent}
                   reduction={payoutReduction}
                   payments={submissionPayments}
                   bonuses={submissionBonusPayments(target.item, payments)}
@@ -1055,7 +1058,7 @@ export function AdminPayoutDecision({
 }
 
 function CreatePayment({ submission, payments, totalCents, availableCents, selection, unsavedAdjustment, awaitingReachVerification, onCreated }: { availableCents?: number; awaitingReachVerification: boolean; unsavedAdjustment: boolean; submission: AdminSubmission; payments: AdminDashboard['payments']; totalCents: number | null; selection: AdminPayoutSelection; onCreated: () => Promise<void> }) {
-  const amountCents = availableCents ?? remainingCreatorPaymentCents(totalCents || 0, payments)
+  const amountCents = availableCents ?? remainingCreatorPaymentCents(creatorReferralSplit(totalCents || 0, submission.referralSharePercent).netCents, payments)
   const needsApproval = unsavedAdjustment || (submission.status !== 'approved' || selection.viewCountThreshold !== submission.adminViewCountThreshold || selection.usAudiencePercent !== submission.adminUsAudiencePercent)
   const [creating, setCreating] = useState(false)
   async function create() {

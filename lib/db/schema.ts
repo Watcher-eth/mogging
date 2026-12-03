@@ -736,18 +736,21 @@ export const creatorInternalWarnings = pgTable('creator_internal_warnings', {
 export const creatorReferralLinks = pgTable('creator_referral_links', {
   creatorProfileId: text('creator_profile_id').primaryKey().references(() => creatorProfiles.id),
   code: text('code').notNull().unique(),
+  payoutSharePercent: integer('payout_share_percent').notNull().default(0),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
-})
+}, table => [check('creator_referral_links_payout_share', sql`${table.payoutSharePercent} between 0 and 99`)])
 
 export const creatorReferrals = pgTable('creator_referrals', {
   inviteeId: text('invitee_id').primaryKey().references(() => creatorProfiles.id),
   inviterId: text('inviter_id').notNull().references(() => creatorProfiles.id),
+  payoutSharePercent: integer('payout_share_percent').notNull().default(0),
   blockedReason: text('blocked_reason'),
   checkedAt: timestamp('checked_at', { mode: 'date' }),
   createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
 }, table => ({
   inviterIdx: index('creator_referrals_inviter_idx').on(table.inviterId),
   notSelf: check('creator_referrals_not_self', sql`inviter_id <> invitee_id`),
+  payoutShare: check('creator_referrals_payout_share', sql`${table.payoutSharePercent} between 0 and 99`),
 }))
 
 export const creatorReferralAwards = pgTable('creator_referral_awards', {
@@ -760,7 +763,7 @@ export const creatorReferralAwards = pgTable('creator_referral_awards', {
   approvedAt: timestamp('approved_at', { mode: 'date' }).notNull().defaultNow(),
 }, table => ({
   slotIdx: uniqueIndex('creator_referral_awards_slot_unique').on(table.inviteeId, table.slot),
-  slotRange: check('creator_referral_awards_slot_range', sql`slot between 1 and 5`),
+  slotRange: check('creator_referral_awards_slot_range', sql`slot >= 1`),
   nonnegative: check('creator_referral_awards_nonnegative', sql`issued_cents >= 0 and paid_basis_cents >= 0`),
 }))
 
@@ -829,6 +832,7 @@ export const creatorSubmissions = pgTable(
     sprintId: text('sprint_id').references(() => creatorSprints.id),
     sprintTerms: jsonb('sprint_terms').$type<import('../creator/sprints').SprintTerms>(),
     approvedAmountCents: integer('approved_amount_cents'),
+    referralSharePercent: integer('referral_share_percent').notNull().default(0),
     campaignPayoutCorrected: boolean('campaign_payout_corrected').notNull().default(false),
     exclusivityConfirmed: boolean('exclusivity_confirmed').notNull().default(false),
     bonusPlacement: jsonb('bonus_placement').$type<{ bioLinkVerified: boolean; captionCodeVerified: boolean; checkedAt: string; linkId: string; publicUrl: string; revision: string }>(),
@@ -870,6 +874,7 @@ export const creatorSubmissions = pgTable(
   },
   (table) => ({
     creatorIdx: index('creator_submissions_creator_profile_id_idx').on(table.creatorProfileId),
+    referralShare: check('creator_submissions_referral_share', sql`${table.referralSharePercent} between 0 and 99`),
     studioGenerationIdx: index('creator_submissions_studio_generation_idx').on(table.studioGenerationId),
     postKeyIdx: uniqueIndex('creator_submissions_post_key_unique').on(table.postKey).where(sql`${table.status} <> 'rejected'`),
     sprintIdx: index('creator_submissions_sprint_id_idx').on(table.sprintId),

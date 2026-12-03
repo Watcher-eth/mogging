@@ -13,7 +13,8 @@ import { submissionReviewError, AUDIENCE_MINIMUM_REJECTION } from '@/lib/creator
 import { rethrowCreatorPostConflict } from '@/lib/creator/post-identity'
 import { normalizePaymentReceipt, paymentReceiptSchema } from './payment-receipt'
 import { creatorContentPayout } from '@/lib/creator/content-payout'
-import { canReceiveCreatorPayout, creatorContentBalances, remainingCreatorPaymentCents } from '@/lib/creator/money'
+import { canReceiveCreatorPayout, creatorContentBalances, creatorEarnedCents, remainingCreatorPaymentCents } from '@/lib/creator/money'
+import { creatorReferralSplit, minimumGrossForNetCents } from '@/lib/creator/creator-referral-policy'
 import { submissionUnreadCount } from '@/lib/creator/submission-messages'
 import { sprintPayoutCents, sprintReviewItems } from '@/lib/creator/sprints'
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
@@ -137,6 +138,7 @@ function getAdminSubmissions(scope?: SQL, reviewId?: string) {
     sprintName: schema.creatorSprints.name,
     sprintTerms: reviewId ? sql<(typeof schema.creatorSubmissions.$inferSelect)['sprintTerms'] | null>`case when ${schema.creatorSubmissions.id} = ${reviewId} then ${schema.creatorSubmissions.sprintTerms} end` : schema.creatorSubmissions.sprintTerms,
     approvedAmountCents: schema.creatorSubmissions.approvedAmountCents,
+    referralSharePercent: schema.creatorSubmissions.referralSharePercent,
     campaignPayoutCorrected: schema.creatorSubmissions.campaignPayoutCorrected,
     reviewRequestedAt: schema.creatorSubmissions.reviewRequestedAt,
     analyticsVideoRequest: schema.creatorSubmissions.analyticsVideoRequest,
@@ -363,6 +365,7 @@ const queueSubmissionFields = {
   tiktokAnchorLinked: submission.tiktokAnchorLinked,
   status: submission.status,
   approvedAmountCents: submission.approvedAmountCents,
+  referralSharePercent: submission.referralSharePercent,
   adminViewCountThreshold: submission.adminViewCountThreshold,
   adminUsAudiencePercent: submission.adminUsAudiencePercent,
   createdAt: submission.createdAt,
@@ -611,7 +614,7 @@ export async function reviewCreatorResource(input: CreatorAdminReviewInput, revi
       const payments = await tx.query.creatorPayments.findMany({ where: eq(schema.creatorPayments.submissionId, submission.id) })
       if (payments.some(payment => payment.cryptoBatchId && payment.status === 'processing')) throw new ApiError(409, 'Wait for on-chain payout confirmation before changing the review')
       const calculated = Math.round(calculateCreatorPayout(input.adminViewCountThreshold, true, input.adminUsAudiencePercent).payout * 100)
-      const approvedAmountCents = input.status === 'approved' ? reviewedPayoutCents(input, calculated, payments) : submission.approvedAmountCents
+      const approvedAmountCents = input.status === 'approved' ? reviewedPayoutCents(input, calculated, payments, submission.referralSharePercent) : submission.approvedAmountCents
       if (input.status === 'approved' && approvedAmountCents !== (submission.approvedAmountCents ?? calculated) && payments.some(payment => ['pending', 'processing'].includes(payment.status))) throw new ApiError(409, 'Resolve the scheduled payment before adjusting earnings')
       const [record] = await tx.update(schema.creatorSubmissions).set({
         approvedAmountCents: input.status === 'approved' ? approvedAmountCents : submission.approvedAmountCents,
@@ -651,7 +654,7 @@ export async function reviewCreatorResource(input: CreatorAdminReviewInput, revi
     if (submission?.sprintId && input.amountCents !== undefined && input.amountCents !== payment.amountCents) throw new ApiError(409, 'Sprint payments use the approved earnings amount')
     if (submission && payment.status !== 'paid' && ['pending', 'processing', 'paid'].includes(input.status)) {
       const { unpaid, payments, overpaymentCents } = await creatorContentPayout(tx, submission.creatorProfileId)
-      if (submission.sprintId || overpaymentCents > 0) {
+      if (submission.sprintId || submission.referralSharePercent || overpaymentCents > 0) {
         const reserved = payments.filter(other => other.submissionId === submission.id && other.id !== payment.id && ['pending', 'processing'].includes(other.status))
           .reduce((sum, other) => sum + other.amountCents, 0)
         if ((input.amountCents ?? payment.amountCents) > (unpaid.get(submission.id) ?? 0) - reserved) {
@@ -666,7 +669,7 @@ export async function reviewCreatorResource(input: CreatorAdminReviewInput, revi
     }
     if (submission?.sprintId && submission.status === 'approved' && input.status === 'paid' && payment.status !== 'paid') {
       const payments = await tx.query.creatorPayments.findMany({ where: eq(schema.creatorPayments.submissionId, submission.id) })
-      if (remainingCreatorPaymentCents(submission.approvedAmountCents || 0, payments, false) === 0) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id))
+      if (remainingCreatorPaymentCents(creatorEarnedCents(submission), payments, false) === 0) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id))
     }
     return record
   }).then(async record => {
@@ -711,7 +714,8 @@ export async function createCreatorPayment(input: CreatorAdminPaymentInput) {
       updatedAt: now,
     }).where(eq(schema.creatorSubmissions.id, submission.id))
     const { unpaid, overpaymentCents } = await creatorContentPayout(tx, submission.creatorProfileId)
-    const amountCents = overpaymentCents ? unpaid.get(submission.id) ?? 0 : lockedSubmission.approvedAmountCents ?? Math.round(estimate.payout * 100)
+    const { netCents } = creatorReferralSplit(lockedSubmission.approvedAmountCents ?? estimate.payout * 100, lockedSubmission.referralSharePercent)
+    const amountCents = overpaymentCents ? unpaid.get(submission.id) ?? 0 : netCents
     if (input.expectedAmountCents !== undefined && amountCents !== input.expectedAmountCents) throw new ApiError(409, 'The payout changed. Refresh before recording payment.')
     if (amountCents <= 0) throw new ApiError(409, 'No unpaid earnings to schedule')
     const [payment] = await tx.insert(schema.creatorPayments).values({
@@ -727,14 +731,14 @@ export async function createCreatorPayment(input: CreatorAdminPaymentInput) {
       if (profile.paymentOption !== 'paypal') throw new ApiError(400, 'Image receipts are for PayPal payments')
       await tx.insert(schema.creatorPaymentReceipts).values({ paymentId: payment.id, image: receiptImage })
     }
-    if (input.status === 'paid' && amountCents >= (lockedSubmission.approvedAmountCents ?? Math.round(estimate.payout * 100))) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id))
+    if (input.status === 'paid' && amountCents >= netCents) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: now }).where(eq(schema.creatorSubmissions.id, submission.id))
     return payment
   }).then(async payment => { if (payment.status === 'paid') await refreshCreatorReferralBonuses(payment.creatorProfileId); return payment })
 }
 
-function reviewedPayoutCents(input: Extract<CreatorAdminReviewInput, { resource: 'submission' }>, calculated: number, payments: { status: string; amountCents: number }[], correctedFloor?: number) {
+function reviewedPayoutCents(input: Extract<CreatorAdminReviewInput, { resource: 'submission' }>, calculated: number, payments: { status: string; amountCents: number }[], percent = 0, correctedFloor?: number) {
   const amount = input.approvedAmountCents ?? calculated
-  const paid = correctedFloor ?? payments.filter(payment => payment.status === 'paid').reduce((sum, payment) => sum + payment.amountCents, 0)
+  const paid = correctedFloor ?? minimumGrossForNetCents(payments.filter(payment => payment.status === 'paid').reduce((sum, payment) => sum + payment.amountCents, 0), percent)
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 2_000_000_000) throw new ApiError(400, 'Enter a valid payout amount in cents')
   if (amount < paid) throw new ApiError(409, correctedFloor === undefined ? 'The approved total cannot be lower than payments already sent' : 'The approved total cannot be lower than the corrected approval')
   if (input.approvedAmountCents != null && amount !== calculated && !input.reviewNote?.trim()) throw new ApiError(400, 'Explain the payout adjustment so the creator knows why it changed')
@@ -797,7 +801,7 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     const calculated = sprintPayoutCents(submission.sprintTerms, input.adminViewCountThreshold, input.adminUsAudiencePercent, payoutEvidence)
     const preservedCents = submission.campaignPayoutCorrected || submission.reviewRequestedAt || payments.some(payment => payment.status === 'paid') ? submission.approvedAmountCents || 0 : 0
     const payoutFloor = submission.campaignPayoutCorrected ? preservedCents : Math.max(preservedCents,
-      payments.filter(payment => payment.status === 'paid').reduce((total, payment) => total + payment.amountCents, 0))
+      minimumGrossForNetCents(payments.filter(payment => payment.status === 'paid').reduce((total, payment) => total + payment.amountCents, 0), submission.referralSharePercent))
     const adjustableCents = Math.max(0, calculated - payoutFloor)
     const approvedAmountCents = input.payoutReductionPercent == null
       ? input.approvedAmountCents
@@ -805,7 +809,7 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     if (submission.sprintTerms.retainer && input.status === 'approved' && approvedAmountCents != null && approvedAmountCents !== Math.max(preservedCents, calculated)) throw new ApiError(400, 'Retainer earnings are fixed by the saved agreement and verified audience; reject an ineligible post instead of changing its rate.')
     if (input.approveWithoutPayment) {
       if (input.status !== 'approved' || !submission.reviewRequestedAt || !preservedCents) throw new ApiError(400, 'No-payment approval is only available for a paid rereview')
-      if (remainingCreatorPaymentCents(preservedCents, payments) !== 0) throw new ApiError(409, 'Existing approved earnings must be paid before closing a rereview without payment')
+      if (remainingCreatorPaymentCents(creatorReferralSplit(preservedCents, submission.referralSharePercent).netCents, payments) !== 0) throw new ApiError(409, 'Existing approved earnings must be paid before closing a rereview without payment')
       if (calculated > preservedCents) throw new ApiError(400, 'This rereview has additional eligible earnings')
       if (!input.reviewNote?.trim()) throw new ApiError(400, 'Explain why this rereview receives no additional payment')
     }
@@ -813,7 +817,7 @@ async function reviewSprintSubmission(input: Extract<CreatorAdminReviewInput, { 
     const amountCents = input.status === 'approved'
       ? input.approveWithoutPayment
         ? preservedCents
-        : reviewedPayoutCents({ ...input, approvedAmountCents }, approvedAmountCents == null || (input.payoutReductionPercent != null && adjustableCents === 0) ? Math.max(payoutFloor, calculated) : calculated, payments, submission.campaignPayoutCorrected ? submission.approvedAmountCents ?? 0 : undefined)
+        : reviewedPayoutCents({ ...input, approvedAmountCents }, approvedAmountCents == null || (input.payoutReductionPercent != null && adjustableCents === 0) ? Math.max(payoutFloor, calculated) : calculated, payments, submission.referralSharePercent, submission.campaignPayoutCorrected ? submission.approvedAmountCents ?? 0 : undefined)
       : preservedCents || null
 
     if ((amountCents ?? 0) < (submission.approvedAmountCents ?? 0)) {
@@ -859,7 +863,7 @@ async function createSprintPayment(input: CreatorAdminPaymentInput, receiptImage
       if (profile.paymentOption !== 'paypal') throw new ApiError(400, 'Image receipts are for PayPal payments')
       await tx.insert(schema.creatorPaymentReceipts).values({ paymentId: payment.id, image: receiptImage })
     }
-    if (input.status === 'paid' && remainingCreatorPaymentCents(submission.approvedAmountCents, [...payments.filter(item => item.submissionId === submission.id), payment], false) === 0) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: new Date() }).where(eq(schema.creatorSubmissions.id, submission.id))
+    if (input.status === 'paid' && remainingCreatorPaymentCents(creatorEarnedCents(submission), [...payments.filter(item => item.submissionId === submission.id), payment], false) === 0) await tx.update(schema.creatorSubmissions).set({ status: 'paid', updatedAt: new Date() }).where(eq(schema.creatorSubmissions.id, submission.id))
     return payment
   })
 }

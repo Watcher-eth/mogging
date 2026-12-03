@@ -49,6 +49,7 @@ export function InviteCreators() {
   const reduced = useReducedMotion()
   const transition = reduced ? { duration: 0 } : { type: 'spring' as const, stiffness: 340, damping: 32 }
   const { data, error, isLoading, mutate } = useSWR<CreatorReferralReport>(open ? '/api/creator/referrals' : null, apiGet)
+  const share = data?.payoutSharePercent ?? 0
   return <Dialog.Root open={open} onOpenChange={setOpen}><LayoutGroup id={id}>
     <Dialog.Trigger asChild>
       <motion.button layoutId={reduced ? undefined : 'invite-panel'} transition={transition} style={{ borderRadius: 999 }} className="inline-flex min-h-9 items-center gap-1.5 bg-[#00a8ef] px-3 text-[11px] font-medium normal-case tracking-normal text-white transition-colors hover:bg-[#0099db] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00a8ef]">
@@ -61,15 +62,17 @@ export function InviteCreators() {
         <motion.section data-creator-controls layoutId={reduced ? undefined : 'invite-panel'} transition={transition} style={{ borderRadius: 28 }} className="fixed left-[max(16px,calc(50vw-220px))] top-[max(16px,calc(50dvh-250px))] z-50 max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-y-auto border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl outline-none sm:p-8">
           <Dialog.Title asChild><motion.h2 layoutId={reduced ? undefined : 'invite-label'} className="text-sm font-medium">Invite Creators</motion.h2></Dialog.Title>
           <Dialog.Close aria-label="Close creator referrals" className="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-zinc-500 hover:bg-zinc-100"><X className="size-4" /></Dialog.Close>
-          <p className="mt-8 text-6xl font-semibold tracking-tighter text-[#00a8ef]">5% <span className="text-lg font-medium tracking-normal text-zinc-900">extra for you.</span></p>
-          <Dialog.Description className="mt-3 text-sm leading-6 text-zinc-500">Invite a new creator. Earn 5% of their normal post payouts on their first five approved videos. They keep their full earnings.</Dialog.Description>
+          {data ? <p className="mt-8 text-6xl font-semibold tracking-tighter text-[#00a8ef]">{share || 5}% <span className="text-lg font-medium tracking-normal text-zinc-900">{share ? 'payout share.' : 'extra for you.'}</span></p> : null}
+          <Dialog.Description className="mt-3 text-sm leading-6 text-zinc-500">{!data ? 'Review your creator invite terms and copy your link.' : share
+            ? `New creators who accept this invite keep ${100 - share}% of their approved post payouts. You receive the other ${share}% when they’re paid.`
+            : 'Invite a new creator. Earn 5% of their normal post payouts on their first five approved videos. They keep their full earnings.'}</Dialog.Description>
           <ol className="mt-6 space-y-3 text-[13px] leading-5">
             <li><span className="mr-2 text-zinc-400">01</span>Share your personal invite link before they join.</li>
             <li><span className="mr-2 text-zinc-400">02</span>They join, submit videos, and get approved.</li>
-            <li><span className="mr-2 text-zinc-400">03</span>Your bonus is added automatically after they’re paid.</li>
+            <li><span className="mr-2 text-zinc-400">03</span>Your {share ? 'share' : 'bonus'} is added automatically after they’re paid.</li>
           </ol>
           {data ? <InviteLink report={data} /> : <ReferralReportState loading={isLoading} error={error} retry={() => void mutate()} />}
-          <p className="mt-4 text-[11px] leading-5 text-zinc-400">New creators only. The first invite link is remembered for 30 days on that browser. Bonuses are excluded from the 5%; rereviews don’t count as extra videos.</p>
+          {data ? <p className="mt-4 text-[11px] leading-5 text-zinc-500">New creators only. The first accepted invite is remembered for 30 days in that browser. Separate campaign bonuses stay with the creator.{share ? '' : ' Rereviews don’t count as extra videos.'}</p> : null}
         </motion.section>
       </Dialog.Content>
     </> : null}</AnimatePresence></Dialog.Portal>
@@ -78,14 +81,15 @@ export function InviteCreators() {
 
 export function CreatorReferralsSection() {
   const { data, error, isLoading, mutate } = useSWR<CreatorReferralReport>('/api/creator/referrals', apiGet)
+  const share = data?.payoutSharePercent
   return <section aria-label="Creator referrals" className="mt-10 border-t border-zinc-200 pt-8">
-    <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-semibold tracking-tight">Creator referrals</h2><p className="mt-1 text-xs leading-5 text-zinc-500">Earn 5% of normal payouts on each invited creator’s first five approved videos.</p></div><InviteCreators /></div>
+    <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-semibold tracking-tight">Creator referrals</h2>{data ? <p className="mt-1 text-xs leading-5 text-zinc-500">{share ? `Your current invite gives you ${share}% of approved post payouts. New invitees keep ${100 - share}%.` : 'Earn 5% of normal payouts on each invited creator’s first five approved videos.'}</p> : null}</div><InviteCreators /></div>
     <ReferralReportState loading={isLoading} error={error} retry={() => void mutate()} />
     {data ? <>
       <dl className="my-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
-        {[['Creators invited', String(data.invited)], ['Referral bonuses', sprintMoney(data.earnedCents)], ['Paid to you', sprintMoney(data.paidCents)], ['Outstanding', sprintMoney(data.outstandingCents)]].map(([label, value]) => <div key={label}><dt className="text-xs text-zinc-500">{label}</dt><dd className="mt-2 text-2xl font-medium tabular-nums tracking-tight">{value}</dd></div>)}
+        {[['Creators invited', String(data.invited)], ['Referral earnings', sprintMoney(data.earnedCents)], ['Paid to you', sprintMoney(data.paidCents)], ['Outstanding', sprintMoney(data.outstandingCents)]].map(([label, value]) => <div key={label}><dt className="text-xs text-zinc-500">{label}</dt><dd className="mt-2 text-2xl font-medium tabular-nums tracking-tight">{value}</dd></div>)}
       </dl>
-      {data.referrals.length ? <ul className="divide-y divide-zinc-100">{data.referrals.map(referral => <li key={referral.id} className="flex items-center gap-3 py-4"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{referral.name}</span><span className="mt-1 block text-xs text-zinc-500">{referral.approvedVideos}/5 videos approved{referral.status === 'on_hold' ? ' · Eligibility under review' : ''}</span></span><span className="text-sm font-medium tabular-nums">{sprintMoney(referral.earnedCents)}</span></li>)}</ul> : <p className="text-sm leading-6 text-zinc-500">Your invited creators and their referral bonuses will appear here.</p>}
+      {data.referrals.length ? <ul className="divide-y divide-zinc-100">{data.referrals.map(referral => <li key={referral.id} className="flex items-center gap-3 py-4"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{referral.name}</span><span className="mt-1 block text-xs text-zinc-500">{referral.payoutSharePercent ? `${referral.approvedVideos} videos approved · ${100 - referral.payoutSharePercent}% to creator · ${referral.payoutSharePercent}% to you` : `${referral.approvedVideos}/5 videos approved · 5% bonus`}{referral.status === 'on_hold' ? ' · Eligibility under review' : ''}</span></span><span className="text-sm font-medium tabular-nums">{sprintMoney(referral.earnedCents)}</span></li>)}</ul> : <p className="text-sm leading-6 text-zinc-500">Your invited creators and their referral earnings will appear here.</p>}
     </> : null}
   </section>
 }

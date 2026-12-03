@@ -10,13 +10,14 @@ import { StudioTabs, StudioTabContent } from '@/components/creator/studio-tabs'
 import { PayoutInformation } from '@/components/creator/payout-information-form'
 import { PiggyBank } from '@/components/creator/piggy-bank'
 import { BundledPayoutControls } from '@/components/creator/bundled-payout-controls'
-import type { CreatorMoneyData } from '@/components/creator/types'
+import type { CreatorMoneyData, CreatorMoneySubmission } from '@/components/creator/types'
 import { apiGet } from '@/lib/api/client'
 import {
   creatorBundlePlan,
   creatorMoneySummary,
   creatorMissingPaymentData,
   creatorPaymentLabel,
+  creatorSubmissionSplit,
   hasCreatorPayoutMethod,
 } from '@/lib/creator/money'
 import { sprintMoney, sprintViews } from '@/lib/creator/sprints'
@@ -110,6 +111,9 @@ function MoneyContent() {
       />
       </div>
       <MissingPaymentData data={data} />
+      {data.incomingReferral ? <p className="creator-surface mb-5 px-5 py-4 text-sm leading-6 text-zinc-600">
+        <strong className="font-medium text-zinc-900">Your creator invite split.</strong> You receive {100 - data.incomingReferral.percent}% of covered post earnings. {data.incomingReferral.name} receives {data.incomingReferral.percent}% when you’re paid.
+      </p> : null}
       <StudioTabs value={tab} onChange={change} items={tabs}>
         <StudioTabContent value="wallet">
           <section className="creator-surface overflow-hidden">
@@ -144,6 +148,7 @@ function MoneyContent() {
                           ? ` · ${new Date(payment.paidAt).toLocaleDateString()}`
                           : ''}
                       </p>
+                      {submission?.referralSharePercent && data.incomingReferral ? <p className="mt-1 text-xs text-zinc-600">Your {100 - submission.referralSharePercent}% portion · {data.incomingReferral.name} receives {submission.referralSharePercent}%</p> : null}
                       {submission?.postUrl ? (
                         <a
                           href={submission.postUrl}
@@ -173,7 +178,7 @@ function MoneyContent() {
           )}
         </StudioTabContent>
         <StudioTabContent value="earnings">
-          {bonusEarnings.map(payment => <article key={payment.id} className="creator-surface mb-3 flex items-center justify-between gap-4 p-5"><div><h2 className="text-sm font-semibold">{payment.bonusNote || 'Campaign bonus'}</h2><p className="mt-1 text-xs text-zinc-500">{payment.status === 'failed' ? 'Payment needs an admin retry' : payment.payoutRequestId ? 'Included in your payout request' : 'Approved bonus · awaiting payment'}</p></div><span className="shrink-0 text-sm font-semibold tabular-nums">{sprintMoney(payment.amountCents)}</span></article>)}
+          {bonusEarnings.map(payment => <article key={payment.id} className="creator-surface mb-3 flex items-center justify-between gap-4 p-5"><div><h2 className="text-sm font-semibold">{payment.bonusNote || 'Campaign bonus'}</h2><p className="mt-1 text-xs text-zinc-500">{payment.status === 'failed' ? 'Payment needs an admin retry' : payment.payoutRequestId ? 'Included in your payout request' : payment.creatorReferralAwardId ? 'Referral earnings · awaiting payment' : 'Approved bonus · awaiting payment'}</p></div><span className="shrink-0 text-sm font-semibold tabular-nums">{sprintMoney(payment.amountCents)}</span></article>)}
           <p className="mb-5 text-sm text-zinc-500">{earnings.length} posts awaiting payment · {pendingReview} in review</p>
           {earnings.length ? (
             <div className="grid gap-3">
@@ -196,6 +201,7 @@ function MoneyContent() {
                         {sprintMoney((unpaid.get(submission.id) ?? 0))}
                       </strong>
                     </div>
+                    <ReferralSplitBreakdown submission={submission} inviterName={data.incomingReferral?.name} />
                     <div className="mt-4 flex justify-between border-t border-zinc-100 pt-4 text-xs">
                       <span className="rounded-lg bg-[#f5f6f7] px-3 py-1 text-zinc-600">
                         {creatorMissingPaymentData(data.profile, [submission], data.payments) ? 'Missing Payment Data' : payment
@@ -240,6 +246,20 @@ function MoneyContent() {
       </StudioTabs>
     </>
   )
+}
+
+function ReferralSplitBreakdown({ submission, inviterName }: { submission: CreatorMoneySubmission; inviterName?: string }) {
+  if (!submission.referralSharePercent) return null
+  const { grossCents, shareCents, netCents } = creatorSubmissionSplit(submission)
+  return <dl className="mt-4 space-y-1 rounded-xl bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+    {([
+      ['Gross post earnings', grossCents],
+      [`${inviterName || 'Inviting creator'} · ${submission.referralSharePercent}%`, shareCents],
+      [`Your share · ${100 - submission.referralSharePercent}%`, netCents],
+    ] as const).map(([label, cents]) => <div key={label} className="flex items-center justify-between gap-3">
+      <dt>{label}</dt><dd className="shrink-0 tabular-nums">{sprintMoney(cents)}</dd>
+    </div>)}
+  </dl>
 }
 function Empty({ title, description }: { title: string; description: string }) {
   return (

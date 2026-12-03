@@ -3,13 +3,15 @@ import { bonusPaymentStatus, bonusPaymentTotal } from '@/lib/creator/bonus-payme
 import { Disclosure, DisclosureSummary, AccordionContent } from '@/components/ui/accordion'
 import type { AdminPayment } from './creator-types'
 import { creatorPaymentLabel, remainingCreatorPaymentCents } from '@/lib/creator/money'
+import { creatorReferralSplit } from '@/lib/creator/creator-referral-policy'
 
 const money = (cents: number, currency = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
 const date = (value: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value))
 
-export function SubmissionPayoutSummary({ totalCents, payments, bonuses = [], projectedBonuses = [], additionalToPayOverrideCents, reduction, pendingReach }: { totalCents: number | null; payments: AdminPayment[]; bonuses?: AdminPayment[]; projectedBonuses?: BonusTarget[]; additionalToPayOverrideCents?: number; reduction?: { cents: number; percent: number | null }; pendingReach?: { estimateCents: number | null } }) {
+export function SubmissionPayoutSummary({ totalCents, payments, bonuses = [], projectedBonuses = [], additionalToPayOverrideCents, reduction, pendingReach, referralSharePercent = 0 }: { totalCents: number | null; payments: AdminPayment[]; bonuses?: AdminPayment[]; projectedBonuses?: BonusTarget[]; additionalToPayOverrideCents?: number; reduction?: { cents: number; percent: number | null }; pendingReach?: { estimateCents: number | null }; referralSharePercent?: number }) {
   const bonusCents = bonusPaymentTotal(bonuses) + projectedBonuses.reduce((sum, bonus) => sum + bonus.cents, 0)
-  const combinedTotalCents = totalCents === null ? null : totalCents + bonusCents
+  const split = totalCents === null ? null : creatorReferralSplit(totalCents, referralSharePercent)
+  const combinedTotalCents = split === null ? null : split.netCents + bonusCents
   const settled = [...payments, ...bonuses].filter(payment => payment.status === 'paid')
   // An automatic bonus is owed immediately; it is reserved only once included
   // in an actual payout request or processing transfer.
@@ -33,6 +35,10 @@ export function SubmissionPayoutSummary({ totalCents, payments, bonuses = [], pr
           ? reachPending.estimateCents === null ? 'Awaiting analytics' : money(reachPending.estimateCents)
           : totalCents === null ? '—' : money(totalCents)}</dd>
       </div>
+      {split && referralSharePercent ? <>
+        <div className="flex items-center justify-between gap-4"><dt className="text-zinc-500">Inviter’s share ({referralSharePercent}%)</dt><dd>−{money(split.shareCents)}</dd></div>
+        <div className="flex items-center justify-between gap-4"><dt className="text-zinc-500">Creator’s share ({100 - referralSharePercent}%)</dt><dd>{money(split.netCents)}</dd></div>
+      </> : null}
       {bonuses.map(bonus => <div key={bonus.id} className="flex items-start justify-between gap-4 text-amber-800"><dt>{bonus.bonusNote?.split(' · ')[0] || 'Bonus'}<span className="mt-0.5 block text-xs text-zinc-500">{bonusPaymentStatus(bonus)}</span></dt><dd className="font-medium">+{money(bonus.amountCents)}</dd></div>)}
       {projectedBonuses.map(bonus => <div key={bonus.subject} className="flex items-start justify-between gap-4 text-amber-800"><dt>{bonus.label}<span className="mt-0.5 block text-xs text-zinc-500">Automatically added on approval</span></dt><dd className="font-medium">+{money(bonus.cents)}</dd></div>)}
       {bonusCents > 0 ? <div className="flex items-center justify-between gap-4 border-t border-zinc-100 pt-3"><dt className="font-semibold">Total earnings including bonuses</dt><dd className="font-semibold">{combinedTotalCents === null ? '—' : money(combinedTotalCents)}</dd></div> : null}

@@ -1,4 +1,5 @@
 import { calculateCreatorPayout, isCreatorViewThreshold } from './payouts'
+import { creatorReferralSplit } from './creator-referral-policy'
 import type {
   CreatorPayment,
   CreatorProfile,
@@ -29,9 +30,9 @@ export function canReceiveCreatorPayout(profile: (PayoutDetails & Pick<CreatorPr
   return Boolean(profile && profile.authStatus !== 'suspended' && hasCreatorPayoutMethod(profile))
 }
 
-type EarningsSubmission = Pick<CreatorSubmission, 'id' | 'sprintId' | 'approvedAmountCents' | 'status' | 'adminViewCountThreshold' | 'adminUsAudiencePercent' | 'campaignPayoutCorrected'> & { createdAt?: string | Date }
+type EarningsSubmission = Pick<CreatorSubmission, 'id' | 'sprintId' | 'approvedAmountCents' | 'status' | 'adminViewCountThreshold' | 'adminUsAudiencePercent' | 'campaignPayoutCorrected' | 'referralSharePercent'> & { createdAt?: string | Date }
 
-export function creatorEarnedCents(submission: EarningsSubmission) {
+export function creatorGrossEarnedCents(submission: EarningsSubmission) {
   if (submission.sprintId) return submission.approvedAmountCents || 0
   if (submission.status !== 'approved' && submission.status !== 'paid') return 0
   if (submission.approvedAmountCents != null) return submission.approvedAmountCents
@@ -40,6 +41,14 @@ export function creatorEarnedCents(submission: EarningsSubmission) {
     ? calculateCreatorPayout(views, true, submission.adminUsAudiencePercent)
         .payout * 100
     : 0
+}
+
+export function creatorSubmissionSplit(submission: EarningsSubmission) {
+  return creatorReferralSplit(creatorGrossEarnedCents(submission), submission.referralSharePercent)
+}
+
+export function creatorEarnedCents(submission: EarningsSubmission) {
+  return creatorSubmissionSplit(submission).netCents
 }
 type BalancePayment = Pick<CreatorPayment, 'submissionId' | 'amountCents' | 'status'> & { currency?: string }
 

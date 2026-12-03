@@ -21,9 +21,11 @@ describe.skipIf(!url)('creator referrals isolated database integration', () => {
     if (!transfers.name) await database.db.$client.unsafe(await readFile(new URL('../../drizzle/0059_creator_campaign_transfers.sql', import.meta.url), 'utf8'))
     // Exercise the actual migration against the preceding payment shape, not just schema push.
     await database.db.$client.begin(async sql => {
+      await sql.unsafe('DROP TRIGGER IF EXISTS creator_post_referral_share ON creator_submissions; DROP FUNCTION IF EXISTS snapshot_creator_post_referral_share(); ALTER TABLE creator_submissions DROP COLUMN IF EXISTS referral_share_percent')
       await sql.unsafe('TRUNCATE creator_payments CASCADE; ALTER TABLE creator_payments DROP COLUMN creator_referral_award_id CASCADE; DROP TABLE creator_referral_awards; DROP TABLE creator_referrals; DROP TABLE creator_referral_links')
       await sql.unsafe("ALTER TABLE creator_payments ADD CONSTRAINT creator_payments_bonus_shape CHECK ((bonus_sprint_id IS NULL AND bonus_key IS NULL AND bonus_note IS NULL) OR (bonus_sprint_id IS NOT NULL AND bonus_key IS NOT NULL AND bonus_note IS NOT NULL AND submission_id IS NULL AND currency = 'USD' AND amount_cents > 0))")
       await sql.unsafe(await readFile(new URL('../../drizzle/0062_creator_referrals.sql', import.meta.url), 'utf8'))
+      await sql.unsafe(await readFile(new URL('../../drizzle/0093_creator_referral_payout_share.sql', import.meta.url), 'utf8'))
     })
   })
   afterAll(async () => { if (database) await database.db.$client.end() })
@@ -209,6 +211,51 @@ describe.skipIf(!url)('creator referrals isolated database integration', () => {
     headers.clear()
     await getServerSideProps({ params: { code: second.code }, req, res: { setHeader: (name: string, value: string) => headers.set(name, value) } } as never)
     expect(headers.has('Set-Cookie')).toBe(false)
+  })
+
+  test('accepted terms split future payouts after five posts and preserve the older referral', async () => {
+    const f = await fixture()
+    const { db, schema } = database
+    const { getServerSideProps } = await import('@/pages/creator/join/[code]')
+    const { CREATOR_INVITER_COOKIE, readCreatorInviter } = await import('./creator-referral-cookie')
+    await db.update(schema.creatorReferralLinks).set({ payoutSharePercent: 20 }).where(eq(schema.creatorReferralLinks.creatorProfileId, f.inviter.id))
+    const headers = new Map<string, string>()
+    const page = (method: string, share?: string) => getServerSideProps({
+      params: { code: f.code }, query: { share }, req: { method, cookies: {}, headers: {} },
+      res: { setHeader: (name: string, value: string) => headers.set(name, value) },
+    } as never)
+    expect(await page('GET')).toMatchObject({ props: { payoutSharePercent: 20 } })
+    expect(headers.has('Set-Cookie')).toBe(false)
+    expect(await page('POST', '20')).toMatchObject({ redirect: { destination: '/creator' } })
+    const signed = headers.get('Set-Cookie')!.split(';')[0].slice(CREATOR_INVITER_COOKIE.length + 1)
+    const newcomer = await service.getOrCreateCreatorProfile(await user(), readCreatorInviter(signed))
+    await db.update(schema.creatorProfiles).set({ paypalEmail: newcomer.id + '@paypal.invalid', bundledPayouts: true }).where(eq(schema.creatorProfiles.id, newcomer.id))
+    await db.insert(schema.creatorSocialAccounts).values({ creatorProfileId: newcomer.id, platform: 'tiktok', handle: newcomer.id, status: 'approved' })
+    const [oldPost] = await approved(f.invitee.id)
+    expect(oldPost.referralSharePercent).toBe(0)
+    const posts = await approved(newcomer.id, 6)
+    expect(posts.some(post => post.referralSharePercent !== 20)).toBe(false)
+    const { creatorEarnedCents } = await import('./money')
+    expect(creatorEarnedCents(posts[5])).toBe(8000)
+    const request = await bundles.requestBundledPayout(newcomer.userId, 48000)
+    await bundles.settleBundledPayout({ id: request.id, expectedAmountCents: 48000 })
+    const report = await referrals.getCreatorReferralReport(f.inviter.userId)
+    expect(report?.referrals.find(row => row.id === newcomer.id)).toMatchObject({ payoutSharePercent: 20, approvedVideos: 6, earnedCents: 12000 })
+    expect(report?.referrals.find(row => row.id === f.invitee.id)).toMatchObject({ payoutSharePercent: 0 })
+    const wallet = await service.getCreatorMoneyDashboard(newcomer.userId)
+    expect(wallet).toMatchObject({ incomingReferral: { percent: 20 } })
+    expect(wallet.payments.map(payment => payment.amountCents)).toEqual(Array(6).fill(8000))
+
+    const [direct] = await approved(newcomer.id)
+    await bundles.setBundledPayouts(newcomer.userId, false)
+    await db.update(schema.creatorSubmissions).set({ adminViewCountThreshold: 40_000, adminUsAudiencePercent: 30 }).where(eq(schema.creatorSubmissions.id, direct.id))
+    const { createCreatorPayment } = await import('@/lib/admin/creator-service')
+    const payment = await createCreatorPayment({
+      submissionId: direct.id, adminViewCountThreshold: 40_000, adminUsAudiencePercent: 30, expectedAmountCents: 8000, status: 'paid',
+    })
+    expect(payment.amountCents).toBe(8000)
+    expect(await referrals.syncCreatorReferralBonuses(newcomer.id)).toBe(0)
+    expect((await bonuses(f.inviter.id)).reduce((sum, row) => sum + row.amountCents, 0)).toBe(14000)
   })
 
 })

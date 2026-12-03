@@ -51,7 +51,7 @@ export async function getCreatorMoneyDashboard(userId: string) {
       submissions: {
         columns: {
           id: true, title: true, platform: true, postUrl: true, status: true, createdAt: true,
-          sprintId: true, approvedAmountCents: true, campaignPayoutCorrected: true,
+          sprintId: true, approvedAmountCents: true, referralSharePercent: true, campaignPayoutCorrected: true,
           adminViewCountThreshold: true, adminUsAudiencePercent: true,
         },
         where: eq(schema.creatorSubmissions.isDraft, false),
@@ -63,7 +63,10 @@ export async function getCreatorMoneyDashboard(userId: string) {
   })
   if (!row) return { profile: null, submissions: [], payments: [], payoutRequests: [] }
   const { submissions, payments, payoutRequests, ...profile } = row
-  return { profile, submissions, payments, payoutRequests }
+  const [incomingReferral] = await db.select({ name: schema.creatorProfiles.displayName, percent: schema.creatorReferrals.payoutSharePercent })
+    .from(schema.creatorReferrals).innerJoin(schema.creatorProfiles, eq(schema.creatorProfiles.id, schema.creatorReferrals.inviterId))
+    .where(and(eq(schema.creatorReferrals.inviteeId, profile.id), sql`${schema.creatorReferrals.payoutSharePercent} > 0`)).limit(1)
+  return { profile, submissions, payments, payoutRequests, incomingReferral: incomingReferral ?? null }
 }
 
 export async function getCreatorSetupStatus(userId: string) {

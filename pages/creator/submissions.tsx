@@ -163,7 +163,8 @@ function SubmissionDialog({ submission, payment, payments, linkedToApprovedAccou
               <Detail label="Evidence Size" value={evidenceSize ? formatBytes(evidenceSize) : 'Not recorded'} />
               <Detail label="View Count Threshold" value={submission.viewCountThreshold ? `${formatViewCount(submission.viewCountThreshold)} views` : 'Not recorded'} />
               <Detail label="Tier 1 Audience" value={submission.usAudiencePercent !== null ? `${submission.usAudiencePercent}%` : 'Not recorded'} />
-              <Detail label="Total approved earnings" value={formatMoney((submission.approvedAmountCents || 0) + bonusPaymentTotal(bonuses), 'USD')} />
+              <Detail label="Your approved earnings" value={formatMoney(creatorEarnedCents(submission) + bonusPaymentTotal(bonuses), 'USD')} />
+              {submission.referralSharePercent ? <Detail label="Referral payout split" value={`${100 - submission.referralSharePercent}% to you · ${submission.referralSharePercent}% to your inviter`} /> : null}
               {payments.length ? payments.map(item => <Detail key={item.id} label={item.paidAt ? `Payment · ${formatDate(item.paidAt)}` : 'Payment'} value={`${formatMoney(item.amountCents, item.currency)} · ${item.status}`} />) : <Detail label="Payment" value="Not scheduled" />}
               <Detail label="Payment Method" value={payment ? (payment.paymentOption === 'paypal' ? 'PayPal' : 'Crypto') : '—'} />
             </div>

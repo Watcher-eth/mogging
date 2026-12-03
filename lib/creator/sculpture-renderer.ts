@@ -403,7 +403,7 @@ export async function prepareSculptureRenderer(
       if (mesh.isMesh) {
         let tree = surfaceTrees.get(mesh.geometry);
         if (!tree) { tree = new MeshBVH(mesh.geometry, { indirect: true }); surfaceTrees.set(mesh.geometry, tree); }
-        mesh.geometry.boundsTree = tree;
+        Object.assign(mesh.geometry, { boundsTree: tree });
         mesh.raycast = acceleratedRaycast;
         const authoredGroom = /^cephra[\s_-]*groom/i.test(mesh.name);
         if (authoredGroom || /ponytail/i.test(mesh.name)) {
