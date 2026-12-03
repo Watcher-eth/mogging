@@ -10,7 +10,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader('Allow', 'POST')
     return res.status(405).end()
   }
-  const token = process.env.SPARROW_SYNC_TOKEN
+  const token = process.env.SPARROW_SYNC_TOKEN?.trim()
   const received = Buffer.from(req.headers.authorization ?? '')
   const expected = Buffer.from(`Bearer ${token ?? ''}`)
   if (!token || received.length !== expected.length || !timingSafeEqual(received, expected)) return res.status(401).end()
