@@ -1,4 +1,5 @@
 import type { GetServerSideProps } from 'next'
+import Link from 'next/link'
 import { eq } from 'drizzle-orm'
 import { db, schema } from '@/lib/db'
 import { CREATOR_INVITER_COOKIE, CREATOR_INVITE_MAX_AGE, readCreatorInviter, signCreatorInviter, validCreatorReferralCode } from '@/lib/creator/creator-referral-cookie'
@@ -16,7 +17,7 @@ export default function CreatorReferralInvite({ inviterName, payoutSharePercent 
       <form method="post" action={`?share=${payoutSharePercent}`} className="mt-6">
         <button type="submit" className="rounded-full bg-zinc-950 px-5 py-3 text-sm font-medium text-white">Accept split and continue</button>
       </form>
-      <a href="/creator" className="mt-4 inline-block text-sm text-zinc-600 underline">Go to Creator without this invite</a>
+      <Link href="/creator" className="mt-4 inline-block text-sm text-zinc-600 underline">Go to Creator without this invite</Link>
     </section>
   </main>
 }
