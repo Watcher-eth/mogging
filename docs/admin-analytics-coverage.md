@@ -263,3 +263,43 @@ The redundant generic context-value breakdown is omitted from Acquisition and On
 their dedicated source/campaign, screen, milestone, origin and identifier-coverage views
 remain available. This avoids sorting hundreds of thousands of duplicate diagnostic values
 on every snapshot. Revenue retains its billing-context breakdown.
+
+### Project Sparrow
+
+Open Analytics → Owned distribution. The dashboard reports available YouTube, Instagram, and TikTok activity by platform and account. Website attribution counts tagged landing assignments once and links store clicks, analysis opens, and verified positive Stripe checkouts by landing ID within seven days. It excludes unlinked native purchases.
+
+Use the account’s tracked link in every prepared description or caption. When a platform surfaces the bio as the clickable destination, keep the same tracked link in the bio.
+
+| Destination | Attribution link |
+| --- | --- |
+| YouTube @MogLabsStudio | [MogLabs](https://www.mogging.com/?utm_source=youtube&utm_medium=social&utm_campaign=owned_bio_youtube_moglabsstudio) |
+| YouTube @MorphiusInc | [Morphius](https://www.mogging.com/?utm_source=youtube&utm_medium=social&utm_campaign=owned_bio_youtube_morphiusinc) |
+| Instagram @mogginglabs | [Mogging Labs](https://www.mogging.com/?utm_source=instagram&utm_medium=social&utm_campaign=owned_bio_instagram_mogginglabs) |
+| Instagram @moggingcom | [Mogging](https://www.mogging.com/?utm_source=instagram&utm_medium=social&utm_campaign=owned_bio_instagram_moggingcom) |
+| Instagram @ascendwithmogging | [Ascend with Mogging](https://www.mogging.com/?utm_source=instagram&utm_medium=social&utm_campaign=owned_bio_instagram_ascendwithmogging) |
+| TikTok @matheomaxxing | Use the existing tracked bio URL and its configured campaign. |
+
+`SPARROW_SOCIAL_CREDENTIALS` is optional server-only JSON. Use YouTube read-only Data and Analytics grants, Meta Insights access to the named profile, and TikTok Display API grants for `user.info.basic`, `user.info.stats`, and `video.list`. Register additional owned TikTok handles as lowercase keys with their expected open ID. Refresh TikTok access tokens through the authorized integration. The default bio campaign is `owned_bio_<platform>_<lowercase handle>`. Set `SPARROW_TIKTOK_BIO_CAMPAIGN` to the exact existing MatheoMaxxing campaign tag if it differs.
+
+```json
+{
+  "youtube": {
+    "moglabsstudio": { "client_id": "<Google client ID>", "client_secret": "<client secret if required>", "refresh_token": "<read-only refresh token>" },
+    "morphiusinc": { "client_id": "<Google client ID>", "refresh_token": "<read-only refresh token>" }
+  },
+  "instagram": {
+    "mogginglabs": { "version": "v27.0", "token": "<Insights token>" },
+    "moggingcom": { "version": "v27.0", "token": "<Insights token>" },
+    "ascendwithmogging": { "version": "v27.0", "token": "<Insights token>" }
+  },
+  "tiktok": {
+    "matheomaxxing": { "open_id": "<expected account ID for this TikTok app>", "token": "<Display API access token>" }
+  }
+}
+```
+
+YouTube post metrics cover the reporting window. Instagram and TikTok post metrics are lifetime observations for posts published within the window. Meta account Insights cover up to 30 complete days. Account watch time is separate from a sample of per-post watch time. Blank values indicate unavailable metrics or incomplete coverage.
+
+TikTok Display API gives current follower counts and recent public post counters. For historical views, watch time, and net follows, supply a normalized owner-authorized Studio export as server-only `SPARROW_TIKTOK_STUDIO` JSON keyed by account handle. Each entry accepts `daily` rows with `day` (YYYY-MM-DD), `views`, `watchMinutes`, and `netFollowers`. It also accepts `posts` with verified TikTok `id`, publish `day`, `title`, and optional lifetime `views`, `watchMinutes`, `averageWatchSeconds`, `averageViewedPercent`, `shares`, `saves`, and `followersGained`. Period totals require a value for every requested reporting day.
+
+For script matching, set server-only `SPARROW_CREATIVE_MAP` JSON keyed by `platform:publishedPostId`. Use entries with `label` and `exportSha256` copied from the verified release record for the exact export. Unmatched posts retain their platform metrics. Keep credentials, private exports, and raw provider responses out of Git.

@@ -37,6 +37,7 @@ const OnboardingDashboard = dynamic(() => import('./onboarding-dashboard').then(
 const WebOnboardingDashboard = dynamic(() => import('./onboarding-dashboard').then(module => module.WebOnboardingDashboard), { loading: ReportLoading })
 const CreatorEconomicsOverview = dynamic(() => import('./creator-economics-overview').then(module => module.CreatorEconomicsOverview), { loading: ReportLoading })
 const CreatorPerformanceDashboard = dynamic(() => import('./creator-performance-dashboard'), { loading: ReportLoading })
+const ProjectSparrowDashboard = dynamic(() => import('./project-sparrow-dashboard'), { loading: ReportLoading })
 const CreatorAttributionOverview = dynamic(() => import('./creator-attribution-overview').then(module => module.CreatorAttributionOverview), { loading: ReportLoading })
 const RetentionDashboard = dynamic(() => import('./retention-dashboard').then(module => module.RetentionDashboard), { loading: ReportLoading })
 const RevenueDashboard = dynamic(() => import('./revenue-dashboard').then(module => module.RevenueDashboard), { loading: ReportLoading })
@@ -125,6 +126,7 @@ export default function AnalyticsAdminPage() {
       {section === 'Revenue' && <RevenueDashboard data={providers.data ? { ...data, ...providers.data } : data} days={displayDays} providerStatus={providers.error ? 'unavailable' : providers.data ? undefined : 'loading'} />}
       {section === 'CreatorEconomics' && <CreatorEconomicsOverview data={data} days={displayDays} />}
       {section === 'CreatorPerformance' && <CreatorPerformanceDashboard data={data} attributionHref="/admin/attribution?view=attribution" />}
+      {section === 'ProjectSparrow' && <ProjectSparrowDashboard report={data.projectSparrow} days={displayDays} />}
       {section === 'CreatorAttribution' && (view === 'comparison'
         ? reachData ? <CreatorComparison data={data} reach={reachData} /> : reach.error ? <Notice>Content reach could not load. <button className="underline" onClick={refresh}>Try again</button></Notice> : <ReportLoading />
         : <CreatorAttributionOverview data={data} days={displayDays} />)}

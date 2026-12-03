@@ -12,6 +12,7 @@ import { purchaseFlowCTEs, type PurchaseFlowReport } from './purchase-flow-query
 import { authenticationCTEs, type AuthenticationReport } from './authentication-query'
 import { creatorEconomicsCTEs, type CreatorEconomicsReport } from './creator-economics-query'
 import { getCreatorPerformanceSnapshot, type CreatorPerformanceSnapshot } from './creator-performance-snapshot'
+import { getProjectSparrowReport, type ProjectSparrowReport } from './project-sparrow'
 import { creatorAttributionCTEs, type CreatorAttributionData } from './creator-attribution-query'
 import { audienceCTEs, eventAudience, customerEvent, customerAccount } from './audience'
 import { paywallExperimentCTEs } from './paywall-experiments'
@@ -29,7 +30,7 @@ import { ADMIN_REPORTING_TIME_ZONE } from './reporting-time'
 
 export const analyticsFilters = z.object({
   days: z.enum(['1', '7', '14', '30', '90']).default('7'),
-  section: z.enum(['Overview', 'Acquisition', 'Experiments', 'Onboarding', 'Revenue', 'Retention', 'CreatorAttribution', 'CreatorPerformance', 'CreatorEconomics', 'Authentication', 'WebJourney', 'Purchases', 'Scans', 'Engagement', 'Referrals', 'Notifications', 'AttributionLedger', 'Quality', 'Reliability']).optional(),
+  section: z.enum(['Overview', 'Acquisition', 'Experiments', 'Onboarding', 'Revenue', 'Retention', 'CreatorAttribution', 'CreatorPerformance', 'ProjectSparrow', 'CreatorEconomics', 'Authentication', 'WebJourney', 'Purchases', 'Scans', 'Engagement', 'Referrals', 'Notifications', 'AttributionLedger', 'Quality', 'Reliability']).optional(),
   detail: z.enum(['diagnostics']).optional(),
   webVersion: z.string().max(80).optional(),
   webDimension: z.enum(webJourneyDimensions).optional(),
@@ -97,6 +98,7 @@ export type AnalyticsDashboard = {
   authentication?: AuthenticationReport | null
   creatorEconomics?: CreatorEconomicsReport | null
   creatorPerformance?: CreatorPerformanceSnapshot
+  projectSparrow?: ProjectSparrowReport
   creatorAttribution?: CreatorAttributionData | null
   retentionWeekly?: MetricRow[]; retentionCoverage?: MetricRow[]
   featureUsage?: MetricRow[]; featureRetention?: MetricRow[]
@@ -136,6 +138,7 @@ const sectionReports: Record<NonNullable<AnalyticsFilters['section']>, readonly 
   Revenue: ['purchase_behavior', 'revenue_subscription_mrr', 'revenue_usd_coverage', 'revenue_stream_comparison', 'revenue_stream_daily', 'revenue_financials', 'revenue_channels', 'revenue_sources', 'revenue_countries', 'revenue_proceeds_daily', 'revenue_subscription_overview', 'revenue_subscription_products', 'revenue', 'revenue_totals', 'revenue_comparison', 'revenue_activity', 'revenue_daily', 'billing', 'billing_products', 'billing_dimensions', 'billing_reporting'],
   CreatorAttribution: ['creator_attribution'],
   CreatorPerformance: [],
+  ProjectSparrow: [],
   CreatorEconomics: ['creator_economics'],
   Retention: ['feature_retention', 'membership_activation', 'retention', 'retention_weekly', 'retention_coverage'],
   Authentication: ['daily', 'authentication'],
@@ -1039,8 +1042,12 @@ export function getAnalyticsDashboard(filters: AnalyticsFilters) {
     reliability, generatedAt: reliability.generatedAt, queryMs: Date.now() - now.getTime(), filters,
     summary: { events: 0, actors: 0, first_opens: 0, evaluations: 0, failures: 0, latest_event: null },
     daily: [], scanLedger: { summary: { started: 0, completed: 0, failed: 0, pending: 0, reports: 0 }, daily: [] },
-  } as unknown as AnalyticsDashboard) }) : filters.section === 'CreatorPerformance' ? getCreatorPerformanceSnapshot(Number(filters.days), now).then(creatorPerformance => ({
-    creatorPerformance, generatedAt: now.toISOString(), queryMs: Date.now() - now.getTime(), filters,
+  } as unknown as AnalyticsDashboard) }) : filters.section === 'CreatorPerformance' || filters.section === 'ProjectSparrow' ? (
+    filters.section === 'CreatorPerformance'
+      ? getCreatorPerformanceSnapshot(Number(filters.days), now).then(creatorPerformance => ({ creatorPerformance }))
+      : getProjectSparrowReport(Number(filters.days), now).then(projectSparrow => ({ projectSparrow }))
+  ).then(report => ({
+    ...report, generatedAt: now.toISOString(), queryMs: Date.now() - now.getTime(), filters,
     summary: { events: 0, actors: 0, first_opens: 0, evaluations: 0, failures: 0, latest_event: null },
     daily: [], scanLedger: { summary: { started: 0, completed: 0, failed: 0, pending: 0, reports: 0 }, daily: [] },
   } as unknown as AnalyticsDashboard)) : db.transaction(async tx => {

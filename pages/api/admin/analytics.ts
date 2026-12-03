@@ -16,6 +16,7 @@ const getHistoricalReport = unstable_cache(getAnalyticsDashboard, [...reportCach
 
 // Provider credentials can change on redeploy while Next's data cache persists.
 const providerCacheScope = process.env.VERCEL_DEPLOYMENT_ID ?? 'local'
+const getSparrow = unstable_cache(getAnalyticsDashboard, ['admin-project-sparrow-v1', providerCacheScope], { revalidate: 300 })
 const getProviderMetrics = unstable_cache(getRevenueCatMetrics, ['admin-revenuecat-provider-metrics-v1', providerCacheScope], { revalidate: 60 })
 const getAppleSales = unstable_cache(getAppStoreSales, ['admin-apple-sales-v1', providerCacheScope], { revalidate: 900 })
 
@@ -36,7 +37,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return json(res, 200, { revenueCatMetrics, appStoreSales })
     }
     const days = Number(filters.data.days)
-    const loadReport = days === 1 ? getLiveReport : days >= 30 ? getHistoricalReport : getReport
+    const loadReport = filters.data.section === 'ProjectSparrow' ? getSparrow : days === 1 ? getLiveReport : days >= 30 ? getHistoricalReport : getReport
     const report = await loadReport(filters.data)
     res.setHeader('Server-Timing', `analytics;dur=${report.queryMs}`)
     return json(res, 200, report)

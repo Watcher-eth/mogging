@@ -4,15 +4,22 @@ import { ApiError } from '@/lib/api/http'
 
 let authorized = false
 let cacheReads = 0
+let lastCacheKey = ''
 mock.module('@/lib/admin/creator-auth', () => ({
-  requireCreatorAdmin: async () => { if (!authorized) throw new ApiError(401, 'Authentication required') },
+  requireCreatorAdmin: async () => {
+    if (!authorized) throw new ApiError(401, 'Authentication required')
+    return { email: 'admin@example.com' }
+  },
 }))
-mock.module('@/lib/api/rateLimit', () => ({ enforceRateLimit: async () => {} }))
+mock.module('@/lib/admin/request-limit', () => ({ enforceAdminReportLimit: async () => {} }))
 mock.module('next/cache', () => ({
   unstable_cache: (_load: unknown, key: string[], options: { revalidate: number }) => {
-    expect(options.revalidate).toBe(key[0] === 'admin-apple-sales-v1' ? 900 : key.at(-1) === 'historical' ? 180 : 60)
+    const expected = { 'admin-apple-sales-v1': 900, 'admin-project-sparrow-v1': 300 }
+    expect(options.revalidate).toBe(expected[key[0] as keyof typeof expected] ?? (
+      key.at(-1) === 'historical' ? 180 : key.at(-1) === 'live' ? 30 : 60
+    ))
     if (key[0] === 'admin-apple-sales-v1' || key[0] === 'admin-revenuecat-provider-metrics-v1') return async () => ({ available: false })
-    return async (filters: unknown) => { cacheReads++; return { filters } }
+    return async (filters: unknown) => { cacheReads++; lastCacheKey = key[0]; return { filters, queryMs: 1 } }
   },
 }))
 const { default: handler } = await import('@/pages/api/admin/analytics')
@@ -64,7 +71,12 @@ test('cached analytics remain admin-only, private, and validated on every reques
   expect((await request({ section: 'unsupported' })).status).toBe(400)
   expect((await request({ section: 'Revenue', detail: 'diagnostics' })).status).toBe(400)
   expect((await request({}, 'POST')).status).toBe(405)
+  const sparrow = await request({ section: 'ProjectSparrow', days: '30' })
+  expect(sparrow.status).toBe(200)
+  expect(sparrow.headers['Cache-Control']).toBe('private, no-store')
+  expect(sparrow.headers['Server-Timing']).toBe('analytics;dur=1')
+  expect(lastCacheKey).toBe('admin-project-sparrow-v1')
   authorized = false
-  expect((await request({ section: 'Revenue' })).status).toBe(401)
-  expect(cacheReads).toBe(13)
+  expect((await request({ section: 'ProjectSparrow' })).status).toBe(401)
+  expect(cacheReads).toBe(14)
 })

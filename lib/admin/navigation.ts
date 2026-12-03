@@ -1,5 +1,7 @@
 import type { MoggingWebIconName } from '@/lib/design/mogging-web-glyphs'
 
+export const ownedDistributionPath = '/admin/analytics/owned-distribution'
+
 export const adminNavigation = [
   { label: 'Creator program', items: [
     { href: '/admin/creators', title: 'Review queue', description: 'The next approvals that need your attention.', section: 'overview', icon: 'review-queue' },
@@ -19,6 +21,7 @@ export const adminNavigation = [
     { href: '/admin/analytics/revenue', title: 'Revenue', description: 'Revenue, customer payments, and subscription activity.', section: 'Revenue', icon: 'revenue' },
     { href: '/admin/analytics/retention', title: 'Retention', description: 'Customer return rates, cohort trends, and subscriber engagement.', section: 'Retention', icon: 'retention' },
     { href: '/admin/attribution', title: 'Creator performance', description: 'Compare content reach and creator costs with attributed traffic, customers and revenue.', section: 'CreatorAttribution', icon: 'creator-performance' },
+    { href: ownedDistributionPath, title: 'Owned distribution', description: 'Compare performance across YouTube, Instagram and TikTok, down to each owned account.', section: 'ProjectSparrow', icon: 'creator-performance' },
     { href: '/admin/economics', title: 'Creator economics', description: 'Attributed revenue, creator compensation, and acquisition measurement.', section: 'CreatorEconomics', icon: 'creator-economics' },
     { href: '/admin/analytics/web', title: 'Web journeys', description: 'Follow web onboarding, paywall, Stripe payments and report delivery.', section: 'WebJourney', icon: 'web-journey' },
     { href: '/admin/analytics/purchases', title: 'Purchases', description: 'All-source purchases, repeat buyers, purchase timing and mobile attempt diagnostics.', section: 'Purchases', icon: 'purchase-bag' },
