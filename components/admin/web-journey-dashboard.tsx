@@ -52,6 +52,14 @@ export function WebJourneyDashboard({ data, days }: { data: AnalyticsDashboard; 
           {view === 'Overview' && <AnalyticsChart rows={report.daily} days={days} title="Web journey conversion" metrics={[{ key: 'landing_visitors', label: 'Landing visitors', color: chartColors.blue }, { key: 'paywalls', label: 'Paywall reached', color: chartColors.violet }, { key: 'paid_landing_visitors', label: 'Paid landing visitors', color: chartColors.green }]} />}
         </Panel>
       </div>
+      <Panel title="TikTok and Instagram homepage" description="Tracks the in-app preview by entry date, browser, device and preview version. Paid and subscription counts use verified Stripe payments within 24 hours of the preview.">
+        {report.inAppLanding?.length ? <Table rows={report.inAppLanding.map(row => ({
+          ...row,
+          continue_rate: percent(Number(row.continued), Number(row.views)),
+          paid_rate_24h: percent(Number(row.paid_24h), Number(row.mature)),
+        }))} columns={['day', 'browser', 'device', 'preview', 'views', 'continued', 'continue_rate', 'upload_opened', 'photo_ready', 'paywall_reached', 'checkouts', 'mature', 'paid_24h', 'paid_rate_24h', 'subscriptions_24h']} />
+          : <p className="admin-empty">No versioned preview visits recorded in this date range.</p>}
+      </Panel>
       <Panel title={`Conversion by ${label(report.dimension)}`} description="Compare counts alongside rates. Small samples and unobserved attribution do not establish a winning segment.">
         <Table rows={segmentRows} columns={['segment', 'landing_visitors', 'landing_to_paid', 'analysis_opened', 'analysis_paywalls', 'analysis_checkouts', 'paywall_to_checkout', 'paid_analysis', 'subscribed_analysis', 'analysis_to_subscription']} />
       </Panel>

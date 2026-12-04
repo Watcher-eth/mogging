@@ -72,6 +72,33 @@ try{
  assert.equal(r.steps.find((step:any)=>step.step==='profile.motivation').completed,1)
  const [legacy]=await query('legacy');assert.equal(legacy.report.summary[0].journeys,1)
  console.log('PASS: ordered web funnel, server-only payment proof, duplicate receipts, clock skew, legacy isolation, existing access, missing browser path, mature D1/D7 follow-up')
+ const instagram = { path: '/', surface: 'landing', browser_family: 'instagram', device_platform: 'ios', placement: 'instagram_home_web_entry', variant: 'scan_report_scroll' }
+ const instagramAnalysis = { browser_family: 'instagram', device_platform: 'ios' }
+ await event('ig-paid','landing_viewed',20,instagram)
+ await event('ig-paid','landing_viewed',21,instagram)
+ await event('ig-paid','landing_cta_clicked',22,instagram)
+ await event('ig-paid','onboarding_step_viewed',23,{ ...instagramAnalysis, step:'upload' })
+ await event('ig-paid','photo_selected',24,instagramAnalysis)
+ await event('ig-paid','paywall_viewed',25,instagramAnalysis)
+ await event('ig-paid','checkout_started',26,instagramAnalysis,'server','cs_live_ig','ig-buyer')
+ await event('ig-paid','checkout_completed',28,{ ...instagramAnalysis, mode:'subscription' },'server','cs_live_ig','ig-buyer','stripe_verified')
+ await event('ig-late','landing_viewed',20,instagram)
+ await event('ig-late','landing_cta_clicked',22,instagram)
+ await event('ig-late','onboarding_step_viewed',23,{ ...instagramAnalysis, step:'upload' })
+ await event('ig-late','checkout_started',26,instagramAnalysis,'server','cs_live_ig_late','ig-late-buyer')
+ await event('ig-late','checkout_completed',1500,{ ...instagramAnalysis, mode:'subscription' },'server','cs_live_ig_late','ig-late-buyer','stripe_verified')
+ await event('ordinary','landing_viewed',21,{ ...instagram, browser_family:'safari' })
+ await event('tt-no-click','landing_viewed',21,{ ...instagram, browser_family:'tiktok', placement:'tiktok_home_web_entry' })
+ await event('tt-no-click','onboarding_step_viewed',23,{ ...instagramAnalysis, browser_family:'tiktok', step:'upload' })
+ const [inAppResult] = await query(WEB_FLOW_VERSION)
+ const inAppRows = inAppResult.report.inAppLanding
+ assert.equal(inAppRows.length,2)
+ const instagramRow = inAppRows.find((row:any)=>row.browser==='instagram')
+ assert.equal(instagramRow.preview, 'scan_report_scroll')
+ assert.deepEqual([instagramRow.views,instagramRow.continued,instagramRow.upload_opened,instagramRow.photo_ready,instagramRow.paywall_reached,instagramRow.checkouts,instagramRow.mature,instagramRow.paid_24h,instagramRow.subscriptions_24h],[2,2,2,1,1,1,2,1,1])
+ const tiktokRow = inAppRows.find((row:any)=>row.browser==='tiktok')
+ assert.deepEqual([tiktokRow.views,tiktokRow.continued,tiktokRow.upload_opened,tiktokRow.paid_24h],[1,0,0,0])
+ console.log('PASS: versioned in-app exposure, deduplicated views, ordered upload, and 24-hour verified payments')
  const experiment = (unit: string, arm = 'control') => ({
    paywall_experiment_id: 'fixture_length', paywall_experiment_unit: unit.repeat(32), paywall_experiment_arm: arm,
    paywall_experiment_surface: 'mobile', paywall_experiment_kind: 'length', paywall_experiment_ends_at: base + 5 * 86400_000,

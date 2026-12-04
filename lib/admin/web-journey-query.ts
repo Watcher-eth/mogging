@@ -10,7 +10,7 @@ import type { MetricRow } from './analytics'
 
 export { webJourneyDimensions } from '@/lib/analytics/web-context'
 export type WebJourneyDimension = typeof webJourneyDimensions[number]
-export type WebJourneyReport = { version: string; dimension: string; summary: MetricRow[]; funnel: MetricRow[]; daily: MetricRow[]; segments: MetricRow[]; channels: MetricRow[]; onboardingDaily?: MetricRow[]; onboardingIssues?: MetricRow[]; experiments?: MetricRow[]; steps: MetricRow[]; issues: MetricRow[]; catalog: MetricRow[]; planOffers: MetricRow[]; versions: MetricRow[]; coverage: MetricRow[]; journeys: MetricRow[]; outcomes: MetricRow[]; postPurchase: MetricRow[] }
+export type WebJourneyReport = { version: string; dimension: string; summary: MetricRow[]; funnel: MetricRow[]; daily: MetricRow[]; segments: MetricRow[]; inAppLanding?: MetricRow[]; channels: MetricRow[]; onboardingDaily?: MetricRow[]; onboardingIssues?: MetricRow[]; experiments?: MetricRow[]; steps: MetricRow[]; issues: MetricRow[]; catalog: MetricRow[]; planOffers: MetricRow[]; versions: MetricRow[]; coverage: MetricRow[]; journeys: MetricRow[]; outcomes: MetricRow[]; postPurchase: MetricRow[] }
 
 // reported_events includes browser activity and the customer-filtered server records.
 // Billing and access are joined by exact checkout IDs. Account activity is never
@@ -21,6 +21,9 @@ export function webJourneyCTEs(start: string, end: string, days: number, version
   const fromLanding = sql`((event_name in ('landing_viewed','page_viewed') and properties->>'path'='/')
     or (event_name='attribution_diagnostic' and properties->>'action' in ('creator_landing_viewed','creator_analysis_redirected')
       and properties->>'surface'='creator_landing'))`
+  const inAppPlacement = sql`platform='web' and properties->>'path'='/' and
+    ((properties->>'browser_family'='tiktok' and properties->>'placement'='tiktok_home_web_entry')
+      or (properties->>'browser_family'='instagram' and properties->>'placement'='instagram_home_web_entry'))`
   return sql`wj_events as materialized (
     select event_name,platform,source,properties,session_id,account_id,occurred_at,actor,properties->>'flow_id' as flow_id
     from reported_events where platform in ('web','server')
@@ -42,6 +45,11 @@ export function webJourneyCTEs(start: string, end: string, days: number, version
       coalesce((array_agg(concat_ws(' / ',properties->>'experiment_id',properties->>'variant') order by occurred_at) filter(where properties->>'experiment_id' is not null))[1],'unassigned') as experiment,
       coalesce((array_agg(properties->>'analysis_variant' order by occurred_at) filter(where event_name='onboarding_step_viewed' and properties->>'surface'='web_analysis' and properties->>'analysis_variant' is not null))[1],'unassigned') as analysis_variant,
       min(occurred_at) filter(where platform='web' and ${fromLanding}) as landing_at,
+      ${detail === 'WebJourney' ? sql`
+      min(occurred_at) filter(where ${inAppPlacement} and event_name='landing_viewed') as in_app_landing_at,
+      (array_agg(properties->>'variant' order by occurred_at) filter(where ${inAppPlacement} and event_name='landing_viewed'))[1] as in_app_landing_variant,
+      min(occurred_at) filter(where ${inAppPlacement} and event_name='landing_cta_clicked') as in_app_continue_at,` : sql``}
+
       (array_agg(actor order by occurred_at) filter(where platform='web' and actor is not null))[1] as visitor,
       min(occurred_at) filter(where platform='web' and ((event_name='page_viewed' and properties->>'path'='/analysis') or (event_name='onboarding_step_viewed' and properties->>'surface'='web_analysis'))) as analysis_at,
       bool_or(event_name='app_store_redirected') as store_attempted,
@@ -170,7 +178,24 @@ export function webJourneyCTEs(start: string, end: string, days: number, version
       count(distinct coalesce(visitor,flow_id)) filter(where landing_at is not null) as landing_visitors,
       count(distinct coalesce(visitor,flow_id)) filter(where landing_at is not null and paid_at>=landing_at) as paid_landing_visitors
     from wj_states group by 1 order by 1
-  ), wj_segments as (
+  )${detail === 'WebJourney' ? sql`, wj_in_app_landing as (
+    select ${reportingBucket(sql`in_app_landing_at`, days)} as day,browser,device,in_app_landing_variant as preview,
+      count(*) as views,
+      count(*) filter(where in_app_continue_at>=in_app_landing_at) as continued,
+      count(*) filter(where walked_in and capture_at>=analysis_at) as upload_opened,
+      count(*) filter(where walked_in and photo_at>=capture_at) as photo_ready,
+      count(*) filter(where walked_in and analysis_paywall_at>=analysis_at) as paywall_reached,
+      count(*) filter(where walked_in and last_analysis_checkout_at>=analysis_paywall_at) as checkouts,
+      count(*) filter(where mature) as mature,
+      count(*) filter(where walked_in and mature and paid_at between analysis_at and in_app_landing_at+interval '24 hours') as paid_24h,
+      count(*) filter(where walked_in and mature and subscription and paid_at between analysis_at and in_app_landing_at+interval '24 hours') as subscriptions_24h
+    from (
+      select *, in_app_continue_at>=in_app_landing_at and analysis_at>=in_app_continue_at as walked_in,
+        in_app_landing_at<=${end}::timestamp-interval '24 hours' as mature
+      from wj_states where in_app_landing_at>=${start}::timestamp and in_app_landing_at<${end}::timestamp
+    ) exposures
+    group by 1,2,3,4 order by 1 desc,2,3,4 limit 120
+  )` : sql``}, wj_segments as (
     select ${segment} as segment,count(*) as journeys,count(*) filter(where saw_paywall) as paywalls,
       count(*) filter(where analysis_at is not null) as analysis_opened,
       count(*) filter(where analysis_paywall_at >= analysis_at) as analysis_paywalls,
@@ -345,6 +370,7 @@ export function webJourneyCTEs(start: string, end: string, days: number, version
         json_build_object('step','Payment verified','journeys',paid_journeys),json_build_object('step','Entitlement created','journeys',access_granted),
         json_build_object('step','Evaluation completed on server','journeys',evaluated),json_build_object('step','Report viewed','journeys',report_viewed)) from wj_summary),
       'daily',coalesce((select json_agg(r)from wj_daily r),'[]'::json),'segments',coalesce((select json_agg(r)from wj_segments r),'[]'::json),
+      'inAppLanding',coalesce((select json_agg(r) from wj_in_app_landing r),'[]'::json),
       'issues',coalesce((select json_agg(r)from wj_issues r),'[]'::json),
       'catalog',coalesce((select json_agg(r)from wj_catalog r),'[]'::json),
       'planOffers',coalesce((select json_agg(r)from wj_plan_offers r),'[]'::json),'coverage',(select json_agg(r)from wj_coverage r),
