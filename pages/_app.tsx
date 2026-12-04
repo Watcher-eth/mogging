@@ -26,6 +26,7 @@ const Analytics = dynamic(() => import('@/components/app/analytics').then(module
 export default function App({ Component, pageProps: { session, adminUnlocked, ...pageProps } }: AppProps) {
   const router = useRouter()
   const soundRoute = soundRoutes.has(router.pathname) || router.pathname === '/creator' || router.pathname.startsWith('/creator/')
+  const tiktokWebEntry = router.pathname === '/' && pageProps.tiktokWebEntry === true
   const analyticsShareRoute = router.pathname === '/share/analytics/[section]'
   const courseRoute = router.pathname === '/courses'
     || router.pathname.startsWith('/courses/')
@@ -56,7 +57,7 @@ export default function App({ Component, pageProps: { session, adminUnlocked, ..
           />
           {router.pathname.startsWith('/admin/') ? (
             <AdminShell><Component {...pageProps} /></AdminShell>
-          ) : courseRoute || analyticsShareRoute ? (
+          ) : courseRoute || analyticsShareRoute || tiktokWebEntry ? (
             <Component {...pageProps} />
           ) : (
             <AppShell><Component {...pageProps} /></AppShell>

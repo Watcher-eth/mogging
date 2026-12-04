@@ -102,7 +102,7 @@ function LaurelLabel({ children }: { children: ReactNode }) {
   </p>
 }
 
-export function Intro({ handoff, trackDestination, storeHref }: { handoff?: ReactNode; trackDestination?: TrackDestination; storeHref?: string }) {
+export function Intro({ children, trackDestination, storeHref }: { children?: ReactNode; trackDestination?: TrackDestination; storeHref?: string }) {
   const { t, i18n } = useTranslation()
   const lede = i18n.resolvedLanguage === 'en'
     ? 'Better skin. More confidence. Scan your face and get a plan built for you.'
@@ -111,10 +111,9 @@ export function Intro({ handoff, trackDestination, storeHref }: { handoff?: Reac
     <LaurelLabel>{t('landing.tagline')}</LaurelLabel>
     <h1>{t('landing.title')}</h1>
     <p className={styles.lede}>{lede}</p>
-    {handoff ?? <>
-      <div className={styles.actions}><HomepageChoices storeHref={storeHref} placement="hero" trackDestination={trackDestination} /></div>
-      <AppStoreRating />
-    </>}
+    <div className={styles.actions}><HomepageChoices storeHref={storeHref} placement="hero" trackDestination={trackDestination} /></div>
+    <AppStoreRating />
+    {children}
   </header>
 }
 

@@ -29,6 +29,7 @@ test('signed-in homepage opens the app while preserving valid checkout and sign-
 
 test('mobile acquisition keeps Android campaign attribution on web and tags iPhone App Store destinations', () => {
   const store = 'https://apps.apple.com/app/id6771414050?pt=127053121&ct=creator-original'
+  expect(mobileWebEntryPath({ utm_source: 'tiktok', utm_campaign: 'face-analysis' }, true)).toBe('/analysis?entry=scan&start=1&utm_source=tiktok&utm_campaign=face-analysis')
   expect(mobileWebEntryPath({ utm_source: 'tiktok', utm_campaign: 'skin', next: '/account' })).toBe('/analysis?entry=scan&utm_source=tiktok&utm_campaign=skin')
   const customPage = new URL(installCampaignUrl(store, 'face-analysis')!)
   expect(customPage.searchParams.get('ct')).toBe('creator-original')

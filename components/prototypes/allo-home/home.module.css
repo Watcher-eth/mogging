@@ -307,12 +307,3 @@
 .communityLine { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
 .progressPause { bottom: -46px; right: 0; }
 .showProduct[data-feature=progress] .scene { margin-bottom: 42px; }
-
-
-.handoffHero { padding-block: clamp(44px, 7vw, 80px); }
-.handoffHero .intro { width: 100%; }
-.handoffHero .intro h1 { font-size: clamp(42px, 6.4vw, 84px); }
-@media (max-width: 819px) {
-  .handoffHero { padding-block: 28px 36px; gap: 24px; }
-  .handoffHero .lede { margin-top: 12px; line-height: 1.45; }
-}

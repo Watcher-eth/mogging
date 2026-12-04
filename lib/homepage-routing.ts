@@ -57,8 +57,9 @@ export function iphoneHomepageStoreUrl(storeUrl: string, arm?: string) {
   return tagAppStoreUrl(storeUrl, campaign)
 }
 
-export function mobileWebEntryPath(query: ParsedUrlQuery) {
+export function mobileWebEntryPath(query: ParsedUrlQuery, startWithPhoto = false) {
   const params = new URLSearchParams({ entry: 'scan' })
+  if (startWithPhoto) params.set('start', '1')
   for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid', 'ttclid']) {
     const value = query[key]
     if (typeof value === 'string') params.set(key, value)
