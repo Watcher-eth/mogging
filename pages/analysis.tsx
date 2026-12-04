@@ -318,7 +318,7 @@ function AnalysisFlow({ startWithPhoto, phoneEntry, storeEntry, captureMode, dir
       }}>Get the iPhone app</a>
   ) : null
   const analysisAppLink = storeEntry && !walkthrough && !creatorEntry ? (
-    <Button asChild variant="outline" className="min-h-11 w-full rounded-full">
+    <Button asChild variant="ghost" className="mt-2 min-h-11 w-full rounded-full border border-black bg-transparent text-black hover:bg-transparent hover:text-black">
       <a href={analysisEntryStoreUrl(storeEntry === 'tiktok')} onClick={() => {
         trackWebEvent(storeEntry === 'tiktok' ? 'landing_cta_clicked' : 'app_store_redirected', {
           path: '/analysis', surface: 'web_analysis', destination: 'app_store', placement: 'analysis_welcome', campaign_id: appStoreCampaigns.analysisEntry,

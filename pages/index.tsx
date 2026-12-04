@@ -4,7 +4,7 @@ import { webRequestContext } from '@/lib/analytics/web-context'
 import { recordServerEvent } from '@/lib/analytics/events'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
 import { AppStoreHandoff } from '@/components/landing/app-store-handoff'
-import { Showcase } from '@/components/prototypes/allo-home/showcase'
+import { Showcase, TikTokShowcase } from '@/components/prototypes/allo-home/showcase'
 import { PortraitHero } from '@/components/landing/portrait-hero'
 import { useDesktop } from '@/components/landing/use-desktop'
 import { EvaluationChoices, StickyMobileScan } from "@/components/landing/evaluation-choices";
@@ -52,10 +52,13 @@ type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntr
 
 export default function HomePage(props: Props) {
   if (props.tiktokHandoffHref) {
-    return <div className="min-h-dvh bg-white"><LandingSeo /><TikTokBrowserHandoff href={props.tiktokHandoffHref} webHref={props.webEntry} onCopy={() => {
-      trackWebEvent('attribution_diagnostic', { path: '/', surface: 'landing', action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
-      void flushWebAnalytics()
-    }} /></div>
+    return <LazyMotion features={domAnimation}>
+      <LandingSeo />
+      <TikTokShowcase><TikTokBrowserHandoff href={props.tiktokHandoffHref} webHref={props.webEntry} onCopy={() => {
+        trackWebEvent('attribution_diagnostic', { path: '/', surface: 'landing', action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
+        void flushWebAnalytics()
+      }} /></TikTokShowcase>
+    </LazyMotion>
   }
   if (props.storeHandoff && props.assignment) {
     return <AppStoreHandoff assignment={props.assignment} storeHref={iphoneHomepageStoreUrl(appStoreUrl, props.assignment.arm)} webHref={props.webEntry} />;
