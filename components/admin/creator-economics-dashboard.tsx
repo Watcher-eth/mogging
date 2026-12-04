@@ -52,9 +52,9 @@ function StoreCampaignImport({ rows }: { rows: Array<Record<string, unknown>> })
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not import export') }
     finally { setBusy(false) }
   }
-  return <Panel title="App Store campaign cross-check" description="Import aggregate App Store campaign exports using date,campaign,territory,downloads,sales,currency columns. Dates must use YYYY-MM-DD. Blank or suppressed values remain unknown. These rows never assign individual customers or change creator payments.">
+  return <Panel title="App Store campaign cross-check" description="Upload an App Downloads Detailed TSV from Apple or a campaign summary with date, campaign, territory, downloads, sales and currency columns. Use YYYY-MM-DD dates. Blank or suppressed counts stay unknown.">
     <label className="mb-4 grid gap-2 text-sm">{busy ? 'Importing…' : 'Upload campaign CSV or TSV'}<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" disabled={busy} onChange={event => void upload(event.target.files?.[0])} /></label>
-    <p role="status" className="mb-4 text-xs text-zinc-500">{message || 'Use the stable c- campaign token from the creator’s App Store destination. Imports preserve currency and territory separately.'}</p>
+    <p role="status" className="mb-4 text-xs text-zinc-500">{message || 'The import recognizes ordinary creator campaigns (c-) and matched TikTok handoffs (t-). These aggregate counts do not affect creator payments.'}</p>
     <Table rows={scalarRows(rows)} columns={['handle','campaign','day','territory','downloads','sales','currency']} />
   </Panel>
 }

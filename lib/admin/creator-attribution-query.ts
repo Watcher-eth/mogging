@@ -83,6 +83,7 @@ export function creatorAttributionCTEs(start: string, end: string, days: number)
       from analytics_events a join creator_clicks c on c.id=a.properties->>'creator_click_id'
       where a.environment='production' and a.platform='server' and a.source='creator_tiktok_handoff'
         and a.occurred_at >= ${start}::timestamp and a.occurred_at < ${end}::timestamp
+        and a.properties->>'device_platform'='ios'
         and not c.is_bot and coalesce(c.user_agent,'') !~* 'Mogging-QA'
       group by 1,2
     ), tiktok_starts as (

@@ -311,6 +311,6 @@ For script matching, set server-only `SPARROW_CREATIVE_MAP` JSON keyed by `platf
 
 ### TikTok creator browser handoff
 
-Open Analytics → Creator attribution → Attribution to see TikTok instructions served, signed links recovered in an external browser, and App Store redirects. The website cannot see TikTok’s menu taps. If TikTok reopens the original URL without the signed query, the visit still routes normally and the dashboard leaves it unmatched. The Copy link button carries the signed query across browsers.
+Open Analytics → Creator attribution → Attribution to see TikTok instructions served on iOS, signed links recovered in an external iOS browser, and App Store redirects. The website cannot see TikTok’s menu taps. If TikTok reopens the original URL without the signed query, the visit still routes normally and the dashboard leaves it unmatched. The Copy link button carries the signed query across browsers.
 
 Use the App Store campaign import in Creator Program Settings with the decompressed **App Downloads Detailed** TSV. TikTok handoffs use a per-creator `t-` campaign. The importer keeps only first-time downloads for creator campaigns and sums the export rows by campaign, date and territory. Import the newest complete export for each day. An absent or suppressed Apple count stays blank. Apple counts downloads by download date. Verified linked starts count paid App Store subscription receipts with a creator claim and appear on the original visit date.
