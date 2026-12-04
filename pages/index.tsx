@@ -3,7 +3,7 @@ import { TikTokBrowserHandoff } from '@/components/landing/tiktok-browser-handof
 import { webRequestContext } from '@/lib/analytics/web-context'
 import { recordServerEvent } from '@/lib/analytics/events'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
-import { TikTokWebEntry } from '@/components/landing/tiktok-web-entry'
+import { InAppWebEntry, type InAppWebEntryBrowser } from '@/components/landing/in-app-web-entry'
 import { AppStoreHandoff } from '@/components/landing/app-store-handoff'
 import { Showcase } from '@/components/prototypes/allo-home/showcase'
 import { PortraitHero } from '@/components/landing/portrait-hero'
@@ -49,11 +49,11 @@ import {
 const DesktopMemberPreview = dynamic(() => import('@/components/landing/desktop-member-preview').then(module => module.DesktopMemberPreview))
 const LegacyHomepage = dynamic(() => import("@/components/landing/legacy-homepage"));
 
-type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; tiktokHandoffHref: string | null; tiktokWebEntry?: boolean; webEntry: string };
+type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; tiktokHandoffHref: string | null; inAppWebEntry?: InAppWebEntryBrowser; webEntry: string };
 
 export default function HomePage(props: Props) {
-  if (props.tiktokWebEntry) {
-    return <><LandingSeo /><TikTokWebEntry href={props.webEntry} /></>
+  if (props.inAppWebEntry) {
+    return <><LandingSeo /><InAppWebEntry href={props.webEntry} browser={props.inAppWebEntry} /></>
   }
   if (props.tiktokHandoffHref) {
     return <div className="min-h-dvh bg-white"><LandingSeo /><TikTokBrowserHandoff href={props.tiktokHandoffHref} webHref={props.webEntry} onCopy={() => {
@@ -350,21 +350,25 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   if (redirect) return { redirect: { destination: handoff, permanent: false } };
 
   const acquire = !session?.user?.id && !automated && !previewArm && !query.checkout && !query.login && !query.next;
-  const tiktok = acquire && phoneEntry && (ios || android) && webRequestContext(userAgent).browser_family === 'tiktok';
+  const browser = webRequestContext(userAgent).browser_family;
+  const acquireOnPhone = acquire && phoneEntry && (ios || android);
+  const tiktok = acquireOnPhone && browser === 'tiktok';
   const openStoreFromScan = ios && query.store_entry === 'analysis' && query.install === 'face-analysis';
-  if (tiktok && !openStoreFromScan) {
-    const tiktokWebUrl = mobileWebEntryPath({ ...query, utm_source: query.utm_source ?? 'tiktok' }, true);
+  const installUrl = ios && acquire ? installCampaignUrl(appStoreUrl, query.install) : null;
+  if (acquireOnPhone &&
+    ((browser === 'tiktok' && !openStoreFromScan) || (browser === 'instagram' && !installUrl))) {
+    const source = typeof query.utm_source === 'string' ? query.utm_source : browser;
+    const inAppWebUrl = mobileWebEntryPath({ ...query, utm_source: source }, true);
     if (!userAgent.includes('Mogging-QA')) await recordServerEvent({
       eventName: 'attribution_diagnostic',
-      source: 'website_tiktok_handoff',
-      properties: { path: '/', surface: 'landing', device_platform: ios ? 'ios' : 'android', browser_family: 'tiktok', action: 'tiktok_web_entry_viewed', placement: 'tiktok_home_web_entry' },
+      source: `website_${browser}_handoff`,
+      properties: { path: '/', surface: 'landing', device_platform: ios ? 'ios' : 'android', browser_family: browser, action: `${browser}_web_entry_viewed`, placement: `${browser}_home_web_entry` },
     });
-    return { props: { assignment: null, preview: false, phoneEntry, ios, android, storeHandoff: false, tiktokHandoffHref: null, tiktokWebEntry: true, webEntry: tiktokWebUrl } };
+    return { props: { assignment: null, preview: false, phoneEntry, ios, android, storeHandoff: false, tiktokHandoffHref: null, inAppWebEntry: browser, webEntry: inAppWebUrl } };
   }
   if (acquire && android) return { redirect: { destination: webEntry, permanent: false } };
   if (acquire && ios) {
     const measure = !userAgent.includes('Mogging-QA');
-    const installUrl = installCampaignUrl(appStoreUrl, query.install);
     const campaign = homepageHandoffCampaign(query.store_entry);
     if (tiktok && openStoreFromScan) {
       const tiktokHandoffHref = homepageTikTokHandoff(resolvedUrl);
