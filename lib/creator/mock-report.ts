@@ -36,7 +36,7 @@ export function animateMetricText(value: string, progress: number) {
 }
 
 
-type MockReportOptions = { interactiveChrome?: boolean; metricProgress?: number; growthProgress?: number; featureProgress?: (id: string, top: number) => number; actionState?: (text: string, index: number) => { reveal: number; checked: number }; paint?: CanvasPainter; regions?: ReportRegion[]; cull?: boolean; viewportHeight?: number; showShareFooter?: boolean; presentation?: 'app' | 'video'; mobileHero?: boolean; heroFade?: { bottom: number; stops: readonly (readonly [number, number])[] }; paintHeroDecoration?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void }
+type MockReportOptions = { interactiveChrome?: boolean; metricProgress?: number; scoreProgress?: (index: number) => number; growthProgress?: number; featureProgress?: (id: string, top: number) => number; actionState?: (text: string, index: number) => { reveal: number; checked: number }; paint?: CanvasPainter; regions?: ReportRegion[]; cull?: boolean; viewportHeight?: number; showShareFooter?: boolean; presentation?: 'app' | 'video'; mobileHero?: boolean; heroFade?: { bottom: number; stops: readonly (readonly [number, number])[] }; paintHeroDecoration?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void }
 
 export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlide, image: HTMLImageElement | null, overlay: ReportOverlay | null, width: number, height: number, time: number, paintOverlayOrOptions: typeof drawFaceTreatment | MockReportOptions = drawFaceTreatment, videoOptions: MockReportOptions = {}) {
   const options = typeof paintOverlayOrOptions === 'function' ? videoOptions : paintOverlayOrOptions
@@ -88,13 +88,19 @@ export function drawMockReport(ctx: CanvasRenderingContext2D, slide: ContentSlid
           } })
         } else {
           const amount = region.id === 'potential' ? options.growthProgress ?? options.metricProgress ?? 1 : region.id.startsWith('feature:') ? options.featureProgress?.(region.id, region.y) ?? options.metricProgress ?? 1 : options.metricProgress ?? 1
-          drawReportComponent(ctx, slide, region, region, Math.max(0, Math.min(1, amount)), paint, options.actionState)
+          drawReportComponent(ctx, slide, region, region, Math.max(0, Math.min(1, amount)), paint, options.actionState, options.scoreProgress)
         }
       }
     } })
     paint(ctx, { id: 'report-finish', label: 'App controls', frame: { x: 0, y: 0, width: w, height: h }, draw: ctx => {
       if (options.presentation === 'video') fade(ctx, h - 110, 110, '255,255,255')
-      else { drawReportHeaderGlass(ctx, w, report.scroll); drawChrome(ctx, category, options.interactiveChrome, h, options.showShareFooter) }
+      else {
+        paint(ctx, { id: 'report-status', label: 'Report status bar', frame: { x: 0, y: 0, width: w, height: h }, draw: ctx => {
+          drawReportHeaderGlass(ctx, w, report.scroll)
+          drawChrome(ctx, category, options.interactiveChrome)
+        } })
+        if (options.showShareFooter !== false) paint(ctx, { id: 'report-share', label: 'Share your score', frame: { x: 0, y: 0, width: w, height: h }, draw: ctx => drawShareFooter(ctx, w, h) })
+      }
     } })
   } })
 }
@@ -165,13 +171,13 @@ function drawBeatScorePair(ctx: CanvasRenderingContext2D, slide: ContentSlide, w
   }
 }
 
-function drawScorePair(ctx: CanvasRenderingContext2D, slide: ContentSlide, width: number, progress: number, paint: CanvasPainter) {
+function drawScorePair(ctx: CanvasRenderingContext2D, slide: ContentSlide, width: number, progress: number, paint: CanvasPainter, scoreProgress?: (index: number) => number) {
   const columnWidth = (width - 24) / 2
   for (const [index, item] of [{ id: 'current', label: 'Mogging Score', value: Number(slide.currentScore), maximum:10, color: ink }, { id: 'potential', label: slide.potentialScale===8?'Potential PSL':'Potential', value: Number(slide.potentialScore), maximum:slide.potentialScale??10, color: '#9b9ba3' }].entries()) {
     paint(ctx, { id: `scores/${item.id}`, label: item.label, frame: { x: index ? width - 8 - columnWidth : 8, y: 0, width: columnWidth, height: 100 }, draw: ctx => {
       const right = index === 1, edge = right ? columnWidth : 0
       label(ctx, item.label, edge, 4, right, right ? '#a8a8af' : muted)
-      numericText(ctx, item.value, 1, edge, 24, 44, 400, item.color, progress, right)
+      numericText(ctx, item.value, 1, edge, 24, 44, 400, item.color, scoreProgress?.(index) ?? progress, right)
       text(ctx, `/ ${item.maximum}`, edge, 76, 13, 400, muted, right)
     } })
   }
@@ -229,7 +235,7 @@ function drawActions(ctx: CanvasRenderingContext2D, category: ReportCategory, st
 export type ReportRect = { x: number; y: number; width: number; height: number }
 /** The same component painter is used inside the app report and on the stage.
  * No component can sample pixels from a report, hero photo, or previous frame. */
-export function drawReportComponent(ctx: CanvasRenderingContext2D, slide: ContentSlide, region: ReportRegion, frame: ReportRect, progress = 1, paint: CanvasPainter = paintCanvasNode, actionState?: (text: string, index: number) => { reveal: number; checked: number }) {
+export function drawReportComponent(ctx: CanvasRenderingContext2D, slide: ContentSlide, region: ReportRegion, frame: ReportRect, progress = 1, paint: CanvasPainter = paintCanvasNode, actionState?: (text: string, index: number) => { reveal: number; checked: number }, scoreProgress?: (index: number) => number) {
   const category = slide.mockReport!.category
   paint(ctx, { id: region.id, label: region.label, frame, size: region, draw: ctx => {
     ctx.textBaseline = 'top'; ctx.textAlign = 'left'
@@ -260,7 +266,7 @@ export function drawReportComponent(ctx: CanvasRenderingContext2D, slide: Conten
       numericText(ctx, category.score, 1, width - 18, 66, 24, 400, ink, progress, true)
     } else {
       if (region.mobileHero) drawBeatScorePair(ctx, slide, region.width, progress, paint)
-      else drawScorePair(ctx, slide, region.width, progress, paint)
+      else drawScorePair(ctx, slide, region.width, progress, paint, scoreProgress)
     }
   } })
 }
@@ -327,9 +333,9 @@ function glass(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.save(); ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = .7; ctx.beginPath(); ctx.roundRect(x, y, width, height, radius); ctx.stroke(); ctx.restore()
 }
 
-function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, interactive = false, viewportHeight = mockReportSize.height, showShareFooter = true) {
+function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, interactive = false) {
   const title = category.title
-  const w = mockReportSize.width, h = viewportHeight
+  const w = mockReportSize.width
 
   text(ctx, '9:41', 34, 19, 15, 600)
   box(ctx, w / 2 - 62, 11, 124, 36, 18, '#000')
@@ -353,7 +359,9 @@ function drawChrome(ctx: CanvasRenderingContext2D, category: ReportCategory, int
   symbol(ctx, 'close', 354, 71, 18, closeLight)
   }
   ctx.restore()
-  if (!showShareFooter) return
+}
+
+function drawShareFooter(ctx: CanvasRenderingContext2D, w: number, h: number) {
   fade(ctx, h - 140, 56)
   ctx.fillStyle = paper; ctx.fillRect(0, h - 84, w, 84)
   box(ctx, 18, h - 84, w - 36, 58, 29, ink)

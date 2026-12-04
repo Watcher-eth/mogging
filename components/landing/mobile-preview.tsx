@@ -33,7 +33,7 @@ import { processingOverlayPresets } from "./scan-presets";
 import { reportOverlayPresets } from "@/lib/creator/mobile-overlay-engine/report-presets";
 import styles from "./mobile-preview.module.css";
 
-function Frame({
+export function Frame({
   children,
   label,
   dark = false,
@@ -97,14 +97,7 @@ function Frame({
           data-dark={dark}
           style={{ height, transform: `scale(${scale})` }}
         >
-          {chrome && <div className={styles.status} aria-hidden="true">
-            <span>9:41</span>
-            <span className={styles.statusIcons}>
-              <Signal size={14} fill="currentColor" />
-              <Wifi size={14} />
-              <BatteryFull size={18} />
-            </span>
-          </div>
+          {chrome && <PreviewStatusBar />
           }
           {ready && children(active)}
         </div>
@@ -122,6 +115,13 @@ function Frame({
       />
     </div>
   );
+}
+
+export function PreviewStatusBar() {
+  return <div className={styles.status} aria-hidden="true">
+    <span>9:41</span>
+    <span className={styles.statusIcons}><Signal size={14} fill="currentColor" /><Wifi size={14} /><BatteryFull size={18} /></span>
+  </div>;
 }
 
 export function Primitive({ primitive }: { primitive: ResolvedPrimitive }) {

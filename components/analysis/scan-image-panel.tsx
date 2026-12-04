@@ -12,7 +12,7 @@ import { ScanRipple } from './scan-ripple'
 
 const scannerSteps = ['skin', 'eyes', 'brows', 'nose', 'jaw', 'cheeks', 'symmetry', 'mouth'].map(categoryId => ({ categoryId, label: '' }))
 
-export function ScanImagePanel({ imageSrc, landmarks, variant = 'analysis', paused = false, fit = 'contain', showLabel = true, focusCategory }: {
+export function ScanImagePanel({ imageSrc, landmarks, variant = 'analysis', paused = false, fit = 'contain', showLabel = true, focusCategory, onImageReady }: {
   imageSrc: string | null
   landmarks: FaceLandmarksPayload | null
   variant?: 'analysis' | 'paywall' | 'scanner'
@@ -20,6 +20,7 @@ export function ScanImagePanel({ imageSrc, landmarks, variant = 'analysis', paus
   fit?: 'contain' | 'cover'
   paused?: boolean
   focusCategory?: string
+  onImageReady?: () => void
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [image, setImage] = useState<LoadedImage | null>(null)
@@ -32,7 +33,7 @@ export function ScanImagePanel({ imageSrc, landmarks, variant = 'analysis', paus
   const usable = isFaceLandmarksUsable(enriched, .2)
   const step = variant === 'scanner' ? scannerSteps[phase] : processingOverlaySteps[phase]
   const categoryId = focusCategory ?? step.categoryId
-  const faceMap = variant === 'scanner' && phase === 0
+  const faceMap = variant === 'scanner' && !focusCategory && phase === 0
 
   useEffect(() => {
     setDetected(null)
@@ -67,6 +68,7 @@ export function ScanImagePanel({ imageSrc, landmarks, variant = 'analysis', paus
       {imageSrc ? <SkeletonImage className={fit === 'cover' ? 'object-cover object-center' : 'object-contain object-center'} src={imageSrc} alt="Your facial analysis preview" priority={variant === 'scanner'} sizes={variant === 'paywall' ? '500px' : '(min-width: 1024px) 45vw, 100vw'} onLoad={event => {
         const photo = event.currentTarget
         setImage(previous => previous?.src === photo.currentSrc ? previous : { src: photo.currentSrc, width: photo.naturalWidth, height: photo.naturalHeight })
+        onImageReady?.()
       }} /> : null}
       {variant === 'scanner' && <div className="scan-processing-treatment" data-mapping={faceMap || undefined} aria-hidden="true">{image && !paused && <ScanRipple key={image.src} imageSrc={image.src} fit={fit} imageRatio={fit === 'contain' ? image.width / image.height : undefined} mode="processing" />}</div>}
       <AnimatePresence>

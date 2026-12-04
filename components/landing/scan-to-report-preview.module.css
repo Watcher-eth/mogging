@@ -1,0 +1,19 @@
+.story { position: absolute; inset: 0; }
+.scan { position: absolute; z-index: 1; inset: 0; background: #020202; color: #fff; }
+.scan::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(50% - 67px) 8px;
+  height: 5px;
+  border-radius: 999px;
+  background: #f7f7f7;
+}
+.heading { position: absolute; top: 126px; inset-inline: 18px; text-align: center; }
+.heading h3 { margin: 0; font-size: 31px; line-height: 35px; font-weight: 600; }
+.heading p { margin: 8px 0 0; color: #ffffff7a; font-size: 16px; line-height: 21px; font-weight: 600; }
+.portrait { position: absolute; overflow: hidden; background: #121212; }
+.status { position: absolute; top: 650px; inset-inline: 18px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scan { display: none; }
+}

@@ -1,9 +1,11 @@
 import { LazyMotion, domAnimation } from 'motion/react'
-import { EvaluationPreview } from '@/components/landing/mobile-preview'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { Globe2 } from '@/components/ui/mogging-glyphs'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
 import styles from './tiktok-web-entry.module.css'
+
+const ScanToReportPreview = dynamic(() => import('./scan-to-report-preview').then(module => module.ScanToReportPreview))
 
 // U.S. App Store storefront, verified December 4, 2026.
 const appStoreRating = 4.3
@@ -24,7 +26,7 @@ export function TikTokWebEntry({ href }: { href: string }) {
     </header>
     <main className={styles.entry} aria-labelledby="tiktok-web-title">
       <div className={styles.preview} inert>
-        <LazyMotion features={domAnimation}><EvaluationPreview playback="still" /></LazyMotion>
+        <LazyMotion features={domAnimation}><ScanToReportPreview /></LazyMotion>
       </div>
       <div className={styles.content}>
         <h1 id="tiktok-web-title">See your face in detail</h1>
