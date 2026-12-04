@@ -28,7 +28,7 @@ export function TikTokWebEntry({ href }: { href: string }) {
       </div>
       <div className={styles.content}>
         <h1 id="tiktok-web-title">See your face in detail</h1>
-        <p>Start with a selfie. Get a face report and a personal Protocol, right in your browser.</p>
+        <p>Start with a selfie. Get a face report and a personal Protocol on iOS or in your browser.</p>
         <Button asChild className="min-h-14 w-full rounded-full bg-zinc-950 px-6 text-base text-white hover:bg-zinc-800 [&_svg]:size-5">
           <a href={href} onClick={() => {
             trackWebEvent('landing_cta_clicked', {
