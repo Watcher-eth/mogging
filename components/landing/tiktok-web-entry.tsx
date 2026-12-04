@@ -5,22 +5,39 @@ import { Globe2 } from '@/components/ui/mogging-glyphs'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
 import styles from './tiktok-web-entry.module.css'
 
+// U.S. App Store storefront, verified December 4, 2026.
+const appStoreRating = 4.3
+
 export function TikTokWebEntry({ href }: { href: string }) {
-  return <main className={styles.page} aria-labelledby="tiktok-web-title">
-    <div className={styles.preview} inert>
-      <LazyMotion features={domAnimation}><EvaluationPreview playback="still" /></LazyMotion>
-    </div>
-    <div className={styles.content}>
-      <h1 id="tiktok-web-title">See your face in detail</h1>
-      <p>Start with a selfie. Get a face report and a personal Protocol, right in your browser.</p>
-      <Button asChild className="min-h-14 w-full rounded-full bg-zinc-950 px-6 text-base text-white hover:bg-zinc-800 [&_svg]:size-5">
-        <a href={href} onClick={() => {
-          trackWebEvent('landing_cta_clicked', {
-            path: '/', surface: 'landing', destination: 'web_analysis', placement: 'tiktok_home_web_entry', browser_family: 'tiktok',
-          })
-          void flushWebAnalytics()
-        }}><Globe2 />Continue on Web</a>
-      </Button>
-    </div>
-  </main>
+  return <div className={styles.page}>
+    <header className={styles.header}>
+      <span className="mogging-wordmark">Mogging.com</span>
+      <span className={styles.rating} role="img" aria-label={`${appStoreRating} out of 5 on the U.S. App Store`}>
+        <strong>{appStoreRating.toFixed(1)}</strong>
+        <span className={styles.stars} aria-hidden="true">
+          {Array.from({ length: 5 }, (_, index) => {
+            const fill = Math.min(100, Math.max(0, Math.round((appStoreRating - index) * 100)))
+            return <span key={index} className={styles.star}>★<span style={{ width: `${fill}%` }}>★</span></span>
+          })}
+        </span>
+      </span>
+    </header>
+    <main className={styles.entry} aria-labelledby="tiktok-web-title">
+      <div className={styles.preview} inert>
+        <LazyMotion features={domAnimation}><EvaluationPreview playback="still" /></LazyMotion>
+      </div>
+      <div className={styles.content}>
+        <h1 id="tiktok-web-title">See your face in detail</h1>
+        <p>Start with a selfie. Get a face report and a personal Protocol, right in your browser.</p>
+        <Button asChild className="min-h-14 w-full rounded-full bg-zinc-950 px-6 text-base text-white hover:bg-zinc-800 [&_svg]:size-5">
+          <a href={href} onClick={() => {
+            trackWebEvent('landing_cta_clicked', {
+              path: '/', surface: 'landing', destination: 'web_analysis', placement: 'tiktok_home_web_entry', browser_family: 'tiktok',
+            })
+            void flushWebAnalytics()
+          }}><Globe2 />Continue on Web</a>
+        </Button>
+      </div>
+    </main>
+  </div>
 }
