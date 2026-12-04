@@ -11,11 +11,11 @@ export function creatorLinkPlatform(userAgent: string): 'ios' | 'android' | 'web
 export function creatorLinkRedirect(
   device: ReturnType<typeof creatorLinkPlatform>,
   query: ParsedUrlQuery,
-  isBot: boolean,
+  stayOnPage: boolean,
   webUrl: URL,
   creatorStoreUrl: string | null,
 ) {
-  if (isBot || query.fallback || query.login || query.next) return null
+  if (stayOnPage || query.fallback || query.login || query.next) return null
   if (device === 'ios') {
     const storeUrl = installCampaignUrl(creatorStoreUrl || appStoreUrl, '1') ?? appStoreUrl
     return installCampaignUrl(storeUrl, query.install) ?? storeUrl

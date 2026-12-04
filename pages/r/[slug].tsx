@@ -4,9 +4,10 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
+import { webRequestContext } from '@/lib/analytics/web-context'
 import { SkeletonAvatar } from '@/components/ui/skeleton-avatar'
 import type { GetServerSideProps, NextApiRequest, NextApiResponse } from 'next'
-import { ArrowRight, Check, Copy, Sparkles } from '@/components/ui/mogging-glyphs'
+import { ArrowRight, Check, Copy, Ellipsis, Sparkles } from '@/components/ui/mogging-glyphs'
 import { Button } from '@/components/ui/button'
 import { MoggingWordmark } from '@/components/brand/mogging-wordmark'
 import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
@@ -29,6 +30,7 @@ type CreatorLinkPageProps = {
   trackingLinkId: string
   ios: boolean
   android: boolean
+  tiktokBrowser: boolean
 }
 
 export default function CreatorLinkPage(props: CreatorLinkPageProps) {
@@ -80,6 +82,18 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
       <Image src="/creator-referral-background.png" alt="" fill priority sizes="100vw" className="object-cover opacity-[0.12]" />
       <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_40%,white_100%)]" />
     </div>
+    {props.tiktokBrowser ? (
+      <main className="mx-auto max-w-[420px] px-6 pb-12 pt-16 text-center" aria-labelledby="tiktok-handoff-title">
+        <Image src="/favicon.png" alt="Mogging" width={64} height={64} className="mx-auto rounded-2xl" />
+        <h1 id="tiktok-handoff-title" className="mt-7 text-4xl font-medium tracking-tight">Open in your browser</h1>
+        <p className="mt-4 text-base leading-7 text-[#535861]">
+          Tap the three dots <Ellipsis aria-hidden="true" className="inline size-5 align-text-bottom text-[#181a1d]" /> at the top of TikTok’s browser, then choose <strong className="text-[#181a1d]">Open in browser</strong>.
+        </p>
+        <p className="mt-4 text-sm leading-6 text-[#535861]">
+          If the option is missing, choose <strong>Copy link</strong> and paste it into Safari or Chrome.
+        </p>
+      </main>
+    ) : <>
     <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 sm:px-10 sm:py-8">
       <Link href="/" aria-label="Mogging home" className="flex items-center gap-2.5 text-xl"><Image src="/favicon.png" alt="" width={36} height={36} className="rounded-[10px]" /><MoggingWordmark /></Link>
       <Link href="/support" className="text-sm text-[#73777d] hover:text-black">Need help?</Link>
@@ -117,6 +131,7 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
       <p className="mt-3 max-w-[360px] text-xs leading-5 text-[#93979d]">After installing, reopen this link or enter this creator code in the app before purchasing so your creator gets credit.</p>
       <nav aria-label="Legal" className="mt-8 flex gap-5 text-xs text-[#93979d]"><Link href="/privacy">Privacy</Link><Link href="/tos">Terms</Link></nav>
     </section>
+    </>}
   </div>
 }
 
@@ -140,6 +155,7 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   if (!attribution) return { notFound: true }
   setCreatorAttributionCookie(res as NextApiResponse, attribution.token)
   const device = creatorLinkPlatform(userAgent)
+  const tiktokBrowser = !attribution.isBot && webRequestContext(userAgent).browser_family === 'tiktok'
   const storeUrl = device === 'ios' ? attribution.link.iosAppStoreUrl : null
   const webUrl = new URL('/analysis', siteUrl)
   const account = await import('@/lib/db').then(({ db }) => db.query.creatorSocialAccounts.findFirst({
@@ -153,7 +169,7 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   webUrl.searchParams.set('utm_content', account.handle || attribution.link.socialAccountId)
 
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
-  const destination = creatorLinkRedirect(device, query, attribution.isBot, webUrl, storeUrl)
+  const destination = creatorLinkRedirect(device, query, attribution.isBot || tiktokBrowser, webUrl, storeUrl)
   if (destination) return { redirect: { destination, permanent: false } }
 
   return {
@@ -162,6 +178,7 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
       trackingLinkId: attribution.link.id,
       ios: device === 'ios',
       android: device === 'android',
+      tiktokBrowser,
       creator: account.displayName || account.handle || 'Your creator',
       avatarUrl: account.avatarUrl,
       url: `${siteUrl}/r/${slug}`,
