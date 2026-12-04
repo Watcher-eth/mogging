@@ -1,6 +1,21 @@
 import type { ParsedUrlQuery } from 'node:querystring'
 import { installCampaignUrl } from '@/lib/homepage-routing'
 import { appStoreUrl } from '@/lib/seo'
+import { webRequestContext } from '@/lib/analytics/web-context'
+
+export function isTikTokCreatorBrowser(userAgent: string) {
+  return webRequestContext(userAgent).browser_family === 'tiktok'
+}
+
+export function creatorStoreCampaignToken(linkId: string, tiktokHandoff = false) {
+  return `${tiktokHandoff ? 't' : 'c'}-${linkId.replaceAll('-', '').slice(0, 24)}`
+}
+
+export function creatorBrowserHandoffUrl(href: string, token: string) {
+  const url = new URL(href)
+  url.searchParams.set('attribution_token', token)
+  return url.href
+}
 
 // Installed iOS apps intercept Universal Links; remaining browser requests go to the store.
 export function creatorLinkPlatform(userAgent: string): 'ios' | 'android' | 'web' {
@@ -14,11 +29,14 @@ export function creatorLinkRedirect(
   stayOnPage: boolean,
   webUrl: URL,
   creatorStoreUrl: string | null,
+  campaign?: string,
 ) {
   if (stayOnPage || query.fallback || query.login || query.next) return null
   if (device === 'ios') {
     const storeUrl = installCampaignUrl(creatorStoreUrl || appStoreUrl, '1') ?? appStoreUrl
-    return installCampaignUrl(storeUrl, query.install) ?? storeUrl
+    const destination = new URL(installCampaignUrl(storeUrl, query.install) ?? storeUrl)
+    if (campaign) destination.searchParams.set('ct', campaign)
+    return destination.href
   }
   if (device === 'android') webUrl.searchParams.set('entry', 'scan')
   return webUrl.pathname + webUrl.search

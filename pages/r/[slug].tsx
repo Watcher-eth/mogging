@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
-import { webRequestContext } from '@/lib/analytics/web-context'
+import { recordServerEvent } from '@/lib/analytics/events'
 import { SkeletonAvatar } from '@/components/ui/skeleton-avatar'
 import type { GetServerSideProps, NextApiRequest, NextApiResponse } from 'next'
 import { ArrowRight, Check, Copy, Ellipsis, Sparkles } from '@/components/ui/mogging-glyphs'
@@ -13,7 +13,7 @@ import { MoggingWordmark } from '@/components/brand/mogging-wordmark'
 import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
 import { createCreatorAttributionClick, setCreatorAttributionCookie } from '@/lib/creator/attribution'
 import { EvaluationChoices } from '@/components/landing/evaluation-choices'
-import { creatorLinkPlatform, creatorLinkRedirect } from '@/lib/creator/link-routing'
+import { creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken, isTikTokCreatorBrowser } from '@/lib/creator/link-routing'
 import { appStoreUrl, siteUrl } from '@/lib/seo'
 
 type CreatorLinkPageProps = {
@@ -31,6 +31,7 @@ type CreatorLinkPageProps = {
   ios: boolean
   android: boolean
   tiktokBrowser: boolean
+  browserHandoffToken: string | null
 }
 
 export default function CreatorLinkPage(props: CreatorLinkPageProps) {
@@ -46,6 +47,25 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
     return () => { active = false }
   }, [status, props.clickId])
   const eventContext = { creator_tracking_link_id: props.trackingLinkId, creator_click_id: props.clickId, surface: 'creator_landing' }
+  useEffect(() => {
+    if (!props.browserHandoffToken) return
+    try {
+      // TikTok may reopen either the original URL or the current URL in the system browser.
+      window.history.replaceState(window.history.state, '', creatorBrowserHandoffUrl(window.location.href, props.browserHandoffToken))
+    } catch {}
+  }, [props.browserHandoffToken])
+  async function copyBrowserLink() {
+    if (!props.browserHandoffToken) return
+    try {
+      await navigator.clipboard.writeText(creatorBrowserHandoffUrl(window.location.href, props.browserHandoffToken))
+      setCopied('link')
+      setCopyError(false)
+      trackWebEvent('attribution_diagnostic', { ...eventContext, action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
+      void flushWebAnalytics()
+    } catch {
+      setCopyError(true)
+    }
+  }
   useEffect(() => { trackWebEvent('attribution_diagnostic', { creator_tracking_link_id: props.trackingLinkId, creator_click_id: props.clickId, surface: 'creator_landing', provider: 'mogging', action: 'creator_landing_viewed' }) }, [props.clickId, props.trackingLinkId])
   async function copyAndInstall() {
     const signed = new URL(props.url)
@@ -90,8 +110,10 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
           Tap the three dots <Ellipsis aria-hidden="true" className="inline size-5 align-text-bottom text-[#181a1d]" /> at the top of TikTok’s browser, then choose <strong className="text-[#181a1d]">Open in browser</strong>.
         </p>
         <p className="mt-4 text-sm leading-6 text-[#535861]">
-          If the option is missing, choose <strong>Copy link</strong> and paste it into Safari or Chrome.
+          If the option is missing, copy the link and paste it into Safari or Chrome.
         </p>
+        <Button type="button" variant="outline" onClick={() => void copyBrowserLink()} className="mt-5 min-h-11 rounded-full"><Copy />{copied === 'link' ? 'Link copied' : 'Copy link'}</Button>
+        {copyError && <p role="status" className="mt-3 text-sm text-[#535861]">Use Copy link in TikTok’s three-dot menu.</p>}
       </main>
     ) : <>
     <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 sm:px-10 sm:py-8">
@@ -155,7 +177,11 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   if (!attribution) return { notFound: true }
   setCreatorAttributionCookie(res as NextApiResponse, attribution.token)
   const device = creatorLinkPlatform(userAgent)
-  const tiktokBrowser = !attribution.isBot && webRequestContext(userAgent).browser_family === 'tiktok'
+  const tiktokBrowser = !attribution.isBot && isTikTokCreatorBrowser(userAgent)
+  const matchedHandoff = !attribution.isBot && !tiktokBrowser
+    && query.attribution_token === attribution.token && attribution.click.source === 'browser'
+    && isTikTokCreatorBrowser(attribution.click.userAgent || '')
+  const campaign = matchedHandoff && device === 'ios' ? creatorStoreCampaignToken(attribution.link.id, true) : undefined
   const storeUrl = device === 'ios' ? attribution.link.iosAppStoreUrl : null
   const webUrl = new URL('/analysis', siteUrl)
   const account = await import('@/lib/db').then(({ db }) => db.query.creatorSocialAccounts.findFirst({
@@ -169,7 +195,22 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   webUrl.searchParams.set('utm_content', account.handle || attribution.link.socialAccountId)
 
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
-  const destination = creatorLinkRedirect(device, query, attribution.isBot || tiktokBrowser, webUrl, storeUrl)
+  const destination = creatorLinkRedirect(device, query, attribution.isBot || tiktokBrowser, webUrl, storeUrl, campaign)
+  if (tiktokBrowser || matchedHandoff) {
+    const storeRedirect = Boolean(destination?.startsWith('https://apps.apple.com/'))
+    await recordServerEvent({
+      eventName: storeRedirect ? 'app_store_redirected' : 'attribution_diagnostic',
+      source: 'creator_tiktok_handoff',
+      properties: {
+        action: tiktokBrowser ? 'tiktok_instructions_served' : 'tiktok_external_browser',
+        destination: storeRedirect ? 'app_store' : destination ? 'web_analysis' : undefined,
+        device_platform: device,
+        creator_click_id: attribution.click.id,
+        creator_tracking_link_id: attribution.link.id,
+        campaign_id: storeRedirect ? campaign : undefined,
+      },
+    })
+  }
   if (destination) return { redirect: { destination, permanent: false } }
 
   return {
@@ -179,6 +220,7 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
       ios: device === 'ios',
       android: device === 'android',
       tiktokBrowser,
+      browserHandoffToken: tiktokBrowser ? attribution.token : null,
       creator: account.displayName || account.handle || 'Your creator',
       avatarUrl: account.avatarUrl,
       url: `${siteUrl}/r/${slug}`,

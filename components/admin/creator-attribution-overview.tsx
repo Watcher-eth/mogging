@@ -39,6 +39,10 @@ export function CreatorAttributionOverview({ data, days }: { data: AnalyticsDash
   const trafficDaily = (report?.trafficDaily ?? []).filter(matchCreator)
   if (!report) return <Notice>Creator attribution could not be established from this snapshot. Missing data is not shown as zero.</Notice>
   return <>
+    <Panel title="TikTok browser handoff" description="All creator links · Pacific time · Apple downloads appear after report import.">
+      <p className="mb-3 text-xs leading-5 text-zinc-500">Matched opens carry the signed link into the external browser. Store redirects count attempts. Apple downloads use download date. Verified starts are linked App Store payments credited to the original visit.</p>
+      <Table rows={report.tiktokHandoffs ?? []} columns={['day','tiktok_visits','matched_browser_opens','app_store_redirects','apple_reported_downloads','verified_linked_starts']} />
+    </Panel>
     <div className="mb-6 flex flex-wrap gap-3">
       <AnalyticsSelect label="Creator" value={selectedCreator} onChange={setCreatorId} options={[{ value: 'all', label: 'All creators' }, ...creators.map(row => ({ value: String(row.creator_id), label: String(row.creator) }))]} />
       <AnalyticsSelect label="Credit model" value={credit} onChange={setCredit} options={[{ value: 'direct', label: 'Direct credit' }, { value: 'first', label: 'First-touch credit' }]} />

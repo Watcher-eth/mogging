@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { buildCreatorDeepLink, creatorLinkPlatform, creatorLinkRedirect } from './link-routing'
+import { buildCreatorDeepLink, creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken } from './link-routing'
 
 test('device routing recognizes iPhone, Android and iPad desktop-mode mobile UA', () => {
   expect(creatorLinkPlatform('Mozilla iPhone Safari')).toBe('ios')
@@ -30,4 +30,12 @@ test('creator acquisition uses the tagged App Store URL on iOS and keeps web ent
   expect(creatorLinkRedirect('ios', { fallback: '1' }, false, web(), store)).toBeNull()
   expect(creatorLinkRedirect('ios', { login: '1', next: '/analysis' }, false, web(), store)).toBeNull()
   expect(creatorLinkRedirect('ios', {}, true, web(), store)).toBeNull()
+  const signed = new URL(creatorBrowserHandoffUrl('https://www.mogging.com/r/example?install=face-analysis', 'click.signature'))
+  const campaign = creatorStoreCampaignToken('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true)
+  const forwarded = new URL(creatorLinkRedirect('ios', Object.fromEntries(signed.searchParams), false, web(), store, campaign)!)
+  expect(signed.searchParams.get('attribution_token')).toBe('click.signature')
+  expect(forwarded.searchParams.get('ct')).toBe(campaign)
+  expect(forwarded.searchParams.get('pt')).toBe('127053121')
+  expect(forwarded.searchParams.get('ppid')).toBe(custom.searchParams.get('ppid'))
+  expect(forwarded.searchParams.has('attribution_token')).toBe(false)
 })

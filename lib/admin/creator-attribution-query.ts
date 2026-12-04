@@ -4,7 +4,7 @@ import type { MetricRow } from './analytics'
 
 export type CreatorAttributionData = {
   creators: MetricRow[]; summary: MetricRow[]; daily: MetricRow[]; trafficDaily: MetricRow[]; traffic: MetricRow[];
-  accounts: MetricRow[]; milestones: MetricRow[]; coverage: MetricRow[]
+  accounts: MetricRow[]; milestones: MetricRow[]; coverage: MetricRow[]; tiktokHandoffs?: MetricRow[]
 }
 
 // Uses the parent query's internal identity exclusions and production billing history.
@@ -76,6 +76,43 @@ export function creatorAttributionCTEs(start: string, end: string, days: number)
       (select count(*) from creator_events where billing_id is null and event_type in ('payment','refund','dispute')) as legacy_money_events,
       (select count(*) from b where amount > 0 and creator_attribution_status not in ('allocated','internal','not_applicable')) as unallocated_payments,
       (select count(*) from b where amount is null and event_name in ('one_time_purchase','subscription_started','subscription_renewed','trial_converted','invoice_paid','subscription_refunded')) as missing_billing_amounts
+  ), tiktok_touches as (
+      select c.id, to_char(c.created_at at time zone 'UTC' at time zone 'America/Los_Angeles','YYYY-MM-DD') as day,
+        bool_or(a.properties->>'action'='tiktok_external_browser') as external_browser,
+        bool_or(a.event_name='app_store_redirected') as apple_redirect
+      from analytics_events a join creator_clicks c on c.id=a.properties->>'creator_click_id'
+      where a.environment='production' and a.platform='server' and a.source='creator_tiktok_handoff'
+        and a.occurred_at >= ${start}::timestamp and a.occurred_at < ${end}::timestamp
+        and not c.is_bot and coalesce(c.user_agent,'') !~* 'Mogging-QA'
+      group by 1,2
+    ), tiktok_starts as (
+      select distinct t.id, r.subscription_id
+      from tiktok_touches t join creator_attribution_events e on e.click_id=t.id and e.event_type='payment' and e.amount_cents>0
+      join subscription_events r on r.id=e.metadata->>'billingEventId'
+      where r.provider='revenuecat' and r.environment='production' and r.properties->>'store'='APP_STORE'
+        and r.event_name in ('subscription_started','trial_converted') and r.amount>0 and r.occurred_at >= ${start}::timestamp and r.occurred_at < ${end}::timestamp
+        and not exists(select 1 from users u where u.id=r.account_id and u.analytics_internal)
+    ), tiktok_site as (
+      select t.day, count(distinct t.id)::int as tiktok_visits,
+        count(distinct t.id) filter(where t.external_browser)::int as matched_browser_opens,
+        count(distinct t.id) filter(where t.apple_redirect)::int as app_store_redirects,
+        count(distinct s.subscription_id)::int as verified_linked_starts
+      from tiktok_touches t left join tiktok_starts s on s.id=t.id group by t.day
+    ), tiktok_reported_territory as (
+      select campaign,day,territory,max(downloads) as downloads
+      from creator_store_campaign_metrics where campaign like 't-%'
+        and day >= to_char(${start}::timestamp at time zone 'UTC' at time zone 'America/Los_Angeles','YYYY-MM-DD')
+        and day <= to_char((${end}::timestamp - interval '1 microsecond') at time zone 'UTC' at time zone 'America/Los_Angeles','YYYY-MM-DD')
+      group by 1,2,3
+    ), tiktok_reported_campaign as (
+      select day,campaign,case when bool_or(territory='ALL') then max(downloads) filter(where territory='ALL') else sum(downloads) end as downloads
+      from tiktok_reported_territory group by 1,2
+    ), tiktok_reported as (
+      select day,sum(downloads)::int as apple_reported_downloads from tiktok_reported_campaign group by 1
+    ), tiktok_handoff_report as (
+    select day,site.tiktok_visits,site.matched_browser_opens,site.app_store_redirects,
+      reported.apple_reported_downloads,site.verified_linked_starts
+    from tiktok_site site full join tiktok_reported reported using(day) order by day desc
   ), creator_attribution as (
     select json_build_object(
       'creators',coalesce((select json_agg(c) from (select distinct creator_id,creator from creator_links order by creator) c),'[]'::json),
@@ -85,6 +122,7 @@ export function creatorAttributionCTEs(start: string, end: string, days: number)
       'trafficDaily',coalesce((select json_agg(r) from creator_traffic_daily r),'[]'::json),
       'traffic',coalesce((select json_agg(r) from creator_traffic r),'[]'::json),
       'milestones',coalesce((select json_agg(r) from creator_milestones r),'[]'::json),
+      'tiktokHandoffs',coalesce((select json_agg(r) from tiktok_handoff_report r),'[]'::json),
       'coverage',coalesce((select json_agg(r) from creator_coverage r),'[]'::json)
     ) as report
   )`

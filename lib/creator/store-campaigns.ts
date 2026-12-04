@@ -3,9 +3,11 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, schema } from '@/lib/db'
 import { ApiError } from '@/lib/api/http'
+import { creatorStoreCampaignToken } from './link-routing'
 
+const campaignPattern = /^[ct]-[a-f0-9]{24}$/
 const rowSchema = z.object({
-  campaign: z.string().regex(/^c-[a-f0-9]{24}$/),
+  campaign: z.string().regex(campaignPattern),
   day: z.iso.date(), territory: z.string().regex(/^[A-Z]{2,3}$/),
   downloads: z.number().int().nonnegative().max(2_000_000_000).nullable(),
   sales: z.string().regex(/^-?\d{1,12}(\.\d{1,6})?$/).nullable(),
@@ -30,14 +32,29 @@ export function parseStoreCampaignCsv(csv: string) {
   const header = rows.shift()?.map(value => value.replace(/^\uFEFF/, '').toLowerCase().replace(/[ _-]/g, '')) || []
   const index = (names: string[]) => header.findIndex(name => names.includes(name))
   const fields = { day: index(['date', 'day']), campaign: index(['campaign', 'campaigntoken']), territory: index(['territory']), downloads: index(['downloads','firsttimedownloads']), sales: index(['sales']), currency: index(['currency']) }
-  if (fields.day < 0 || fields.campaign < 0 || rows.length > 10000) throw new ApiError(400, 'Use date,campaign,territory,downloads,sales,currency headers with at most 10,000 rows')
+  const downloadType = index(['downloadtype'])
+  const countColumn = index(['counts'])
+  const appleExport = downloadType >= 0 && countColumn >= 0
+  if (fields.day < 0 || fields.campaign < 0 || rows.length > (appleExport ? 100000 : 10000)) throw new ApiError(400, 'Use a creator campaign summary or Apple App Downloads Detailed export.')
+  if (appleExport) {
+    const totals = new Map<string, z.infer<typeof rowSchema>>()
+    for (const row of rows) {
+      if (row[downloadType]?.toLowerCase() !== 'first-time download' || !campaignPattern.test(row[fields.campaign])) continue
+      const key = [row[fields.day], row[fields.campaign], row[fields.territory]].join(':')
+      const count = /^\d+$/.test(row[countColumn]) ? Number(row[countColumn]) : NaN
+      const parsed = rowSchema.safeParse({ day: row[fields.day], campaign: row[fields.campaign], territory: row[fields.territory], downloads: (totals.get(key)?.downloads ?? 0) + count, sales: null, currency: null })
+      if (!parsed.success) throw new ApiError(400, 'Invalid first-time download row in the Apple export.')
+      totals.set(key, parsed.data)
+    }
+    return [...totals.values()]
+  }
   const known = (value: string | undefined) => value && !['-', '—', 'null', 'suppressed', 'n/a'].includes(value.toLowerCase()) ? value : null
   return rows.map((row, index) => {
     const value = (name: keyof typeof fields) => fields[name] < 0 ? null : known(row[fields[name]])
     const downloads = value('downloads')
     const parsed = rowSchema.safeParse({ day: value('day'), campaign: value('campaign'), territory: value('territory')?.toUpperCase() || 'ALL',
       downloads: downloads == null ? null : /^\d+$/.test(downloads) ? Number(downloads) : NaN, sales: value('sales'), currency: value('currency')?.toUpperCase() || null })
-    if (!parsed.success) throw new ApiError(400, `Invalid campaign data on row ${index+2}. Use ISO dates, our c- campaign token, and plain numeric amounts.`)
+    if (!parsed.success) throw new ApiError(400, `Invalid campaign data on row ${index+2}. Use ISO dates, our c- or t- campaign token, and plain numeric amounts.`)
     return parsed.data
   })
 }
@@ -45,7 +62,10 @@ export function parseStoreCampaignCsv(csv: string) {
 export async function importStoreCampaignCsv(csv: string) {
   const rows = parseStoreCampaignCsv(csv)
   const links = await db.query.creatorTrackingLinks.findMany({ columns: { id: true } })
-  const byCampaign = new Map(links.map(link => [`c-${link.id.replaceAll('-', '').slice(0,24)}`, link.id]))
+  const byCampaign = new Map(links.flatMap(link => [
+    [creatorStoreCampaignToken(link.id), link.id] as const,
+    [creatorStoreCampaignToken(link.id, true), link.id] as const,
+  ]))
   for (const row of rows) if (!byCampaign.has(row.campaign)) throw new ApiError(400, `Unknown creator campaign ${row.campaign}`)
   const sourceHash = createHash('sha256').update(csv).digest('hex')
   const keys = new Set<string>()

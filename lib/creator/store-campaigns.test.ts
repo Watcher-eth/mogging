@@ -12,6 +12,13 @@ test('campaign exports accept TSV and preserve each currency and territory', () 
   const rows = parseStoreCampaignCsv(`Date\tCampaign\tTerritory\tFirst-Time Downloads\tSales\tCurrency\n2026-10-21\t${campaign}\tUS\t5\t9.99\tUSD\n2026-10-21\t${campaign}\tFR\t6\t8.49\tEUR`)
   expect(rows.map(row => [row.territory,row.currency,row.sales])).toEqual([['US','USD','9.99'],['FR','EUR','8.49']])
 })
+
+test('TikTok handoff campaign downloads use a distinct token', () => {
+  const tiktokCampaign = campaign.replace('c-', 't-')
+  expect(parseStoreCampaignCsv(`date,campaign,downloads\n2026-10-21,${tiktokCampaign},8`)[0]).toMatchObject({ campaign: tiktokCampaign, downloads: 8 })
+  const rows = parseStoreCampaignCsv(`Date\tDownload Type\tCampaign\tTerritory\tCounts\n2026-10-21\tFirst-time download\t${tiktokCampaign}\tUS\t5\n2026-10-21\tFirst-time download\t${tiktokCampaign}\tUS\t3\n2026-10-21\tRedownload\t${tiktokCampaign}\tUS\t12\n2026-10-21\tFirst-time download\t\tUS\t4`)
+  expect(rows).toEqual([{ day: '2026-10-21', campaign: tiktokCampaign, territory: 'US', downloads: 8, currency: null, sales: null }])
+})
 test('quoted CSV fields are parsed without evaluating input', () => {
   expect(parseStoreCampaignCsv(`date,campaign,territory,downloads,sales,currency\n"2026-10-21","${campaign}","US","5","9.99","USD"`)[0].downloads).toBe(5)
   expect(() => parseStoreCampaignCsv(`date,campaign\n"2026-10-21,${campaign}`)).toThrow('unclosed')
