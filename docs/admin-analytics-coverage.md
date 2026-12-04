@@ -318,7 +318,7 @@ Use the App Store campaign import in Creator Program Settings with the decompres
 
 ### iPhone Store entry campaigns
 
-Use `/r/<creator>?install=face-analysis&placement=bio` for the first Face Analysis creator batch. Set placement to the actual surface (bio, story, qr, caption, or video). Participating links use the same Apple campaign, `mog-face-creator`, and Face Analysis custom product page. Creator credit and placement stay attached to the original Mogging click. Other creator links keep their existing routing and campaign tokens.
+Use `/r/<creator>?install=face-analysis&placement=bio` for the first Face Analysis creator batch. Set placement to the actual surface (bio, story, qr, caption, or video). Participating links use the same Apple campaign, `mog-face-creator`, and Face Analysis custom product page. Creator credit and placement stay attached to the original Mogging click. An existing creator link can join the batch by setting its saved iOS App Store URL to the Face Analysis page with the shared campaign token. Other creator links keep their existing routing and campaign tokens. Add placement to a link when it is known.
 
 The iPhone homepage, TikTok homepage instructions, and scan welcome use distinct Apple tags. The App Store entry campaigns panel in Creator Attribution shows Mogging Store attempts and first-time downloads from the App Downloads Detailed import. Shared Apple campaign rows have no individual creator ID. Privacy-suppressed counts stay blank.
 

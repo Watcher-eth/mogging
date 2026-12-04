@@ -15,7 +15,7 @@ import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
 import { createCreatorAttributionClick, setCreatorAttributionCookie } from '@/lib/creator/attribution'
 import { TikTokBrowserHandoff } from '@/components/landing/tiktok-browser-handoff'
 import { EvaluationChoices } from '@/components/landing/evaluation-choices'
-import { creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken, isTikTokCreatorBrowser } from '@/lib/creator/link-routing'
+import { creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken, isSharedFaceAnalysisCampaign, isTikTokCreatorBrowser } from '@/lib/creator/link-routing'
 import { appStoreUrl, siteUrl } from '@/lib/seo'
 
 type CreatorLinkPageProps = {
@@ -158,8 +158,9 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   const matchedHandoff = !attribution.isBot && !tiktokBrowser
     && query.attribution_token === attribution.token && attribution.click.source === 'browser'
     && isTikTokCreatorBrowser(attribution.click.userAgent || '')
-  const campaign = matchedHandoff && device === 'ios' ? creatorStoreCampaignToken(attribution.link.id, true) : undefined
   const storeUrl = device === 'ios' ? attribution.link.iosAppStoreUrl : null
+  const campaign = device === 'ios' && (matchedHandoff || (query.install === 'skincare-routine' && isSharedFaceAnalysisCampaign(storeUrl)))
+    ? creatorStoreCampaignToken(attribution.link.id, matchedHandoff) : undefined
   const webUrl = new URL('/analysis', siteUrl)
   const account = await import('@/lib/db').then(({ db }) => db.query.creatorSocialAccounts.findFirst({
     where: (accounts, { eq }) => eq(accounts.id, attribution.link.socialAccountId),
@@ -174,7 +175,7 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
   const destination = creatorLinkRedirect(device, query, attribution.isBot || tiktokBrowser, webUrl, storeUrl, campaign)
   const storeRedirect = device === 'ios' && destination ? new URL(destination) : null
-  if (tiktokBrowser || matchedHandoff || (storeRedirect && query.install === 'face-analysis')) {
+  if (tiktokBrowser || matchedHandoff || isSharedFaceAnalysisCampaign(storeRedirect?.href)) {
     await recordServerEvent({
       eventName: storeRedirect ? 'app_store_redirected' : 'attribution_diagnostic',
       source: tiktokBrowser || matchedHandoff ? 'creator_tiktok_handoff' : 'creator_store_entry',

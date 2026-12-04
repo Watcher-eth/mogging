@@ -17,6 +17,15 @@ export function creatorBrowserHandoffUrl(href: string, token: string) {
   return url.href
 }
 
+export function isSharedFaceAnalysisCampaign(storeUrl: string | undefined | null) {
+  if (!storeUrl) return false
+  const valid = installCampaignUrl(storeUrl, '1')
+  if (!valid) return false
+  const url = new URL(valid)
+  const facePage = new URL(installCampaignUrl(appStoreUrl, 'face-analysis')!).searchParams.get('ppid')
+  return url.searchParams.get('ct') === appStoreCampaigns.creatorFaceAnalysis && url.searchParams.get('ppid') === facePage
+}
+
 // Installed iOS apps intercept Universal Links; remaining browser requests go to the store.
 export function creatorLinkPlatform(userAgent: string): 'ios' | 'android' | 'web' {
   if (/iPhone|iPad|iPod|Macintosh.*Mobile/i.test(userAgent)) return 'ios'
@@ -35,7 +44,8 @@ export function creatorLinkRedirect(
   if (device === 'ios') {
     const storeUrl = installCampaignUrl(creatorStoreUrl || appStoreUrl, '1') ?? appStoreUrl
     const destination = installCampaignUrl(storeUrl, query.install) ?? storeUrl
-    const token = query.install === 'face-analysis' ? appStoreCampaigns.creatorFaceAnalysis : campaign
+    const shared = query.install === 'face-analysis' || (query.install !== 'skincare-routine' && isSharedFaceAnalysisCampaign(storeUrl))
+    const token = shared ? appStoreCampaigns.creatorFaceAnalysis : campaign
     return token ? tagAppStoreUrl(destination, token) : destination
   }
   if (device === 'android') webUrl.searchParams.set('entry', 'scan')

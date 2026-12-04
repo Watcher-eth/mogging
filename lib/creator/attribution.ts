@@ -6,7 +6,7 @@ import { db, schema } from '@/lib/db'
 import { env } from '@/lib/env'
 import { ApiError } from '@/lib/api/http'
 import { allocateCreatorBillingEvent } from './billing-attribution'
-import { buildCreatorDeepLink, creatorStoreCampaignToken } from './link-routing'
+import { buildCreatorDeepLink, creatorStoreCampaignToken, isSharedFaceAnalysisCampaign } from './link-routing'
 import { resolveCreatorPostLink } from './post-identity'
 
 export const CREATOR_ATTRIBUTION_COOKIE = 'mogging_creator_attribution'
@@ -610,7 +610,7 @@ function getAttributionKey(owner: AttributionOwner, fallbackActorId: string | nu
 }
 
 function creatorIosCampaignUrl(linkId: string, base?: string) {
-  return buildIosAppStoreUrl(creatorStoreCampaignToken(linkId), base)
+  return base && isSharedFaceAnalysisCampaign(base) ? base : buildIosAppStoreUrl(creatorStoreCampaignToken(linkId), base)
 }
 
 function buildIosAppStoreUrl(slug: string, base?: string) {
