@@ -3,11 +3,13 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db, schema } from '@/lib/db'
 import { ApiError } from '@/lib/api/http'
+import { appStoreCampaigns } from '@/lib/homepage-routing'
 import { creatorStoreCampaignToken } from './link-routing'
 
-const campaignPattern = /^[ct]-[a-f0-9]{24}$/
+const aggregateCampaigns = new Set<string>(Object.values(appStoreCampaigns))
+const validCampaign = (value: string) => /^[ct]-[a-f0-9]{24}$/.test(value) || aggregateCampaigns.has(value)
 const rowSchema = z.object({
-  campaign: z.string().regex(campaignPattern),
+  campaign: z.string().refine(validCampaign),
   day: z.iso.date(), territory: z.string().regex(/^[A-Z]{2,3}$/),
   downloads: z.number().int().nonnegative().max(2_000_000_000).nullable(),
   sales: z.string().regex(/^-?\d{1,12}(\.\d{1,6})?$/).nullable(),
@@ -39,7 +41,7 @@ export function parseStoreCampaignCsv(csv: string) {
   if (appleExport) {
     const totals = new Map<string, z.infer<typeof rowSchema>>()
     for (const row of rows) {
-      if (row[downloadType]?.toLowerCase() !== 'first-time download' || !campaignPattern.test(row[fields.campaign])) continue
+      if (row[downloadType]?.toLowerCase() !== 'first-time download' || !validCampaign(row[fields.campaign])) continue
       const key = [row[fields.day], row[fields.campaign], row[fields.territory]].join(':')
       const count = /^\d+$/.test(row[countColumn]) ? Number(row[countColumn]) : NaN
       const parsed = rowSchema.safeParse({ day: row[fields.day], campaign: row[fields.campaign], territory: row[fields.territory], downloads: (totals.get(key)?.downloads ?? 0) + count, sales: null, currency: null })
@@ -54,7 +56,7 @@ export function parseStoreCampaignCsv(csv: string) {
     const downloads = value('downloads')
     const parsed = rowSchema.safeParse({ day: value('day'), campaign: value('campaign'), territory: value('territory')?.toUpperCase() || 'ALL',
       downloads: downloads == null ? null : /^\d+$/.test(downloads) ? Number(downloads) : NaN, sales: value('sales'), currency: value('currency')?.toUpperCase() || null })
-    if (!parsed.success) throw new ApiError(400, `Invalid campaign data on row ${index+2}. Use ISO dates, our c- or t- campaign token, and plain numeric amounts.`)
+    if (!parsed.success) throw new ApiError(400, `Invalid campaign data on row ${index+2}. Use ISO dates, a Mogging App Store campaign token, and plain numeric amounts.`)
     return parsed.data
   })
 }
@@ -66,14 +68,14 @@ export async function importStoreCampaignCsv(csv: string) {
     [creatorStoreCampaignToken(link.id), link.id] as const,
     [creatorStoreCampaignToken(link.id, true), link.id] as const,
   ]))
-  for (const row of rows) if (!byCampaign.has(row.campaign)) throw new ApiError(400, `Unknown creator campaign ${row.campaign}`)
+  for (const row of rows) if (!aggregateCampaigns.has(row.campaign) && !byCampaign.has(row.campaign)) throw new ApiError(400, `Unknown creator campaign ${row.campaign}`)
   const sourceHash = createHash('sha256').update(csv).digest('hex')
   const keys = new Set<string>()
   const values = rows.map(row => {
     const currency = row.currency || 'UNK', key = `${row.campaign}:${row.day}:${row.territory}:${currency}`
     if (keys.has(key)) throw new ApiError(400, 'Duplicate campaign/date/territory/currency rows in this export')
     keys.add(key)
-    return { ...row, currency, trackingLinkId: byCampaign.get(row.campaign)!, sourceHash, importedAt: new Date() }
+    return { ...row, currency, trackingLinkId: byCampaign.get(row.campaign) ?? null, sourceHash, importedAt: new Date() }
   })
   await db.transaction(async tx => {
     for (let offset = 0; offset < values.length; offset += 200) {

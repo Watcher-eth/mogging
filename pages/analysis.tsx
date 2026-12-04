@@ -1,4 +1,6 @@
 import { useAndroidDevice } from '@/components/landing/android-download'
+import { AppleMark } from '@/components/landing/evaluation-choices'
+import { analysisEntryStoreUrl, appStoreCampaigns } from '@/lib/homepage-routing'
 import { creatorLinkPlatform } from '@/lib/creator/link-routing'
 import { countryFromTimeZone, skipEthnicity } from '@/components/analysis/population-distribution'
 import type { BasicReport as BasicReportData } from '@/lib/analysis-v2/basic-preview'
@@ -238,6 +240,7 @@ type AnalysisEntryProps = {
   country: string | null
   startWithPhoto: boolean
   phoneEntry: boolean
+  storeEntry: 'browser' | 'tiktok' | null
   captureMode: CaptureMode
   directCreatorEntry: boolean
   creatorEntry: CreatorEntry | null
@@ -273,6 +276,7 @@ export const getServerSideProps: GetServerSideProps<AnalysisEntryProps> = async 
     assignedOnboarding,
     country: getRequestLocation(req).country,
     phoneEntry,
+    storeEntry: eligible && phoneEntry && device_platform === 'ios' ? (browser_family === 'tiktok' ? 'tiktok' : 'browser') : null,
     captureMode: browser_family !== 'tiktok' ? 'camera_first' : device_platform === 'android' ? 'library_only' : 'library_first',
     directCreatorEntry,
     creatorEntry: attribution ? {
@@ -292,7 +296,7 @@ export default function AnalysisPage(props: AnalysisEntryProps) {
   return <AnalysisFlow key={props.directCreatorEntry ? props.creatorEntry?.clickId ?? 'creator-entry' : 'analysis'} {...props} />
 }
 
-function AnalysisFlow({ startWithPhoto, phoneEntry, captureMode, directCreatorEntry, creatorEntry, previewDevice, walkthrough, sampleReport, assignedOnboarding, country: requestCountry }: AnalysisEntryProps) {
+function AnalysisFlow({ startWithPhoto, phoneEntry, storeEntry, captureMode, directCreatorEntry, creatorEntry, previewDevice, walkthrough, sampleReport, assignedOnboarding, country: requestCountry }: AnalysisEntryProps) {
   const router = useRouter()
   const creatorClickId = creatorEntry?.clickId
   const creatorEntryTracked = useRef<string | null>(null)
@@ -312,6 +316,16 @@ function AnalysisFlow({ startWithPhoto, phoneEntry, captureMode, directCreatorEn
         })
         void flushWebAnalytics()
       }}>Get the iPhone app</a>
+  ) : null
+  const analysisAppLink = storeEntry && !walkthrough && !creatorEntry ? (
+    <Button asChild variant="outline" className="min-h-11 w-full rounded-full">
+      <a href={analysisEntryStoreUrl(storeEntry === 'tiktok')} onClick={() => {
+        trackWebEvent(storeEntry === 'tiktok' ? 'landing_cta_clicked' : 'app_store_redirected', {
+          path: '/analysis', surface: 'web_analysis', destination: 'app_store', placement: 'analysis_welcome', campaign_id: appStoreCampaigns.analysisEntry,
+        })
+        void flushWebAnalytics()
+      }}><AppleMark />Open App Store</a>
+    </Button>
   ) : null
   const phoneLayout = usePhoneLayout(phoneEntry)
   const previewMobile = previewDevice === 'mobile'
@@ -1445,7 +1459,7 @@ function AnalysisFlow({ startWithPhoto, phoneEntry, captureMode, directCreatorEn
         ) : <AnimatePresence initial={mobileScan} mode={step === 'story' ? 'wait' : 'popLayout'}>
           {step === 'intro' && mobileScan ? (
             <ScreenMotion key="intro" managedMotion>
-              <MobileScanWelcome appLink={creatorAppLink} onBegin={beginMobileOnboarding} starting={beginRequested} onSignIn={() => {
+              <MobileScanWelcome appLink={creatorAppLink ?? analysisAppLink} onBegin={beginMobileOnboarding} starting={beginRequested} onSignIn={() => {
                 setLoginCallback(router.asPath)
                 setLoginOpen(true)
               }} />

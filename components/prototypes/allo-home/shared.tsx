@@ -55,11 +55,10 @@ const notIOS = () => false
 function EvaluationAction({ className = styles.chapterAction, webLabel = 'Start your analysis', track, storeHref = appStoreUrl }: { className?: string; webLabel?: string; storeHref?: string; track?: (destination: 'app_store' | 'web_analysis') => void }) {
   const phone = usePhoneLayout(false)
   const ios = useSyncExternalStore(subscribeToIOS, isIOS, notIOS)
-  const { t } = useTranslation()
 
   return <Button asChild className={`${className} min-h-12 rounded-full motion-reduce:transform-none`}>
     {phone && ios
-      ? <a href={storeHref} onClick={() => track?.('app_store')}><AppleMark />{t('landing.download')}</a>
+      ? <a href={storeHref} onClick={() => track?.('app_store')}><AppleMark />Open App Store</a>
       : <Link href="/analysis?start=1" prefetch={false} onClick={() => track?.('web_analysis')}><ScanFace aria-hidden="true" />{webLabel}</Link>}
   </Button>
 }
@@ -68,13 +67,14 @@ function HomepageChoices({ placement, trackDestination, storeHref = appStoreUrl 
   const { t } = useTranslation()
   const phone = usePhoneLayout(false)
   const android = useAndroidDevice()
+  const ios = useSyncExternalStore(subscribeToIOS, isIOS, notIOS)
   const beam = placement === 'footer' && !phone
   const pill = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-3 py-2 text-center text-xs font-semibold sm:px-5 sm:text-sm'
   const primary = 'bg-zinc-950 text-white hover:bg-zinc-800'
   const secondary = 'border border-zinc-300 bg-white text-zinc-950 hover:bg-zinc-100'
   const download = !android ? <a href={storeHref} onClick={() => trackDestination?.('app_store', placement)}
         className={`${pill} ${phone ? primary : secondary} relative`}>
-          <AppleMark />{t('landing.download')}
+          <AppleMark />{ios ? 'Open App Store' : t('landing.download')}
           {beam && <BorderBeam size={42} duration={5} colorFrom="#737373" colorTo="#e5e5e5" className="motion-reduce:hidden" />}
         </a>
       : null

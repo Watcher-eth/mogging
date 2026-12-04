@@ -1,5 +1,5 @@
 import type { ParsedUrlQuery } from 'node:querystring'
-import { installCampaignUrl } from '@/lib/homepage-routing'
+import { appStoreCampaigns, installCampaignUrl, tagAppStoreUrl } from '@/lib/homepage-routing'
 import { appStoreUrl } from '@/lib/seo'
 import { webRequestContext } from '@/lib/analytics/web-context'
 
@@ -34,9 +34,9 @@ export function creatorLinkRedirect(
   if (stayOnPage || query.fallback || query.login || query.next) return null
   if (device === 'ios') {
     const storeUrl = installCampaignUrl(creatorStoreUrl || appStoreUrl, '1') ?? appStoreUrl
-    const destination = new URL(installCampaignUrl(storeUrl, query.install) ?? storeUrl)
-    if (campaign) destination.searchParams.set('ct', campaign)
-    return destination.href
+    const destination = installCampaignUrl(storeUrl, query.install) ?? storeUrl
+    const token = query.install === 'face-analysis' ? appStoreCampaigns.creatorFaceAnalysis : campaign
+    return token ? tagAppStoreUrl(destination, token) : destination
   }
   if (device === 'android') webUrl.searchParams.set('entry', 'scan')
   return webUrl.pathname + webUrl.search

@@ -1,3 +1,4 @@
+import { appStoreCampaigns } from '@/lib/homepage-routing'
 import { expect, test } from 'bun:test'
 import { parseStoreCampaignCsv } from './store-campaigns'
 const campaign = `c-${'a'.repeat(24)}`
@@ -27,4 +28,10 @@ test('malformed numeric values, unknown campaign formats and missing currency fa
   for (const row of [`2026-10-21,${campaign},US,=1+1,9.99,USD`, `2026-10-21,other,US,5,9.99,USD`, `2026-10-21,${campaign},US,5,9.99,`]) {
     expect(() => parseStoreCampaignCsv(`date,campaign,territory,downloads,sales,currency\n${row}`)).toThrow('Invalid campaign data')
   }
+})
+
+test('App Downloads Detailed imports shared campaign downloads', () => {
+  const rows = parseStoreCampaignCsv(`Date	Download Type	Campaign	Territory	Counts
+2026-12-04	First-time download	${appStoreCampaigns.creatorFaceAnalysis}	US	5`)
+  expect(rows).toMatchObject([{ campaign: appStoreCampaigns.creatorFaceAnalysis, downloads: 5 }])
 })

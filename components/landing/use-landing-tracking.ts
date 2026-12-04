@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { setLandingAnalytics, trackWebEvent, flushWebAnalytics } from '@/lib/analytics/client'
 import { landingProperties, type LandingAssignment } from '@/lib/analytics/landing'
 
-export function useLandingTracking(assignment: LandingAssignment | null, preview: boolean) {
+export function useLandingTracking(assignment: LandingAssignment | null, preview: boolean, storeCampaign?: string | null) {
   const sections = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (preview) return
@@ -31,7 +31,7 @@ export function useLandingTracking(assignment: LandingAssignment | null, preview
   }, [assignment, preview])
   function trackDestination(destination: 'app_store' | 'web_analysis', placement: string) {
     if (preview) return
-    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination, placement }
+    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination, placement, campaign_id: destination === 'app_store' ? storeCampaign : undefined }
     trackWebEvent('landing_cta_clicked', properties)
     if (destination === 'app_store') trackWebEvent('app_store_redirected', properties)
     void flushWebAnalytics()

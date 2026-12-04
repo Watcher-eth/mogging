@@ -23,7 +23,7 @@ export function AppStoreHandoff({ assignment, autoRedirect = true, destination =
     if (leavingForWeb.current) return
     const automatic = placement !== 'iphone_handoff'
     setLandingAnalytics(assignment)
-    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination: target === 'store' ? 'app_store' : 'web_analysis', placement }
+    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination: target === 'store' ? 'app_store' : 'web_analysis', placement, campaign_id: target === 'store' ? new URL(storeHref).searchParams.get('ct') : undefined }
     trackWebEvent('destination_selected', properties)
     if (!automatic) trackWebEvent('landing_cta_clicked', properties)
     if (target === 'store') {

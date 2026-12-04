@@ -1,4 +1,8 @@
-import { appStoreUrl } from '@/lib/seo'
+import { appStoreUrl, siteUrl } from '@/lib/seo'
+import { TikTokBrowserHandoff } from '@/components/landing/tiktok-browser-handoff'
+import { webRequestContext } from '@/lib/analytics/web-context'
+import { recordServerEvent } from '@/lib/analytics/events'
+import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
 import { AppStoreHandoff } from '@/components/landing/app-store-handoff'
 import { Showcase } from '@/components/prototypes/allo-home/showcase'
 import { PortraitHero } from '@/components/landing/portrait-hero'
@@ -25,7 +29,7 @@ import { AnalysisStory } from "@/components/landing/analysis-story";
 import { EvaluationStats } from "@/components/landing/evaluation-stats";
 import { SeoHead } from "@/components/app/seo-head";
 import { FooterLinks, PublicFooter } from "@/components/app/public-footer";
-import { installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from '@/lib/homepage-routing';
+import { homepageHandoffCampaign, homepageTikTokHandoff, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath, tagAppStoreUrl } from '@/lib/homepage-routing';
 import { isPhoneUserAgent } from '@/lib/analysis/phone-layout';
 import { usePhoneLayout } from '@/hooks/use-phone-layout';
 import footerStyles from '@/components/landing/landing-footer.module.css';
@@ -44,14 +48,20 @@ import {
 const DesktopMemberPreview = dynamic(() => import('@/components/landing/desktop-member-preview').then(module => module.DesktopMemberPreview))
 const LegacyHomepage = dynamic(() => import("@/components/landing/legacy-homepage"));
 
-type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; webEntry: string };
+type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; tiktokHandoffHref: string | null; webEntry: string };
 
 export default function HomePage(props: Props) {
+  if (props.tiktokHandoffHref) {
+    return <div className="min-h-dvh bg-white"><LandingSeo /><TikTokBrowserHandoff href={props.tiktokHandoffHref} webHref={props.webEntry} onCopy={() => {
+      trackWebEvent('attribution_diagnostic', { path: '/', surface: 'landing', action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
+      void flushWebAnalytics()
+    }} /></div>
+  }
   if (props.storeHandoff && props.assignment) {
     return <AppStoreHandoff assignment={props.assignment} storeHref={iphoneHomepageStoreUrl(appStoreUrl, props.assignment.arm)} webHref={props.webEntry} />;
   }
   if (!props.preview || !props.assignment) {
-    return <PublicHomepage assignment={props.assignment} preview={props.preview} />;
+    return <PublicHomepage assignment={props.assignment} preview={props.preview} ios={props.ios} />;
   }
   return <>
     {props.assignment?.arm === landingArms[0]
@@ -61,11 +71,12 @@ export default function HomePage(props: Props) {
   </>;
 }
 
-function PublicHomepage({ assignment, preview }: Pick<Props, 'assignment' | 'preview'>) {
-  const { sections, trackDestination } = useLandingTracking(assignment, preview);
+function PublicHomepage({ assignment, preview, ios }: Pick<Props, 'assignment' | 'preview' | 'ios'>) {
+  const storeHref = ios ? iphoneHomepageStoreUrl(appStoreUrl, assignment?.arm) : appStoreUrl;
+  const { sections, trackDestination } = useLandingTracking(assignment, preview, new URL(storeHref).searchParams.get('ct'));
   return <LazyMotion features={domAnimation}>
     <LandingSeo />
-    <Showcase sections={sections} trackDestination={trackDestination} storeHref={iphoneHomepageStoreUrl(appStoreUrl, assignment?.arm)} />
+    <Showcase sections={sections} trackDestination={trackDestination} storeHref={storeHref} />
   </LazyMotion>;
 }
 
@@ -300,6 +311,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   res,
   query,
   locale,
+  resolvedUrl,
 }) => {
   const requestedPreview = query.landing_preview;
   const previewMatch = process.env.NODE_ENV !== "production" && typeof requestedPreview === "string"
@@ -335,9 +347,26 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
 
   const acquire = !session?.user?.id && !automated && !previewArm && !query.checkout && !query.login && !query.next;
   if (acquire && android) return { redirect: { destination: webEntry, permanent: false } };
-  if (acquire && /iPhone|iPod/i.test(userAgent)) {
+  if (acquire && ios) {
+    const measure = !userAgent.includes('Mogging-QA');
     const installUrl = installCampaignUrl(appStoreUrl, query.install);
-    if (installUrl) return { redirect: { destination: installUrl, permanent: false } };
+    const campaign = homepageHandoffCampaign(query.store_entry);
+    if (webRequestContext(userAgent).browser_family === 'tiktok') {
+      const tiktokHandoffHref = homepageTikTokHandoff(resolvedUrl);
+      const entry = new URL(tiktokHandoffHref, siteUrl).searchParams.get('store_entry');
+      const placement = entry === 'analysis' ? 'analysis_tiktok' : 'homepage_tiktok';
+      const campaignId = homepageHandoffCampaign(entry ?? undefined);
+      if (measure) await recordServerEvent({ eventName: 'attribution_diagnostic', source: 'website_tiktok_handoff',
+        properties: { path: '/', device_platform: 'ios', browser_family: 'tiktok', action: 'tiktok_instructions_served', placement, campaign_id: campaignId } });
+      return { props: { assignment: null, preview: false, phoneEntry, ios, android, storeHandoff: false, tiktokHandoffHref, webEntry } };
+    }
+    if (installUrl && (campaign || /iPhone|iPod/i.test(userAgent))) {
+      if (campaign && measure) {
+        await recordServerEvent({ eventName: 'app_store_redirected', source: 'website_tiktok_handoff',
+          properties: { path: '/', device_platform: 'ios', destination: 'app_store', placement: query.store_entry === 'analysis' ? 'analysis_tiktok' : 'homepage_tiktok', campaign_id: campaign } });
+      }
+      return { redirect: { destination: campaign ? tagAppStoreUrl(installUrl, campaign) : installUrl, permanent: false } };
+    }
   }
   const enroll = acquire && phoneEntry && /iPhone|iPod/i.test(userAgent)
     && !readLandingCookie(req.headers.cookie ?? '') && req.cookies['mogging.homepage.destination'] !== 'web';
@@ -360,5 +389,5 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     }
   }
   return { props: { assignment, preview: Boolean(previewArm) || automated, phoneEntry, ios, android,
-    storeHandoff: Boolean(enroll && assignment?.arm === iphoneInstallArms[1]), webEntry } };
+    storeHandoff: Boolean(enroll && assignment?.arm === iphoneInstallArms[1]), tiktokHandoffHref: null, webEntry } };
 };

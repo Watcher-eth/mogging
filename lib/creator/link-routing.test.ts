@@ -1,3 +1,4 @@
+import { appStoreCampaigns } from '@/lib/homepage-routing'
 import { expect, test } from 'bun:test'
 import { buildCreatorDeepLink, creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken } from './link-routing'
 
@@ -21,7 +22,7 @@ test('creator acquisition uses the tagged App Store URL on iOS and keeps web ent
   const web = () => new URL('https://www.mogging.com/analysis?utm_source=tiktok&creator_entry=direct')
   expect(creatorLinkRedirect('ios', {}, false, web(), store)).toBe(store)
   const custom = new URL(creatorLinkRedirect('ios', { install: 'face-analysis' }, false, web(), store)!)
-  expect(custom.searchParams.get('ct')).toBe('c-test')
+  expect(custom.searchParams.get('ct')).toBe(appStoreCampaigns.creatorFaceAnalysis)
   expect(custom.searchParams.get('pt')).toBe('127053121')
   expect(custom.searchParams.get('ppid')).toBe('a107f85a-974a-4d0e-9fff-ed5b8c63f755')
   expect(creatorLinkRedirect('ios', {}, false, web(), null)).toMatch(/^https:\/\/apps\.apple\.com\/.*\/id6771414050$/)
@@ -34,8 +35,10 @@ test('creator acquisition uses the tagged App Store URL on iOS and keeps web ent
   const campaign = creatorStoreCampaignToken('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true)
   const forwarded = new URL(creatorLinkRedirect('ios', Object.fromEntries(signed.searchParams), false, web(), store, campaign)!)
   expect(signed.searchParams.get('attribution_token')).toBe('click.signature')
-  expect(forwarded.searchParams.get('ct')).toBe(campaign)
+  expect(forwarded.searchParams.get('ct')).toBe(appStoreCampaigns.creatorFaceAnalysis)
+  expect(new URL(creatorLinkRedirect('ios', {}, false, web(), store, campaign)!).searchParams.get('ct')).toBe(campaign)
   expect(forwarded.searchParams.get('pt')).toBe('127053121')
   expect(forwarded.searchParams.get('ppid')).toBe(custom.searchParams.get('ppid'))
   expect(forwarded.searchParams.has('attribution_token')).toBe(false)
+  expect(new URL(creatorLinkRedirect('ios', { install: 'face-analysis', placement: 'video' }, false, web(), store.replace('c-test', 'c-another'))!).href).toBe(forwarded.href)
 })

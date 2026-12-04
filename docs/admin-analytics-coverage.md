@@ -314,3 +314,12 @@ For script matching, set server-only `SPARROW_CREATIVE_MAP` JSON keyed by `platf
 Open Analytics → Creator attribution → Attribution to see TikTok instructions served on iOS, signed links recovered in an external iOS browser, and App Store redirects. The website cannot see TikTok’s menu taps. If TikTok reopens the original URL without the signed query, the visit still routes normally and the dashboard leaves it unmatched. The Copy link button carries the signed query across browsers.
 
 Use the App Store campaign import in Creator Program Settings with the decompressed **App Downloads Detailed** TSV. TikTok handoffs use a per-creator `t-` campaign. The importer keeps only first-time downloads for creator campaigns and sums the export rows by campaign, date and territory. Import the newest complete export for each day. An absent or suppressed Apple count stays blank. Apple counts downloads by download date. Verified linked starts count paid App Store subscription receipts with a creator claim and appear on the original visit date.
+
+
+### iPhone Store entry campaigns
+
+Use `/r/<creator>?install=face-analysis&placement=bio` for the first Face Analysis creator batch. Set placement to the actual surface (bio, story, qr, caption, or video). Participating links use the same Apple campaign, `mog-face-creator`, and Face Analysis custom product page. Creator credit and placement stay attached to the original Mogging click. Other creator links keep their existing routing and campaign tokens.
+
+The iPhone homepage, TikTok homepage instructions, and scan welcome use distinct Apple tags. The App Store entry campaigns panel in Creator Attribution shows Mogging Store attempts and first-time downloads from the App Downloads Detailed import. Shared Apple campaign rows have no individual creator ID. Privacy-suppressed counts stay blank.
+
+Keep 1.60 metadata steady for December 4–10, 2026. After data settles, review search impressions, taps, and first-time downloads in the US, UK and Canada. If impressions stay low, review coverage of face scan, face analysis, face rating and looksmax. If impressions recover while downloads lag, test a Report / Potential opener followed by the Protocol screenshot in the existing visual style.

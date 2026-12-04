@@ -1,17 +1,19 @@
 import Head from 'next/head'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
 import { recordServerEvent } from '@/lib/analytics/events'
 import { SkeletonAvatar } from '@/components/ui/skeleton-avatar'
 import type { GetServerSideProps, NextApiRequest, NextApiResponse } from 'next'
-import { ArrowRight, Check, Copy, Ellipsis, Sparkles } from '@/components/ui/mogging-glyphs'
+import { ArrowRight, Check, Copy, Sparkles } from '@/components/ui/mogging-glyphs'
 import { Button } from '@/components/ui/button'
 import { MoggingWordmark } from '@/components/brand/mogging-wordmark'
 import { getOrSetAnonymousActorId } from '@/lib/auth/anonymous'
 import { createCreatorAttributionClick, setCreatorAttributionCookie } from '@/lib/creator/attribution'
+import { TikTokBrowserHandoff } from '@/components/landing/tiktok-browser-handoff'
 import { EvaluationChoices } from '@/components/landing/evaluation-choices'
 import { creatorBrowserHandoffUrl, creatorLinkPlatform, creatorLinkRedirect, creatorStoreCampaignToken, isTikTokCreatorBrowser } from '@/lib/creator/link-routing'
 import { appStoreUrl, siteUrl } from '@/lib/seo'
@@ -38,6 +40,7 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   const [copyError, setCopyError] = useState(false)
   const { status } = useSession()
+  const router = useRouter()
   const [accountSaved, setAccountSaved] = useState(false)
   useEffect(() => {
     if (status !== 'authenticated') return
@@ -47,32 +50,14 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
     return () => { active = false }
   }, [status, props.clickId])
   const eventContext = { creator_tracking_link_id: props.trackingLinkId, creator_click_id: props.clickId, surface: 'creator_landing' }
-  useEffect(() => {
-    if (!props.browserHandoffToken) return
-    try {
-      // TikTok may reopen either the original URL or the current URL in the system browser.
-      window.history.replaceState(window.history.state, '', creatorBrowserHandoffUrl(window.location.href, props.browserHandoffToken))
-    } catch {}
-  }, [props.browserHandoffToken])
-  async function copyBrowserLink() {
-    if (!props.browserHandoffToken) return
-    try {
-      await navigator.clipboard.writeText(creatorBrowserHandoffUrl(window.location.href, props.browserHandoffToken))
-      setCopied('link')
-      setCopyError(false)
-      trackWebEvent('attribution_diagnostic', { ...eventContext, action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
-      void flushWebAnalytics()
-    } catch {
-      setCopyError(true)
-    }
-  }
   useEffect(() => { trackWebEvent('attribution_diagnostic', { creator_tracking_link_id: props.trackingLinkId, creator_click_id: props.clickId, surface: 'creator_landing', provider: 'mogging', action: 'creator_landing_viewed' }) }, [props.clickId, props.trackingLinkId])
   async function copyAndInstall() {
-    const signed = new URL(props.url)
+    const signed = new URL(router.asPath, props.url)
     signed.searchParams.set('attribution_token', new URL(props.deepLinkUrl).searchParams.get('attribution_token') || '')
     try { await navigator.clipboard.writeText(signed.toString()); setCopied('link') }
     catch { setCopyError(true); return }
-    trackWebEvent('app_store_redirected', { ...eventContext, destination: 'app_store', placement: 'copy_and_install' })
+    trackWebEvent('app_store_redirected', { ...eventContext, destination: 'app_store', placement: 'copy_and_install', campaign_id: props.storeUrl ? new URL(props.storeUrl).searchParams.get('ct') : undefined })
+    void flushWebAnalytics()
     if (props.storeUrl) window.location.assign(props.storeUrl)
   }
   const title = `${props.creator} invited you to Mogging`
@@ -102,19 +87,11 @@ export default function CreatorLinkPage(props: CreatorLinkPageProps) {
       <Image src="/creator-referral-background.png" alt="" fill priority sizes="100vw" className="object-cover opacity-[0.12]" />
       <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_40%,white_100%)]" />
     </div>
-    {props.tiktokBrowser ? (
-      <main className="mx-auto max-w-[420px] px-6 pb-12 pt-16 text-center" aria-labelledby="tiktok-handoff-title">
-        <Image src="/favicon.png" alt="Mogging" width={64} height={64} className="mx-auto rounded-2xl" />
-        <h1 id="tiktok-handoff-title" className="mt-7 text-4xl font-medium tracking-tight">Open in your browser</h1>
-        <p className="mt-4 text-base leading-7 text-[#535861]">
-          Tap the three dots <Ellipsis aria-hidden="true" className="inline size-5 align-text-bottom text-[#181a1d]" /> at the top of TikTok’s browser, then choose <strong className="text-[#181a1d]">Open in browser</strong>.
-        </p>
-        <p className="mt-4 text-sm leading-6 text-[#535861]">
-          If the option is missing, copy the link and paste it into Safari or Chrome.
-        </p>
-        <Button type="button" variant="outline" onClick={() => void copyBrowserLink()} className="mt-5 min-h-11 rounded-full"><Copy />{copied === 'link' ? 'Link copied' : 'Copy link'}</Button>
-        {copyError && <p role="status" className="mt-3 text-sm text-[#535861]">Use Copy link in TikTok’s three-dot menu.</p>}
-      </main>
+    {props.tiktokBrowser && props.browserHandoffToken ? (
+      <TikTokBrowserHandoff href={creatorBrowserHandoffUrl(new URL(router.asPath, props.url).href, props.browserHandoffToken)} onCopy={() => {
+        trackWebEvent('attribution_diagnostic', { ...eventContext, action: 'tiktok_handoff_copied', browser_family: 'tiktok' })
+        void flushWebAnalytics()
+      }} />
     ) : <>
     <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 sm:px-10 sm:py-8">
       <Link href="/" aria-label="Mogging home" className="flex items-center gap-2.5 text-xl"><Image src="/favicon.png" alt="" width={36} height={36} className="rounded-[10px]" /><MoggingWordmark /></Link>
@@ -196,23 +173,25 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
 
   if (!attribution.isBot) webUrl.searchParams.set('creator_entry', 'direct')
   const destination = creatorLinkRedirect(device, query, attribution.isBot || tiktokBrowser, webUrl, storeUrl, campaign)
-  if (tiktokBrowser || matchedHandoff) {
-    const storeRedirect = Boolean(destination?.startsWith('https://apps.apple.com/'))
+  const storeRedirect = device === 'ios' && destination ? new URL(destination) : null
+  if (tiktokBrowser || matchedHandoff || (storeRedirect && query.install === 'face-analysis')) {
     await recordServerEvent({
       eventName: storeRedirect ? 'app_store_redirected' : 'attribution_diagnostic',
-      source: 'creator_tiktok_handoff',
+      source: tiktokBrowser || matchedHandoff ? 'creator_tiktok_handoff' : 'creator_store_entry',
       properties: {
-        action: tiktokBrowser ? 'tiktok_instructions_served' : 'tiktok_external_browser',
+        action: tiktokBrowser ? 'tiktok_instructions_served' : matchedHandoff ? 'tiktok_external_browser' : 'creator_store_redirect',
         destination: storeRedirect ? 'app_store' : destination ? 'web_analysis' : undefined,
         device_platform: device,
         creator_click_id: attribution.click.id,
         creator_tracking_link_id: attribution.link.id,
-        campaign_id: storeRedirect ? campaign : undefined,
+        campaign_id: storeRedirect?.searchParams.get('ct'),
+        placement: attribution.click.placement || undefined,
       },
     })
   }
   if (destination) return { redirect: { destination, permanent: false } }
 
+  const iosStoreUrl = device === 'ios' ? creatorLinkRedirect(device, { install: query.install }, false, webUrl, storeUrl, campaign) : null
   return {
     props: {
       clickId: attribution.click.id,
@@ -227,8 +206,8 @@ export const getServerSideProps: GetServerSideProps<CreatorLinkPageProps> = asyn
       imageUrl: `${siteUrl}/api/og/creator-referral?slug=${encodeURIComponent(slug)}`,
       code: slug,
       deepLinkUrl: attribution.deepLinkUrl,
-      storeUrl,
-      iosStoreUrl: attribution.link.iosAppStoreUrl,
+      storeUrl: iosStoreUrl,
+      iosStoreUrl,
       webUrl: webUrl.pathname + webUrl.search,
     },
   }

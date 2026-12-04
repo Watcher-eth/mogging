@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { homepageDestinationCookie, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
+import { analysisEntryStoreUrl, appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, homepageDestinationCookie, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
 
 test('phone entry starts PWA onboarding and preserves sign-in and checkout returns', () => {
   expect(phonePwaEntryPath({})).toBe('/analysis')
@@ -37,4 +37,17 @@ test('mobile acquisition keeps Android campaign attribution on web and tags iPho
   expect(installCampaignUrl('/invalid', '1')).toBeNull()
   expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_a')).searchParams.get('ct')).toBe('mog-iphone-home-control')
   expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_b')).searchParams.get('ct')).toBe('mog-iphone-home-handoff')
+})
+
+test('TikTok handoff retains install intent and marks the original entry point', () => {
+  const home = new URL(homepageTikTokHandoff('/?utm_source=tiktok'), 'https://www.mogging.com')
+  expect(home.pathname).toBe('/')
+  expect(home.searchParams.get('install')).toBe('1')
+  expect(home.searchParams.get('utm_source')).toBe('tiktok')
+  expect(homepageHandoffCampaign(home.searchParams.get('store_entry') ?? undefined)).toBe(appStoreCampaigns.homepageTikTok)
+  const analysis = analysisEntryStoreUrl(true)
+  expect(homepageTikTokHandoff(analysis)).toBe(analysis)
+  const store = new URL(analysisEntryStoreUrl(false))
+  expect(store.searchParams.get('ct')).toBe(appStoreCampaigns.analysisEntry)
+  expect(store.searchParams.has('ppid')).toBe(true)
 })

@@ -43,6 +43,10 @@ export function CreatorAttributionOverview({ data, days }: { data: AnalyticsDash
       <p className="mb-3 text-xs leading-5 text-zinc-500">Matched opens carry the signed link into the external browser. Store redirects count attempts. Apple downloads use download date. Verified starts are linked App Store payments credited to the original visit.</p>
       <Table rows={report.tiktokHandoffs ?? []} columns={['day','tiktok_visits','matched_browser_opens','app_store_redirects','apple_reported_downloads','verified_linked_starts']} />
     </Panel>
+    <Panel title="App Store entry campaigns" description="Selected period · all creator links and website entries">
+      <p className="mb-3 text-xs leading-5 text-zinc-500">Store attempts come from Mogging. First-time downloads appear after the Apple report import. The shared Face Analysis campaign combines traffic across participating creator links.</p>
+      <Table rows={report.storeEntryCampaigns ?? []} columns={['campaign','store_attempts','apple_reported_downloads']} />
+    </Panel>
     <div className="mb-6 flex flex-wrap gap-3">
       <AnalyticsSelect label="Creator" value={selectedCreator} onChange={setCreatorId} options={[{ value: 'all', label: 'All creators' }, ...creators.map(row => ({ value: String(row.creator_id), label: String(row.creator) }))]} />
       <AnalyticsSelect label="Credit model" value={credit} onChange={setCredit} options={[{ value: 'direct', label: 'Direct credit' }, { value: 'first', label: 'First-touch credit' }]} />

@@ -1,14 +1,16 @@
 import { sql } from 'drizzle-orm'
+import { appStoreCampaigns } from '@/lib/homepage-routing'
 import { reportingBucket } from './reporting-bucket'
 import type { MetricRow } from './analytics'
 
 export type CreatorAttributionData = {
   creators: MetricRow[]; summary: MetricRow[]; daily: MetricRow[]; trafficDaily: MetricRow[]; traffic: MetricRow[];
-  accounts: MetricRow[]; milestones: MetricRow[]; coverage: MetricRow[]; tiktokHandoffs?: MetricRow[]
+  accounts: MetricRow[]; milestones: MetricRow[]; coverage: MetricRow[]; tiktokHandoffs?: MetricRow[]; storeEntryCampaigns?: MetricRow[]
 }
 
 // Uses the parent query's internal identity exclusions and production billing history.
 export function creatorAttributionCTEs(start: string, end: string, days: number) {
+  const campaigns = sql.join(Object.values(appStoreCampaigns).map(campaign => sql`${campaign}`), sql`,`)
   return sql`creator_links as materialized (
     select l.id, a.creator_profile_id as creator_id, p.display_name as creator,
       a.platform, a.handle from creator_tracking_links l
@@ -99,21 +101,38 @@ export function creatorAttributionCTEs(start: string, end: string, days: number)
         count(distinct t.id) filter(where t.apple_redirect)::int as app_store_redirects,
         count(distinct s.subscription_id)::int as verified_linked_starts
       from tiktok_touches t left join tiktok_starts s on s.id=t.id group by t.day
-    ), tiktok_reported_territory as (
+    ), store_reported_territory as (
       select campaign,day,territory,max(downloads) as downloads
-      from creator_store_campaign_metrics where campaign like 't-%'
+      from creator_store_campaign_metrics where (campaign like 't-%' or campaign in (${campaigns}))
         and day >= to_char(${start}::timestamp at time zone 'UTC' at time zone 'America/Los_Angeles','YYYY-MM-DD')
         and day <= to_char((${end}::timestamp - interval '1 microsecond') at time zone 'UTC' at time zone 'America/Los_Angeles','YYYY-MM-DD')
       group by 1,2,3
-    ), tiktok_reported_campaign as (
+    ), store_reported_campaign as (
       select day,campaign,case when bool_or(territory='ALL') then max(downloads) filter(where territory='ALL') else sum(downloads) end as downloads
-      from tiktok_reported_territory group by 1,2
+      from store_reported_territory group by 1,2
     ), tiktok_reported as (
-      select day,sum(downloads)::int as apple_reported_downloads from tiktok_reported_campaign group by 1
+      select day,sum(downloads)::int as apple_reported_downloads from store_reported_campaign where campaign like 't-%' group by 1
     ), tiktok_handoff_report as (
     select day,site.tiktok_visits,site.matched_browser_opens,site.app_store_redirects,
       reported.apple_reported_downloads,site.verified_linked_starts
     from tiktok_site site full join tiktok_reported reported using(day) order by day desc
+  ), store_entry_attempts as (
+    select a.properties->>'campaign_id' as campaign,
+      count(distinct coalesce(a.properties->>'creator_click_id',a.session_id,a.anonymous_id,a.event_id))::int as store_attempts
+    from analytics_events a left join creator_attribution_clicks c on c.id=a.properties->>'creator_click_id'
+    where a.environment='production' and a.event_name='app_store_redirected'
+      and a.occurred_at >= ${start}::timestamp and a.occurred_at < ${end}::timestamp
+      and a.properties->>'campaign_id' in (${campaigns})
+      and coalesce(c.user_agent,'') !~* 'Mogging-QA'
+      and not exists(select 1 from internal_identities i where i.anonymous_id=coalesce(c.anonymous_actor_id,a.anonymous_id))
+      and not exists(select 1 from internal_accounts i where i.id=a.account_id)
+    group by 1
+  ), store_entry_downloads as (
+    select campaign,sum(downloads)::int as apple_reported_downloads
+    from store_reported_campaign where campaign in (${campaigns}) group by 1
+  ), store_entry_report as (
+    select campaign,a.store_attempts,d.apple_reported_downloads
+    from store_entry_attempts a full join store_entry_downloads d using(campaign) order by campaign
   ), creator_attribution as (
     select json_build_object(
       'creators',coalesce((select json_agg(c) from (select distinct creator_id,creator from creator_links order by creator) c),'[]'::json),
@@ -123,6 +142,7 @@ export function creatorAttributionCTEs(start: string, end: string, days: number)
       'trafficDaily',coalesce((select json_agg(r) from creator_traffic_daily r),'[]'::json),
       'traffic',coalesce((select json_agg(r) from creator_traffic r),'[]'::json),
       'milestones',coalesce((select json_agg(r) from creator_milestones r),'[]'::json),
+      'storeEntryCampaigns',coalesce((select json_agg(r) from store_entry_report r),'[]'::json),
       'tiktokHandoffs',coalesce((select json_agg(r) from tiktok_handoff_report r),'[]'::json),
       'coverage',coalesce((select json_agg(r) from creator_coverage r),'[]'::json)
     ) as report
