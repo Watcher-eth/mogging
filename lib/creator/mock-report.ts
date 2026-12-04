@@ -465,9 +465,10 @@ export type ReportRegion = { compact?: boolean; mobileHero?: boolean; showVisual
 // scroll/parallax and delivery scaling. The editor never guesses card positions.
 export function mockReportRegions(ctx: CanvasRenderingContext2D, category: ReportCategory, mobileHero = false, heroHeight = mockReportHeroHeight): ReportRegion[] {
   const compactHero = mobileHero && heroHeight < mockReportHeroHeight
+  const scoreInset = mobileHero ? 18 : 24
   const regions: ReportRegion[] = [
     { id: 'hero', label: 'Face scan', x: 0, y: 0, width: 390, height: heroHeight },
-    { id: 'scores', label: 'Overall & potential scores', x: mobileHero ? 18 : 24, y: heroHeight - (compactHero ? 17 : mobileHero ? 42 : 80), width: mobileHero ? 354 : 300, height: mobileHero ? 70 : 110, mobileHero },
+    { id: 'scores', label: 'Overall & potential scores', x: scoreInset, y: heroHeight - (compactHero ? 17 : mobileHero ? 42 : 80), width: mockReportSize.width - 2 * scoreInset, height: mobileHero ? 70 : 110, mobileHero },
   ]
   let top = heroHeight + (compactHero ? 56 : mobileHero ? 26 : 36)
   if (category.id !== 'overall' && !mobileHero) {

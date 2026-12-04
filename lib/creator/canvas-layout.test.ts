@@ -2,7 +2,7 @@ import { videoTickerMotion, videoBrandFrame, videoBrandSafeArea } from './video-
 import { expect, test } from 'bun:test'
 import { videoSize, featureStageLayout } from './video-layout'
 import { createCanvasPainter, type CanvasEffect, type CanvasElement, type CanvasNode } from './canvas-layout'
-import { drawMockReport, drawReportComponent, mockReportRegions } from './mock-report'
+import { drawMockReport, drawReportComponent, mockReportRegions, mockReportSize } from './mock-report'
 import { reportCategories } from './mock-report-data'
 import { compileAnalysisVideo, createMotionTrack, type VideoScene } from './video-composition'
 import { createVideoPainter } from './video-renderer'
@@ -63,6 +63,22 @@ function context() {
   }, set: (_, key, value) => { if (key === 'globalAlpha') state.globalAlpha = value; return true } }) as CanvasRenderingContext2D
   return { ctx, glyphs }
 }
+
+test('overall and potential scores use mirrored report insets', () => {
+  const { ctx, glyphs } = context()
+  const category = reportCategories.find(item => item.id === 'overall')!
+  const slide = { currentScore: '7.2', potentialScore: '8.5', mockReport: { category, scroll: 0 } } as ContentSlide
+  drawMockReport(ctx, slide, null, null, mockReportSize.width, mockReportSize.height, 0)
+
+  const current = glyphs.find(glyph => glyph.text === 'MOGGING SCORE')!
+  const potential = glyphs.find(glyph => glyph.text === 'POTENTIAL')!
+  const scales = glyphs.filter(glyph => glyph.text === '/ 10')
+  const lastDigit = glyphs.find(glyph => glyph.text === '5' && glyph.y > potential.y && glyph.y < scales[1].y)!
+  expect(current.x + potential.x).toBe(mockReportSize.width)
+  expect(current.y).toBe(potential.y)
+  expect(scales.map(glyph => glyph.x)).toEqual([current.x, potential.x])
+  expect(lastDigit.x + ctx.measureText('5').width).toBe(potential.x)
+})
 
 test('the report portrait fade remains opaque when the hero is dimmed for a lifted tile', () => {
   const native = context(), opacity = new Map<string, number>()
