@@ -10,6 +10,7 @@ export const scanPortraitFrame = { x: (390 - width) / 2, y: 226, width, height: 
 export const scanDuration = 2500
 export const secondScanPass = 1320
 export const reportEntranceDuration = 2250
+export const reportPreviewScroll = { start: reportEntranceDuration + 1250, duration: 920, distance: 184 }
 const portraitTravel = 650
 const portraitFinish = 820
 const scoreStart = 625

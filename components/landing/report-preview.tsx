@@ -18,7 +18,8 @@ import { drawFaceTreatment } from '@/lib/creator/face-treatment'
 import { metricFaceOverlay } from '@/lib/creator/face-metric-guides'
 import { reportPortraitProjection } from '@/lib/creator/report-portrait'
 import { projectImagePoint } from '@/lib/creator/mobile-overlay-engine/layout'
-import { createReportEntrance, reportControlEntry, reportEntranceDuration } from './scan-report-motion'
+import { createReportEntrance, reportControlEntry, reportEntranceDuration, reportPreviewScroll } from './scan-report-motion'
+import { smoothMotion } from '@/lib/creator/report-motion'
 
 const images: GeneratorImage[] = [{ id: 'example-portrait', name: 'Example portrait', dataUrl: previewPortrait.src, width: previewPortrait.width, height: previewPortrait.height,
   landmarks: { ...previewLandmarks, source: 'apple-vision' }, status: 'ready' }]
@@ -95,9 +96,10 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
     const entrance = intro ? createReportEntrance(prepared.image, overlay.portraitCrop, regions, mockReportSize, mockReportHeroHeight) : null
     const summary = menu.current?.querySelector('summary')
     let lastContrast = -Infinity
-    let frame = 0, previous = performance.now(), cycle = Math.floor(clock.current / sampleReportTour(clock.current, regions, maximum).duration)
+    let frame = 0, holdTimer: number | undefined, previous = performance.now(), cycle = Math.floor(clock.current / sampleReportTour(clock.current, regions, maximum).duration)
     const draw = (now: number) => {
       cancelAnimationFrame(frame)
+      window.clearTimeout(holdTimer)
       const frameTime = now - previous
       const delta = Math.min(50, frameTime)
       if (active && !document.hidden && !reduced) animationTime.current += intro ? frameTime : delta
@@ -116,9 +118,13 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
       }
       const tour = sampleReportTour(clock.current, regions, maximum)
       if (tour.cycle !== cycle) { entries.current.clear(); cycle = tour.cycle }
-      const position = reduced || !playing ? scroll : tour.scroll
+      const previewScroll = intro && !reduced && autoplay.current
+      const scrollMotion = smoothMotion((elapsed - reportPreviewScroll.start) / reportPreviewScroll.duration)
+      const position = previewScroll ? Math.min(maximum, reportPreviewScroll.distance) * scrollMotion : reduced || !playing ? scroll : tour.scroll
       if (canvas.current) { canvas.current.dataset.reportSection = playing && !reduced ? tour.region.id : 'manual'; canvas.current.dataset.reportScroll = String(Math.round(position)); canvas.current.dataset.running = String(Boolean(playing && active && !reduced)) }
-      if (playing && !reduced && scroller.current) scroller.current.scrollTop = position
+      if ((previewScroll || playing && !reduced) && scroller.current && Math.abs(scroller.current.scrollTop - position) > .5) {
+        scroller.current.scrollTop = position
+      }
       const bounds = intro ? undefined : scroller.current?.getBoundingClientRect()
       const deviceScale = (bounds?.width ?? 390) / 390
       const viewportTop = Math.max(104, -(bounds?.top ?? 0) / deviceScale)
@@ -161,7 +167,7 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
           growthProgress: progress('potential', regions.find(region => region.id === 'potential')!.y),
           featureProgress: progress, actionState: tour.region.id === 'action-plan' ? actionState : undefined,
         })
-      if (canvas.current && (now - lastContrast > 120)) {
+      if (!intro && canvas.current && (now - lastContrast > 120)) {
         if (summary) (summary as HTMLElement).dataset.ink = reportGlassInk(canvas.current, { x: 18, y: 61, width: (summary as HTMLElement).offsetWidth, height: 38 })
         if (close.current) close.current.dataset.ink = reportGlassInk(canvas.current, { x: 344, y: 61, width: 38, height: 38 })
         lastContrast = now
@@ -183,11 +189,16 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
           floating.restore()
         }
       }
-      if ((playing || entering || enteringReport || ownership.current) && active && !document.hidden && !reduced) frame = requestAnimationFrame(draw)
+      if (!active || document.hidden || reduced) return
+      if (previewScroll && !enteringReport && elapsed < reportPreviewScroll.start) {
+        holdTimer = window.setTimeout(() => draw(performance.now()), reportPreviewScroll.start - elapsed)
+      } else if (playing || entering || enteringReport || ownership.current || previewScroll && scrollMotion < 1) {
+        frame = requestAnimationFrame(draw)
+      }
     }
     const visibility = () => { previous = performance.now(); draw(previous) }
     draw(previous); onReady?.(); document.addEventListener('visibilitychange', visibility); window.addEventListener('scroll', visibility, { passive: true }); window.addEventListener('resize', visibility)
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('scroll', visibility); window.removeEventListener('resize', visibility); floating?.clearRect(0, 0, 2600, mockReportFormat.height) }
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(holdTimer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('scroll', visibility); window.removeEventListener('resize', visibility); floating?.clearRect(0, 0, 2600, mockReportFormat.height) }
   }, [prepared, slide, category, overlay, maximum, playing, scroll, active, reduced, portal, playback, format, intro, onReady])
 
   function pause() { autoplay.current = false; setScroll(scroller.current?.scrollTop ?? 0); setPlaying(false) }
@@ -202,13 +213,14 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
   }
   function toggleTour() { if (playing) pause(); else { clock.current = 0; autoplay.current = true; setPlaying(true) } }
 
+  const glass = intro ? `${styles.glass} ${styles.previewGlass}` : styles.glass
   return <>
     <div ref={scroller} className="h-full overflow-y-auto overscroll-contain [scrollbar-width:none]" onWheel={pause} onTouchStart={pause}
       onScroll={event => { if (!autoplay.current) setScroll(event.currentTarget.scrollTop) }}>
       <div style={{ height: mockReportSize.height + maximum }}><div className="sticky top-0 h-[844px]">
         <canvas ref={canvas} width={format.width} height={format.height} role="img" aria-label={`Interactive ${category.title} evaluation. Current score 7.2, potential 8.5.`} className="block h-[844px] w-[390px]" />
         <details ref={menu} className={styles.menu} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false }} onToggle={event => { if (event.currentTarget.open) pause() }} onKeyDown={event => { if (event.key === 'Escape' && menu.current) { menu.current.open = false; menu.current.querySelector('summary')?.focus() } }}>
-          <summary aria-label={`Preview report category: ${category.title}`} className={styles.glass}>
+          <summary aria-label={`Preview report category: ${category.title}`} className={glass}>
             <CategoryIcon id={categoryId} /><span>{category.title}</span><ChevronDown size={13} />
           </summary>
           <div className={`${styles.glass} ${styles.options}`} role="group" aria-label="Report categories">
@@ -217,7 +229,7 @@ export function ReportPreview({ active, startAt = 0, playback = 'auto', onReady 
             </button>)}
           </div>
         </details>
-        <button ref={close} type="button" aria-label="Close report preview" className={`${styles.glass} ${styles.close}`} onClick={() => { pause(); scroller.current?.closest('[data-preview-device]')?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' }) }}><X size={17} /></button>
+        <button ref={close} type="button" aria-label="Close report preview" className={`${glass} ${styles.close}`} onClick={() => { pause(); scroller.current?.closest('[data-preview-device]')?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'center' }) }}><X size={17} /></button>
         {!reduced && playback === 'auto' ? <button type="button" aria-label={playing ? 'Pause report tour' : 'Play report tour'} onClick={toggleTour} className="absolute bottom-[96px] right-[18px] flex h-9 items-center gap-1.5 rounded-full border border-black/5 bg-white/90 px-3 text-xs text-zinc-600 shadow-sm backdrop-blur-sm active:scale-95">
           {playing ? <Pause size={12} /> : <Play size={12} />}{playing ? 'Pause tour' : 'Play tour'}
         </button> : null}

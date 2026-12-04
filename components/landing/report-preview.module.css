@@ -19,6 +19,12 @@
 @media (prefers-reduced-motion: reduce) { .options { animation: none; } .close { transition: none; } }
 
 .glass[data-ink="light"] { color: #fff; background: linear-gradient(135deg, #ffffff30, #ffffff06 32%, #ffffff04 68%, #ffffff20); border-color: #ffffff80; text-shadow: 0 1px 3px #00000038; }
+.glass.previewGlass {
+  color: #fff;
+  background: linear-gradient(135deg, #ffffff24, #ffffff00 56%, #ffffff14), #151519ad;
+  border-color: #ffffff80;
+  text-shadow: 0 1px 3px #00000038;
+}
 .menu summary { justify-content: center; line-height: 18px; box-sizing: border-box; }
 .menu summary span { display: block; line-height: 18px; }
 .menu svg, .close svg { display: block; flex: none; }
