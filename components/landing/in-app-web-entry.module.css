@@ -15,11 +15,36 @@
   padding: max(16px, env(safe-area-inset-top)) 24px 4px;
   font-size: 18px;
 }
+.tiktokHeader {
+  position: relative;
+  min-height: calc(max(16px, env(safe-area-inset-top)) + 96px);
+  align-items: flex-start;
+}
+.tiktokHeader :global(.mogging-wordmark) { font-size: 20px; line-height: 27px; }
+.browserGuide {
+  position: absolute;
+  inset: auto 42px 0 auto;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: #29292c;
+  white-space: nowrap;
+}
+.browserGuideStep { color: #58585d; font-size: 11px; line-height: 1.2; }
+.browserGuideLabel { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1.2; }
+.browserGuideLabel svg { width: 17px; height: 17px; }
+.browserGuideLabel strong { font-weight: 650; }
+.browserArrow { position: absolute; right: -21px; bottom: calc(100% + 14px); width: 56px; height: auto; overflow: visible; }
+.titleRating { margin-bottom: 12px; line-height: 1; }
 .rating { display: inline-flex; align-items: center; gap: 5px; color: #535358; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
 .rating strong { font-weight: 650; }
 .stars { display: inline-flex; align-items: center; gap: 1px; font: 13px/1 system-ui, sans-serif; }
 .star { position: relative; color: #c8c8cc; }
 .star span { position: absolute; inset: 0 auto 0 0; overflow: hidden; color: #535358; }
+.titleRating .rating { gap: 7px; font-size: 15px; }
+.titleRating .stars { gap: 2px; font-size: 18px; }
+.titleRating .star { color: #e8dfcc; }
+.titleRating .star span { color: #b77c15; }
 .entry {
   flex: 1;
   display: grid;
@@ -35,6 +60,8 @@
 .content { width: 100%; text-align: center; }
 .content h1 { font-size: clamp(28px, 7.6vw, 42px); font-weight: 650; line-height: 1.05; letter-spacing: -.055em; text-wrap: balance; }
 .content p { max-width: 34ch; margin: 9px auto 16px; color: #525252; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.tiktokEntry { padding-block: 16px max(32px, env(safe-area-inset-bottom)); }
+.tiktokEntry .content p { margin-block: 12px 0; }
 
 @media (min-width: 820px) {
   .entry { grid-template-columns: minmax(0, 300px) minmax(0, 390px); align-items: center; gap: clamp(40px, 8vw, 120px); }

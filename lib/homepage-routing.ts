@@ -8,6 +8,7 @@ export const appStoreCampaigns = {
   homepageControl: 'mog-iphone-home-control',
   homepageHandoff: 'mog-iphone-home-handoff',
   homepageTikTok: 'mog-iphone-home-tiktok',
+  homepageInstagram: 'mog-iphone-home-instagram',
   analysisEntry: 'mog-iphone-analysis',
 } as const
 
@@ -24,16 +25,19 @@ export function analysisEntryStoreUrl(tiktok: boolean) {
   return tagAppStoreUrl(installCampaignUrl(appStoreUrl, 'face-analysis')!, appStoreCampaigns.analysisEntry)
 }
 
-export function homepageTikTokHandoff(path: string) {
+export type SocialInAppBrowser = 'tiktok' | 'instagram'
+
+export function homepageBrowserHandoff(path: string, browser: SocialInAppBrowser) {
   const url = new URL(path, 'https://www.mogging.com')
   if (!installCampaignUrl(appStoreUrl, url.searchParams.get('install') ?? undefined)) url.searchParams.set('install', '1')
-  if (url.searchParams.get('store_entry') !== 'analysis') url.searchParams.set('store_entry', 'home-tiktok')
-  return url.pathname.replace(/^\/+/, '/') + url.search
+  if (url.searchParams.get('store_entry') !== 'analysis') url.searchParams.set('store_entry', `home-${browser}`)
+  return url.pathname.replace(/^\/+/, '/') + url.search + url.hash
 }
 
 export function homepageHandoffCampaign(entry: ParsedUrlQuery[string]) {
   if (entry === 'analysis') return appStoreCampaigns.analysisEntry
   if (entry === 'home-tiktok') return appStoreCampaigns.homepageTikTok
+  if (entry === 'home-instagram') return appStoreCampaigns.homepageInstagram
   return undefined
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { analysisEntryStoreUrl, appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, homepageDestinationCookie, installCampaignUrl, tagAppStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
+import { analysisEntryStoreUrl, appStoreCampaigns, homepageHandoffCampaign, homepageBrowserHandoff, homepageDestinationCookie, installCampaignUrl, tagAppStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
 
 test('phone entry starts PWA onboarding and preserves sign-in and checkout returns', () => {
   expect(phonePwaEntryPath({})).toBe('/analysis')
@@ -41,14 +41,20 @@ test('mobile acquisition keeps Android campaign attribution on web and tags iPho
   expect(automaticStore.searchParams.get('pt')).toBe('127053121')
 })
 
-test('TikTok handoff retains install intent and marks the original entry point', () => {
-  const home = new URL(homepageTikTokHandoff('/?utm_source=tiktok'), 'https://www.mogging.com')
+test('social browser handoffs retain install intent and mark the original entry point', () => {
+  const home = new URL(homepageBrowserHandoff('/?utm_source=tiktok', 'tiktok'), 'https://www.mogging.com')
   expect(home.pathname).toBe('/')
   expect(home.searchParams.get('install')).toBe('1')
   expect(home.searchParams.get('utm_source')).toBe('tiktok')
   expect(homepageHandoffCampaign(home.searchParams.get('store_entry') ?? undefined)).toBe(appStoreCampaigns.homepageTikTok)
+  const instagram = new URL(homepageBrowserHandoff('/?install=face-analysis&utm_campaign=creator#scan', 'instagram'), 'https://www.mogging.com')
+  expect(instagram.searchParams.get('install')).toBe('face-analysis')
+  expect(instagram.searchParams.get('utm_campaign')).toBe('creator')
+  expect(instagram.hash).toBe('#scan')
+  expect(homepageHandoffCampaign(instagram.searchParams.get('store_entry') ?? undefined)).toBe(appStoreCampaigns.homepageInstagram)
+  expect(homepageBrowserHandoff(instagram.href, 'instagram')).toBe(instagram.pathname + instagram.search + instagram.hash)
   const analysis = analysisEntryStoreUrl(true)
-  expect(homepageTikTokHandoff(analysis)).toBe(analysis)
+  expect(homepageBrowserHandoff(analysis, 'tiktok')).toBe(analysis)
   const store = new URL(analysisEntryStoreUrl(false))
   expect(store.searchParams.get('ct')).toBe(appStoreCampaigns.analysisEntry)
   expect(store.searchParams.has('ppid')).toBe(true)

@@ -3,7 +3,7 @@ import { TikTokBrowserHandoff } from '@/components/landing/tiktok-browser-handof
 import { webRequestContext } from '@/lib/analytics/web-context'
 import { recordServerEvent } from '@/lib/analytics/events'
 import { flushWebAnalytics, trackWebEvent } from '@/lib/analytics/client'
-import { InAppWebEntry, type InAppWebEntryBrowser } from '@/components/landing/in-app-web-entry'
+import { InAppWebEntry } from '@/components/landing/in-app-web-entry'
 import { AppStoreHandoff } from '@/components/landing/app-store-handoff'
 import { Showcase } from '@/components/prototypes/allo-home/showcase'
 import { PortraitHero } from '@/components/landing/portrait-hero'
@@ -30,7 +30,7 @@ import { AnalysisStory } from "@/components/landing/analysis-story";
 import { EvaluationStats } from "@/components/landing/evaluation-stats";
 import { SeoHead } from "@/components/app/seo-head";
 import { FooterLinks, PublicFooter } from "@/components/app/public-footer";
-import { appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, installCampaignUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath, tagAppStoreUrl } from '@/lib/homepage-routing';
+import { appStoreCampaigns, homepageBrowserHandoff, homepageHandoffCampaign, installCampaignUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath, tagAppStoreUrl, type SocialInAppBrowser } from '@/lib/homepage-routing';
 import { isPhoneUserAgent } from '@/lib/analysis/phone-layout';
 import { usePhoneLayout } from '@/hooks/use-phone-layout';
 import footerStyles from '@/components/landing/landing-footer.module.css';
@@ -46,11 +46,11 @@ import {
 const DesktopMemberPreview = dynamic(() => import('@/components/landing/desktop-member-preview').then(module => module.DesktopMemberPreview))
 const LegacyHomepage = dynamic(() => import("@/components/landing/legacy-homepage"));
 
-type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; tiktokHandoffHref: string | null; inAppWebEntry?: InAppWebEntryBrowser; webEntry: string };
+type Props = { assignment: LandingAssignment | null; preview: boolean; phoneEntry: boolean; ios: boolean; android: boolean; storeHandoff: boolean; tiktokHandoffHref: string | null; inAppWebEntry?: SocialInAppBrowser; webEntry: string };
 
 export default function HomePage(props: Props) {
   if (props.inAppWebEntry) {
-    return <><LandingSeo /><InAppWebEntry href={props.webEntry} browser={props.inAppWebEntry} /></>
+    return <><LandingSeo /><InAppWebEntry href={props.webEntry} browser={props.inAppWebEntry} ios={props.ios} /></>
   }
   if (props.tiktokHandoffHref) {
     return <div className="min-h-dvh bg-white"><LandingSeo /><TikTokBrowserHandoff href={props.tiktokHandoffHref} webHref={props.webEntry} onCopy={() => {
@@ -329,15 +329,30 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       setCreatorAttributionCookie(res as NextApiResponse, referral.token);
     }
   }
-  if (session?.user?.id) {
-    const destination = signedInHomepagePath(query)
-    if (destination) return { redirect: { destination, permanent: false } }
-  }
   const localized = Boolean(locale && locale !== "en");
   const automated = /bot\b|crawler|spider|slurp|facebookexternalhit|bingpreview|headlesschrome|lighthouse/i.test(req.headers["user-agent"] ?? "");
   const userAgent = req.headers['user-agent'] ?? '';
   const phoneEntry = !automated && isPhoneUserAgent(userAgent, req.headers['sec-ch-ua-mobile']?.toString());
   const ios = /iPhone|iPod|iPad|Macintosh.*Mobile/i.test(userAgent);
+  const browser = webRequestContext(userAgent).browser_family;
+  const socialBrowser = browser === 'tiktok' || browser === 'instagram';
+  const socialOrigin = query.store_entry === 'home-tiktok' ? 'tiktok' : query.store_entry === 'home-instagram' ? 'instagram' : null;
+  const measure = !userAgent.includes('Mogging-QA');
+  if (socialOrigin && ios && !socialBrowser && !automated && !previewArm && !query.checkout && !query.login && !query.next) {
+    const destination = installCampaignUrl(appStoreUrl, query.install ?? '1');
+    const campaign = homepageHandoffCampaign(query.store_entry);
+    if (destination && campaign) {
+      if (measure) await recordServerEvent({
+        eventName: 'app_store_redirected', source: `website_${socialOrigin}_handoff`,
+        properties: { path: '/', device_platform: 'ios', browser_family: browser, destination: 'app_store', placement: `homepage_${socialOrigin}`, campaign_id: campaign },
+      });
+      return { redirect: { destination: tagAppStoreUrl(destination, campaign), permanent: false } };
+    }
+  }
+  if (session?.user?.id) {
+    const destination = signedInHomepagePath(query)
+    if (destination) return { redirect: { destination, permanent: false } }
+  }
   const android = isAndroidDevice(userAgent, req.headers['sec-ch-ua-platform']?.toString());
   const webEntry = mobileWebEntryPath(query);
   const handoff = phonePwaEntryPath(query);
@@ -347,16 +362,15 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   if (redirect) return { redirect: { destination: handoff, permanent: false } };
 
   const acquire = !session?.user?.id && !automated && !previewArm && !query.checkout && !query.login && !query.next;
-  const browser = webRequestContext(userAgent).browser_family;
   const acquireOnPhone = acquire && phoneEntry && (ios || android);
   const tiktok = acquireOnPhone && browser === 'tiktok';
   const openStoreFromScan = ios && query.store_entry === 'analysis' && query.install === 'face-analysis';
   const installUrl = ios && acquire ? installCampaignUrl(appStoreUrl, query.install) : null;
   if (acquireOnPhone &&
-    ((browser === 'tiktok' && !openStoreFromScan) || (browser === 'instagram' && !installUrl))) {
+    ((browser === 'tiktok' && !openStoreFromScan) || (browser === 'instagram' && (!installUrl || socialOrigin)))) {
     const source = typeof query.utm_source === 'string' ? query.utm_source : browser;
     const inAppWebUrl = mobileWebEntryPath({ ...query, utm_source: source }, true);
-    if (!userAgent.includes('Mogging-QA')) await recordServerEvent({
+    if (measure) await recordServerEvent({
       eventName: 'attribution_diagnostic',
       source: `website_${browser}_handoff`,
       properties: { path: '/', surface: 'landing', device_platform: ios ? 'ios' : 'android', browser_family: browser, action: `${browser}_web_entry_viewed`, placement: `${browser}_home_web_entry` },
@@ -365,10 +379,9 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   }
   if (acquire && android) return { redirect: { destination: webEntry, permanent: false } };
   if (acquire && ios) {
-    const measure = !userAgent.includes('Mogging-QA');
-    const campaign = homepageHandoffCampaign(query.store_entry);
+    const campaign = query.store_entry === 'analysis' ? homepageHandoffCampaign(query.store_entry) : undefined;
     if (tiktok && openStoreFromScan) {
-      const tiktokHandoffHref = homepageTikTokHandoff(resolvedUrl);
+      const tiktokHandoffHref = homepageBrowserHandoff(resolvedUrl, 'tiktok');
       if (measure) await recordServerEvent({ eventName: 'attribution_diagnostic', source: 'website_tiktok_handoff',
         properties: { path: '/', device_platform: 'ios', browser_family: 'tiktok', action: 'tiktok_instructions_served', placement: 'analysis_tiktok', campaign_id: campaign } });
       return { props: { assignment: null, preview: false, phoneEntry, ios, android, storeHandoff: false, tiktokHandoffHref, webEntry } };
@@ -376,7 +389,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     if (installUrl && (campaign || /iPhone|iPod/i.test(userAgent))) {
       if (campaign && measure) {
         await recordServerEvent({ eventName: 'app_store_redirected', source: 'website_tiktok_handoff',
-          properties: { path: '/', device_platform: 'ios', destination: 'app_store', placement: query.store_entry === 'analysis' ? 'analysis_tiktok' : 'homepage_tiktok', campaign_id: campaign } });
+          properties: { path: '/', device_platform: 'ios', browser_family: browser, destination: 'app_store', placement: 'analysis_tiktok', campaign_id: campaign } });
       }
       return { redirect: { destination: campaign ? tagAppStoreUrl(installUrl, campaign) : installUrl, permanent: false } };
     }
