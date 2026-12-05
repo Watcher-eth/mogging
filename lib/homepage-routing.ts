@@ -4,6 +4,7 @@ import { appStoreUrl } from '@/lib/seo'
 export const appStoreCampaigns = {
   creatorFaceAnalysis: 'mog-face-creator',
   homepage: 'mog-iphone-home',
+  homepageAutomatic: 'mog-iphone-home-auto',
   homepageControl: 'mog-iphone-home-control',
   homepageHandoff: 'mog-iphone-home-handoff',
   homepageTikTok: 'mog-iphone-home-tiktok',
@@ -48,13 +49,6 @@ export function installCampaignUrl(storeUrl: string, intent: ParsedUrlQuery[stri
   if (url.origin !== 'https://apps.apple.com' || !url.pathname.endsWith('/id6771414050')) return null
   if (intent !== '1') url.searchParams.set('ppid', campaignPages[intent])
   return url.href
-}
-
-export function iphoneHomepageStoreUrl(storeUrl: string, arm?: string) {
-  const campaign = arm === 'iphone_install_a' ? appStoreCampaigns.homepageControl
-    : arm === 'iphone_install_b' ? appStoreCampaigns.homepageHandoff
-    : appStoreCampaigns.homepage
-  return tagAppStoreUrl(storeUrl, campaign)
 }
 
 export function mobileWebEntryPath(query: ParsedUrlQuery, startWithPhoto = false) {

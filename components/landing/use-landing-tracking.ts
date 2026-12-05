@@ -11,7 +11,7 @@ export function useLandingTracking(assignment: LandingAssignment | null, preview
     const expose = () => {
       if (exposed || document.visibilityState !== 'visible') return
       exposed = true
-      trackWebEvent('landing_viewed', { ...landingProperties(assignment), path: '/', surface: 'landing', placement: 'homepage' })
+      trackWebEvent('landing_viewed', { ...landingProperties(assignment), path: '/', surface: 'landing', placement: 'homepage', campaign_id: storeCampaign })
     }
     expose()
     document.addEventListener('visibilitychange', expose)
@@ -28,7 +28,7 @@ export function useLandingTracking(assignment: LandingAssignment | null, preview
     }, { threshold: 0.25 })
     sections.current?.querySelectorAll('[data-landing-section]').forEach(section => observer.observe(section))
     return () => { document.removeEventListener('visibilitychange', expose); observer.disconnect() }
-  }, [assignment, preview])
+  }, [assignment, preview, storeCampaign])
   function trackDestination(destination: 'app_store' | 'web_analysis', placement: string) {
     if (preview) return
     const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination, placement, campaign_id: destination === 'app_store' ? storeCampaign : undefined }

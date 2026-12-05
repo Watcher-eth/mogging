@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createIPhoneInstallAssignment, createLandingAssignment, landingArms, landingProperties, parseLandingAssignment, readLandingCookie, serializeLandingAssignment, isActiveLandingAssignment, landingExperiments } from './landing'
+import { createLandingAssignment, landingArms, landingProperties, parseLandingAssignment, readLandingCookie, serializeLandingAssignment, isActiveLandingAssignment, landingExperiments } from './landing'
 import { landingEventTime, landingExperimentRows, landingRateInterval, landingExperimentSummary } from '../admin/landing'
 
 test('allocates mobile visitors 30/70 between the old and new homepage and round-trips stable cookies', () => {
@@ -44,7 +44,7 @@ test('new assignments take precedence while historical Stripe metadata stays rea
   expect(isActiveLandingAssignment(active)).toBe(true)
   expect(landingProperties(legacy)).toMatchObject({experiment_id:'landing_hero_v1',landing_version:'1',variant:'b'})
   expect(readLandingCookie(`mogging_landing_v1=${serializeLandingAssignment(legacy)}; mogging_landing_v4=${serializeLandingAssignment(active)}`)).toEqual(active)
-  expect(landingExperiments.filter(item=>item.status==='active').map(item=>item.id)).toEqual(['landing_homepage_v4', 'landing_iphone_install_v1'])
+  expect(landingExperiments.filter(item=>item.status==='active').map(item=>item.id)).toEqual(['landing_homepage_v4'])
 })
 test('no observations or immature cohorts produce no lift or winner', () => {
   const empty = landingExperimentSummary([], 'landing_homepage_v4', new Date('2026-10-05'))
@@ -87,10 +87,10 @@ test('archived homepage cookies and checkout attribution survive the iPhone-prev
   expect(readLandingCookie(`mogging_landing_v2=${serializeLandingAssignment(old)}; mogging_landing_v4=${serializeLandingAssignment(current)}`)).toEqual(current)
 })
 
-test('new iPhone visitors have stable 50/50 arms with a separate experiment ID', () => {
-  const a = createIPhoneInstallAssignment('00000000-0000-4000-8000-00007fffffff')
-  const b = createIPhoneInstallAssignment('00000000-0000-4000-8000-000080000000')
-  expect(readLandingCookie('mogging_landing_v4=' + serializeLandingAssignment(a))).toEqual(a)
-  expect(landingProperties(a)).toMatchObject({ experiment_id: 'landing_iphone_install_v1', variant: 'a' })
-  expect(landingProperties(b)).toMatchObject({ experiment_id: 'landing_iphone_install_v1', variant: 'b' })
+test('archived iPhone assignments still resolve for historical checkout attribution', () => {
+  for (const arm of ['a', 'b']) {
+    const assignment = readLandingCookie(`mogging_landing_v4=00000000-0000-4000-8000-000000000001.iphone_install_${arm}`)
+    expect(isActiveLandingAssignment(assignment)).toBe(false)
+    expect(landingProperties(assignment)).toMatchObject({ experiment_id: 'landing_iphone_install_v1', variant: arm })
+  }
 })

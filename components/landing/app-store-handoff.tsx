@@ -18,12 +18,13 @@ export function AppStoreHandoff({ assignment, autoRedirect = true, destination =
   const router = useRouter()
   const leavingForWeb = useRef(false)
   const storeAttempted = useRef(false)
-  useLandingTracking(assignment, !autoRedirect)
+  const storeCampaign = new URL(storeHref).searchParams.get('ct')
+  useLandingTracking(assignment, !autoRedirect, storeCampaign)
   const choose = useCallback((target: 'web' | 'store', placement = 'iphone_handoff'): void => {
     if (leavingForWeb.current) return
     const automatic = placement !== 'iphone_handoff'
     setLandingAnalytics(assignment)
-    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination: target === 'store' ? 'app_store' : 'web_analysis', placement, campaign_id: target === 'store' ? new URL(storeHref).searchParams.get('ct') : undefined }
+    const properties = { ...landingProperties(assignment), path: '/', surface: 'landing', destination: target === 'store' ? 'app_store' : 'web_analysis', placement, campaign_id: target === 'store' ? storeCampaign : undefined }
     trackWebEvent('destination_selected', properties)
     if (!automatic) trackWebEvent('landing_cta_clicked', properties)
     if (target === 'store') {
@@ -41,7 +42,7 @@ export function AppStoreHandoff({ assignment, autoRedirect = true, destination =
     void router.push(webHref).then(navigated => {
       if (!navigated) location.assign(webHref)
     }).catch(() => location.assign(webHref))
-  }, [assignment, router, storeHref, webHref])
+  }, [assignment, router, storeCampaign, storeHref, webHref])
 
   useEffect(() => {
     if (!autoRedirect) return

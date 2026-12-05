@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { analysisEntryStoreUrl, appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, homepageDestinationCookie, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
+import { analysisEntryStoreUrl, appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, homepageDestinationCookie, installCampaignUrl, tagAppStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath } from './homepage-routing'
 
 test('phone entry starts PWA onboarding and preserves sign-in and checkout returns', () => {
   expect(phonePwaEntryPath({})).toBe('/analysis')
@@ -36,8 +36,9 @@ test('mobile acquisition keeps Android campaign attribution on web and tags iPho
   expect(customPage.searchParams.get('ppid')).toBe('a107f85a-974a-4d0e-9fff-ed5b8c63f755')
   expect(installCampaignUrl('https://example.com/app/id6771414050', '1')).toBeNull()
   expect(installCampaignUrl('/invalid', '1')).toBeNull()
-  expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_a')).searchParams.get('ct')).toBe('mog-iphone-home-control')
-  expect(new URL(iphoneHomepageStoreUrl(store, 'iphone_install_b')).searchParams.get('ct')).toBe('mog-iphone-home-handoff')
+  const automaticStore = new URL(tagAppStoreUrl(store, appStoreCampaigns.homepageAutomatic))
+  expect(automaticStore.searchParams.get('ct')).toBe('mog-iphone-home-auto')
+  expect(automaticStore.searchParams.get('pt')).toBe('127053121')
 })
 
 test('TikTok handoff retains install intent and marks the original entry point', () => {

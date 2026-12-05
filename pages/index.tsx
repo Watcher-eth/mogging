@@ -30,17 +30,14 @@ import { AnalysisStory } from "@/components/landing/analysis-story";
 import { EvaluationStats } from "@/components/landing/evaluation-stats";
 import { SeoHead } from "@/components/app/seo-head";
 import { FooterLinks, PublicFooter } from "@/components/app/public-footer";
-import { homepageHandoffCampaign, homepageTikTokHandoff, installCampaignUrl, iphoneHomepageStoreUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath, tagAppStoreUrl } from '@/lib/homepage-routing';
+import { appStoreCampaigns, homepageHandoffCampaign, homepageTikTokHandoff, installCampaignUrl, mobileWebEntryPath, phonePwaEntryPath, signedInHomepagePath, tagAppStoreUrl } from '@/lib/homepage-routing';
 import { isPhoneUserAgent } from '@/lib/analysis/phone-layout';
 import { usePhoneLayout } from '@/hooks/use-phone-layout';
 import footerStyles from '@/components/landing/landing-footer.module.css';
 import {
   DEFAULT_LANDING_ARM,
   LANDING_COOKIE,
-  createIPhoneInstallAssignment,
-  iphoneInstallArms,
   landingArms,
-  readLandingCookie,
   parseLandingAssignment,
   serializeLandingAssignment,
   type LandingAssignment,
@@ -62,7 +59,7 @@ export default function HomePage(props: Props) {
     }} /></div>
   }
   if (props.storeHandoff && props.assignment) {
-    return <AppStoreHandoff assignment={props.assignment} storeHref={iphoneHomepageStoreUrl(appStoreUrl, props.assignment.arm)} webHref={props.webEntry} />;
+    return <AppStoreHandoff assignment={props.assignment} storeHref={tagAppStoreUrl(appStoreUrl, appStoreCampaigns.homepageAutomatic)} webHref={props.webEntry} />;
   }
   if (!props.preview || !props.assignment) {
     return <PublicHomepage assignment={props.assignment} preview={props.preview} ios={props.ios} />;
@@ -76,7 +73,7 @@ export default function HomePage(props: Props) {
 }
 
 function PublicHomepage({ assignment, preview, ios }: Pick<Props, 'assignment' | 'preview' | 'ios'>) {
-  const storeHref = ios ? iphoneHomepageStoreUrl(appStoreUrl, assignment?.arm) : appStoreUrl;
+  const storeHref = ios ? tagAppStoreUrl(appStoreUrl, appStoreCampaigns.homepage) : appStoreUrl;
   const { sections, trackDestination } = useLandingTracking(assignment, preview, new URL(storeHref).searchParams.get('ct'));
   return <LazyMotion features={domAnimation}>
     <LandingSeo />
@@ -384,16 +381,15 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       return { redirect: { destination: campaign ? tagAppStoreUrl(installUrl, campaign) : installUrl, permanent: false } };
     }
   }
-  const enroll = acquire && phoneEntry && /iPhone|iPod/i.test(userAgent)
-    && !readLandingCookie(req.headers.cookie ?? '') && req.cookies['mogging.homepage.destination'] !== 'web';
+  const storeHandoff = acquireOnPhone && /iPhone|iPod/i.test(userAgent)
+    && req.cookies['mogging.homepage.destination'] !== 'web';
   let assignment: LandingAssignment | null = null;
 
   if (previewArm && !localized) {
     assignment = { id: crypto.randomUUID(), arm: previewArm };
   } else if (!previewArm && !automated && !redirect) {
-    assignment = enroll ? createIPhoneInstallAssignment(crypto.randomUUID())
-      : saved?.arm === iphoneInstallArms[0] || saved?.arm === iphoneInstallArms[1] ? saved
-      : { id: saved?.id ?? crypto.randomUUID(), arm: DEFAULT_LANDING_ARM };
+    assignment = saved?.arm === DEFAULT_LANDING_ARM ? saved
+      : { id: crypto.randomUUID(), arm: DEFAULT_LANDING_ARM };
   }
 
   if (assignment && !previewArm) {
@@ -405,5 +401,5 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     }
   }
   return { props: { assignment, preview: Boolean(previewArm) || automated, phoneEntry, ios, android,
-    storeHandoff: Boolean(enroll && assignment?.arm === iphoneInstallArms[1]), tiktokHandoffHref: null, webEntry } };
+    storeHandoff, tiktokHandoffHref: null, webEntry } };
 };
