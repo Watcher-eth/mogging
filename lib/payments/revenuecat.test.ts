@@ -1,9 +1,22 @@
 import { afterEach, expect, test } from 'bun:test'
-import { fetchRevenueCatSubscriber } from './revenuecat'
+import { fetchRevenueCatSubscriber, readRevenueCatScanSubscription } from './revenuecat'
 import { env } from '@/lib/env'
 const original = globalThis.fetch
 const originalKey = env.REVENUECAT_SECRET_API_KEY
 afterEach(() => { globalThis.fetch = original; env.REVENUECAT_SECRET_API_KEY = originalKey })
+
+test('iOS price-test subscriptions grant the same scan plans as the control', () => {
+  const start = new Date(Date.now() - 60_000).toISOString()
+  const end = new Date(Date.now() + 60_000).toISOString()
+  for (const plan of ['weekly', 'monthly'] as const) {
+    const productId = `mogging.pro.${plan}.price_test_v1`
+    const subscription = readRevenueCatScanSubscription({
+      entitlements: { [env.REVENUECAT_PRO_ENTITLEMENT_ID]: { product_identifier: productId, expires_date: end } },
+      subscriptions: { [productId]: { purchase_date: start, expires_date: end, store_transaction_id: 'test-transaction', store: 'app_store' } },
+    })
+    expect(subscription?.plan).toBe(plan)
+  }
+})
 
 test('transient provider errors retry verification and concurrent callers share one request', async () => {
   env.REVENUECAT_SECRET_API_KEY = 'test-key'

@@ -103,7 +103,9 @@ export function readRevenueCatScanPurchases(subscriber: RevenueCatSubscriber) {
 
 const subscriptionProducts: Record<string, ScanPlan> = {
   'mogging.pro.weekly': 'weekly',
+  'mogging.pro.weekly.price_test_v1': 'weekly',
   'mogging.pro.monthly': 'monthly',
+  'mogging.pro.monthly.price_test_v1': 'monthly',
   'mogging.pro.monthly.creator': 'monthly',
   'mogging.pro.yearly': 'yearly',
 }
